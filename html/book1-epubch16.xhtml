@@ -1,0 +1,1318 @@
+<?xml version='1.0' encoding='utf-8'?>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en-US"> 
+<head><title>16 How Solvers Solve Integer Programs</title> 
+<meta charset="UTF-8"/> 
+<meta name="generator" content="TeX4ht (http://www.cse.ohio-state.edu/~gurari/TeX4ht/)"/> 
+<link rel="stylesheet" type="text/css" href="book1-epub.css"/> 
+</head><body><div style="font-family:Georgia,serif;font-size:0.9rem;border-bottom:1px solid #ccc;padding:6px 0;margin-bottom:12px;"><a href="index.html">Contents</a> &#xA0;|&#xA0; <a href="book1-epubch15.xhtml">&#8249; Previous</a> &#xA0;|&#xA0; <a href="book1-epubpa4.xhtml">Next &#8250;</a> &#xA0;|&#xA0; <a href="../epub-build/book1-epub.epub">Download EPUB</a> &#xA0;|&#xA0; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf">PDF</a></div>
+<!--l. 12--><div class="crosslinks"><p class="noindent"/></div>
+<h2 class="chapterHead"><span class="titlemark">Chapter 16</span><br/><a id="x26-45300016"/>How Solvers Solve Integer Programs   </h2>
+<p class="noindent"><span class="ecbx-1000">Learning Outcomes</span>
+</p> 
+<p class="indent">You will learn </p> 
+
+     <ul class="itemize1">
+     <li class="itemize">
+     <p class="indent">Why the LP relaxation gives a bound on the integer optimum, and why
+     simply rounding its solution can fail badly
+     </p> 
+</li>
+     <li class="itemize">
+     <p class="indent">How branch and bound splits a problem into subproblems and prunes
+     them with three rules: integer, infeasible, and bound
+     </p> 
+</li>
+     <li class="itemize">
+     <p class="indent">How cutting planes tighten the LP relaxation, including Gomory cuts read
+     directly off the simplex tableau
+     </p> 
+</li>
+     <li class="itemize">
+     <p class="indent">What a modern solver actually does (presolve, cuts, heuristics, branch and
+     bound together), and how to read its progress log and optimality gap</p> 
+</li></ul>
+<p class="noindent"><span class="ecbx-1000">Try it out visually!</span>
+</p> 
+<p class="indent"><a href="https://open-optimization.github.io/open-optimization-or-book/visualizations/#branch-bound"><span class="ecbx-1000">Branch-and-Bound Tree Explorer</span></a>: watch branching, bounding, and pruning
+happen live on small examples, including the ones in this chapter.
+</p> 
+<p class="noindent">When you hand an integer program to a solver and it answers “optimal” a
+few seconds later, something remarkable has happened. A problem with <!--l. 29--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mi>n</mi></math> binary variables
+has <!--l. 29--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msup><mrow><mn>2</mn></mrow><mrow><mi>n</mi></mrow></msup></math> candidate
+solutions; for <!--l. 29--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mi>n</mi> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>0</mn><mn>0</mn></math>
+that is more candidates than atoms in the observable universe, yet solvers routinely
+handle models far larger. They do not check the candidates one by one. Instead they
+lean on a single foundational idea, used in two complementary ways: solve an
+easier <span class="ecti-1000">linear </span>program to get a <span class="ecti-1000">bound</span>, then either split the problem into
+smaller pieces (<span class="ecti-1000">branch and bound</span>) or tighten the linear program itself (<span class="ecti-1000">cutting</span>
+<span class="ecti-1000">planes</span>). This chapter builds both techniques by hand on small examples, then
+shows how they fit together inside the software you used in the last chapter.
+Understanding these ideas is also the key to reading a solver’s output: the
+mysterious “gap” column in a solver log will make complete sense by the
+end.
+                                                                  
+
+                                                                  
+</p> 
+
+<h3 class="sectionHead"><span class="titlemark">16.1   </span> <a id="x26-45400016.1"/>The LP Relaxation Bounds the Integer Program </h3>
+<p class="noindent">Take an integer program and simply delete the integrality requirement. What
+remains is a linear program, called the <span class="ecti-1000">LP relaxation</span>: </p> 
+<table class="equation-star"><tr><td>
+<!--l. 35--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+ <mtable align="axis" style="" equalrows="false" columnlines="none" equalcolumns="false" class="array"> <mtr><mtd class="array" columnspan="2" columnalign="left">  <mrow class="multicolumn-left"><mstyle class="text"><mtext>Integer Program:</mtext></mstyle></mrow>
+</mtd></mtr> <mtr class="vspace" style="font-size:2.0pt"><mtd/><mtd/></mtr> <mtr><mtd class="array" columnalign="left">  <mi class="qopname"> max</mi><mo> ⁡</mo> <!--FUNCTION APPLICATION--> </mtd><mtd class="array" columnalign="left">  <msub><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow></msub> <mo class="MathClass-rel">=</mo><msup><mrow> <mstyle mathvariant="bold"><mi>c</mi></mstyle></mrow><mrow><mi class="MathClass-op">⊤</mi><mo> ⁡</mo><!--FUNCTION APPLICATION--></mrow></msup><mstyle mathvariant="bold"><mi>x</mi></mstyle> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">        </mtd><mtd class="array" columnalign="left"> <mi>A</mi><mstyle mathvariant="bold"><mi>x</mi></mstyle> <mo class="MathClass-rel">≤</mo><mstyle mathvariant="bold"><mi>b</mi></mstyle>     </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">        </mtd><mtd class="array" columnalign="left"> <mstyle mathvariant="bold"><mi>x</mi></mstyle> <mo class="MathClass-rel">∈</mo> <msubsup><mrow><mi>ℤ</mi></mrow><mrow><mo class="MathClass-rel">≥</mo><mn>0</mn></mrow><mrow><mi>n</mi></mrow></msubsup>   </mtd></mtr><!--ll--></mtable>                                                                             <mspace width="2em" class="qquad"/><mspace width="2em" class="qquad"/> <mtable align="axis" style="" equalrows="false" columnlines="none" equalcolumns="false" class="array"> <mtr><mtd class="array" columnspan="2" columnalign="left">  <mrow class="multicolumn-left"><mstyle class="text"><mtext>LP Relaxation:</mtext></mstyle></mrow>
+                                                                                                        </mtd></mtr> <mtr class="vspace" style="font-size:2.0pt"><mtd/><mtd/></mtr> <mtr><mtd class="array" columnalign="left">  <mi class="qopname"> max</mi><mo> ⁡</mo> <!--FUNCTION APPLICATION--> </mtd><mtd class="array" columnalign="left">  <msub><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow></msub> <mo class="MathClass-rel">=</mo><msup><mrow> <mstyle mathvariant="bold"><mi>c</mi></mstyle></mrow><mrow><mi class="MathClass-op">⊤</mi><mo> ⁡</mo><!--FUNCTION APPLICATION--></mrow></msup><mstyle mathvariant="bold"><mi>x</mi></mstyle> </mtd>
+                                                                                          </mtr>  <mtr><mtd class="array" columnalign="left">        </mtd><mtd class="array" columnalign="left"> <mi>A</mi><mstyle mathvariant="bold"><mi>x</mi></mstyle> <mo class="MathClass-rel">≤</mo><mstyle mathvariant="bold"><mi>b</mi></mstyle>     </mtd>
+                                                                                          </mtr>  <mtr><mtd class="array" columnalign="left">        </mtd><mtd class="array" columnalign="left"> <mstyle mathvariant="bold"><mi>x</mi></mstyle> <mo class="MathClass-rel">∈</mo> <msubsup><mrow><mi>ℝ</mi></mrow><mrow><mo class="MathClass-rel">≥</mo><mn>0</mn></mrow><mrow><mi>n</mi></mrow></msubsup>    </mtd> </mtr> <!--ll--></mtable>
+</math></td></tr></table>
+<p class="indent">Every integer feasible point is still feasible for the relaxation, so the relaxation
+optimizes over a <span class="ecti-1000">larger </span>set. For a maximization problem, more options can only
+help:
+<a id="x26-454001r1"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Theorem 16.1: The LP relaxation bounds the IP</span>
+</p> 
+<p class="indent">For a maximization problem it always holds that </p> 
+<table class="equation-star"><tr><td>
+<!--l. 54--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                                           <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup><mo class="MathClass-rel">≤</mo> <msubsup><mrow><mi>z</mi></mrow><mrow>
+<mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup><mo class="MathClass-punc">.</mo>
+</math></td></tr></table>
+<p class="indent">Furthermore, if the LP relaxation optimum <!--l. 57--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>
+happens to be integral, then it solves the integer program: <!--l. 57--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo><msubsup><mrow> <mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math> and <!--l. 57--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>.
+                                                                  
+
+                                                                  
+</p> 
+<p class="indent">For a minimization problem the inequality flips: <!--l. 60--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup><mo class="MathClass-rel">≥</mo> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>, since
+relaxing can only lower the minimum. Either way, the relaxation brackets the integer
+optimum from the “easy” side, and this one fact powers everything in this chapter. A
+bound may sound like a modest prize, but it is exactly what an algorithm needs: it
+tells us when we may <span class="ecti-1000">stop looking</span>.
+</p> 
+<p class="noindent">
+</p> 
+
+<h4 class="subsectionHead"><span class="titlemark">16.1.1   </span> <a id="x26-45500016.1.1"/>Why not just round? </h4>
+<p class="noindent">A tempting shortcut: solve the LP relaxation and round the answer to whole
+numbers. Two small knapsack problems show why solvers do not do this.
+</p> 
+<p class="indent"><span class="ecbx-1000">Rounding can be terrible. </span>Consider </p> 
+<table class="equation-star"><tr><td>
+<!--l. 68--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+ <mtable align="axis" style="" equalrows="false" columnlines="none none none none none" equalcolumns="false" class="array"> <mtr><mtd class="array" columnalign="left">  <mi class="qopname"> max</mi><mo> ⁡</mo> <!--FUNCTION APPLICATION--> </mtd><mtd class="array" columnalign="right">  <mi>z</mi> <mo class="MathClass-rel">=</mo> <mn>6</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>9</mn><mn>0</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">  <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">       <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">    <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      </mtd>
+</mtr> <mtr class="vspace" style="font-size:2.0pt"><mtd/><mtd/><mtd/><mtd/><mtd/><mtd/></mtr> <mtr><mtd class="array" columnalign="left">  <mstyle class="text"><mtext> s.t. </mtext></mstyle>  </mtd><mtd class="array" columnalign="right">                 <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>6</mn><mn>0</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>6</mn><mn>0</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnspan="5" columnalign="right">                 <mrow class="multicolumn-right"><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">∈</mo><mo class="MathClass-open" stretchy="false">{</mo><mn>0</mn><mo class="MathClass-punc">,</mo><mn>1</mn><mo class="MathClass-close" stretchy="false">}</mo><mo class="MathClass-punc">.</mo></mrow></mtd></mtr><!--l r@{\;}c@{\;}r@{\;}c@{\;}r--></mtable>
+</math></td></tr></table>
+<p class="indent">The LP relaxation packs the “dense” item first and tops off with a fraction of the other: <!--l. 75--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">,</mo><mfrac><mrow> <mn>2</mn><mn>9</mn></mrow> 
+<mrow><mn>3</mn><mn>0</mn></mrow></mfrac><mo class="MathClass-close" stretchy="false">)</mo></math> with <!--l. 75--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>6</mn> <mo class="MathClass-bin">+</mo> <mn>8</mn><mn>7</mn> <mo class="MathClass-rel">=</mo> <mn>9</mn><mn>3</mn></math>. Rounding down
+gives <!--l. 75--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">,</mo><mn>0</mn><mo class="MathClass-close" stretchy="false">)</mo></math> with value
+<!--l. 75--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>6</mn></math>. But the true
+integer optimum is <!--l. 75--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>0</mn><mo class="MathClass-punc">,</mo><mn>1</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+with <!--l. 75--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>9</mn><mn>0</mn></math>:
+rounding kept the wrong item and threw away almost all the value.
+</p> 
+<p class="indent"><span class="ecbx-1000">Rounding can be infeasible. </span>Flip the problem into a covering version:
+</p> 
+<table class="equation-star"><tr><td>
+                                                                  
+
+                                                                  
+<!--l. 78--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+ <mtable align="axis" style="" equalrows="false" columnlines="none none none none none" equalcolumns="false" class="array"> <mtr><mtd class="array" columnalign="left">  <mi class="qopname"> min</mi><mo> ⁡</mo>  <!--FUNCTION APPLICATION--> </mtd><mtd class="array" columnalign="right">  <mi>z</mi> <mo class="MathClass-rel">=</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>1</mn><mn>5</mn><mn>0</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">  <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">       <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">    <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      </mtd>
+</mtr> <mtr class="vspace" style="font-size:2.0pt"><mtd/><mtd/><mtd/><mtd/><mtd/><mtd/></mtr> <mtr><mtd class="array" columnalign="left">  <mstyle class="text"><mtext> s.t. </mtext></mstyle>  </mtd><mtd class="array" columnalign="right">                 <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>6</mn><mn>0</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≥</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>6</mn><mn>0</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnspan="5" columnalign="right">                 <mrow class="multicolumn-right"><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">∈</mo><mo class="MathClass-open" stretchy="false">{</mo><mn>0</mn><mo class="MathClass-punc">,</mo><mn>1</mn><mo class="MathClass-close" stretchy="false">}</mo><mo class="MathClass-punc">.</mo></mrow></mtd></mtr><!--l r@{\;}c@{\;}r@{\;}c@{\;}r--></mtable>
+</math></td></tr></table>
+<p class="indent">The LP relaxation again returns <!--l. 85--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">,</mo><mfrac><mrow> <mn>2</mn><mn>9</mn></mrow> 
+<mrow><mn>3</mn><mn>0</mn></mrow></mfrac><mo class="MathClass-close" stretchy="false">)</mo></math>,
+but now rounding down to <!--l. 85--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">,</mo><mn>0</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+covers only <!--l. 85--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>2</mn></math> of the
+required <!--l. 85--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>6</mn><mn>0</mn></math> units: it is
+not even feasible. In <!--l. 85--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mi>n</mi></math>
+dimensions there are up to <!--l. 85--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msup><mrow><mn>2</mn></mrow><mrow><mi>n</mi></mrow></msup></math>
+ways to round a fractional point, and possibly none of them is feasible. Rounding is a
+heuristic, not an algorithm.
+</p> 
+<p class="indent">The right way to use the relaxation is not as an answer but as a <span class="ecti-1000">bound</span>, and that is
+what the next two sections do.
+<a id="x26-455001r1"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Learning Checkpoint 16.1.1</span>
+</p> 
+<p class="indent">A colleague is solving a maximization integer program. The LP relaxation solves to <!--l. 90--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>4</mn><mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>,
+and a bit of guessing produced a feasible integer solution with value <!--l. 90--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>3</mn><mn>8</mn></math>.
+What can you conclude about the optimal value <!--l. 90--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>? If
+additionally every objective coefficient is an integer, what sharper conclusion can you
+draw?
+</p> 
+<p class="noindent">
+</p> 
+
+<h3 class="sectionHead"><span class="titlemark">16.2   </span> <a id="x26-45600016.2"/>Branch and Bound </h3>
+<p class="noindent">Branch and bound is organized divide and conquer. If the LP relaxation returns a fractional value, say <!--l. 96--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>2</mn><mo class="MathClass-punc">.</mo><mn>1</mn><mn>7</mn></math>, then any integer solution
+must have either <!--l. 96--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn></math>
+or <!--l. 96--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>3</mn></math>. So we
+split the problem into two <span class="ecti-1000">subproblems</span>, one with each added constraint. No integer point is
+lost: the strip <!--l. 96--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>2</mn> <mo class="MathClass-rel">&lt;</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">&lt;</mo> <mn>3</mn></math>
+that we discard contains no integers. Each subproblem is again an integer program
+with its own LP relaxation, so we can repeat the split, growing a <span class="ecti-1000">tree </span>of
+subproblems.
+</p> 
+<p class="indent">Splitting alone would eventually enumerate everything: the power
+comes from <span class="ecti-1000">pruning</span>. Throughout the search we keep the best
+                                                                  
+
+                                                                  
+integer solution found so far, called the <span class="ecti-1000">incumbent</span>, with value <!--l. 98--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mi>L</mi><mi>B</mi></math> (a lower
+bound on <!--l. 98--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>,
+for a max problem). When we solve a subproblem’s LP relaxation, exactly one of four
+things happens:
+</p> 
+<p class="indent">
+     </p> 
+<dl class="enumerate-enumitem"><dt class="enumerate-enumitem">
+  1. </dt><dd class="enumerate-enumitem"><span class="ecbx-1000">Prune:   Integer.  </span>The   LP   optimum   is   integral.   It   is   the   best
+     solution    in    this    entire    subproblem,    so    record    it    (update    <!--l. 101--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mi>L</mi><mi>B</mi></math>
+     if it is better) and close the node: no further splitting can improve on it
+     here.
+     </dd><dt class="enumerate-enumitem">
+  2. </dt><dd class="enumerate-enumitem"><span class="ecbx-1000">Prune: Infeasible. </span>The LP relaxation is infeasible. Then the subproblem
+     contains no integer points either; close the node.
+     </dd><dt class="enumerate-enumitem">
+  3. </dt><dd class="enumerate-enumitem"><span class="ecbx-1000">Prune:        Bound.       </span>The        LP        value        satisfies        <!--l. 103--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup><mo class="MathClass-rel">≤</mo> <mi>L</mi><mi>B</mi></math>.
+     The LP value is an upper bound for everything in this subproblem, so
+     nothing  here  can  beat  the  incumbent;  close  the  node  without  looking
+     inside. (This is why the method is called branch and <span class="ecti-1000">bound</span>.)
+     </dd><dt class="enumerate-enumitem">
+  4. </dt><dd class="enumerate-enumitem"><span class="ecbx-1000">Branch.        </span>None         of         the         above:         the         LP
+     optimum      is      fractional      and      its      value      exceeds      <!--l. 104--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mi>L</mi><mi>B</mi></math>.
+     Pick a fractional variable <!--l. 104--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>x</mi></mrow><mrow><mi>i</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>
+     and split into <!--l. 104--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mi>i</mi></mrow></msub> <mo class="MathClass-rel">≤</mo><mo class="MathClass-open" stretchy="false">⌊</mo><msubsup><mrow><mi>x</mi></mrow><mrow><mi>i</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup><mo class="MathClass-close" stretchy="false">⌋</mo></math>
+     and <!--l. 104--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mi>i</mi></mrow></msub> <mo class="MathClass-rel">≥</mo><mo class="MathClass-open" stretchy="false">⌈</mo><msubsup><mrow><mi>x</mi></mrow><mrow><mi>i</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup><mo class="MathClass-close" stretchy="false">⌉</mo></math>.</dd></dl>
+<p class="indent">When every node is closed, the incumbent is a proven optimal solution. The magic of
+rule 3 is that it discards enormous regions wholesale: a single LP solve can certify
+that millions of integer points are not worth visiting.
+</p> 
+<p class="noindent">
+</p> 
+
+<h4 class="subsectionHead"><span class="titlemark">16.2.1   </span> <a id="x26-45700016.2.1"/>A complete worked example </h4>
+<a id="x26-457001r2"/>
+<p class="noindent"><span class="ecbx-1000">Example 16.2: Branch and bound, graphically</span>
+</p> 
+<p class="indent">Solve the integer program </p> 
+<table class="equation-star"><tr><td>
+                                                                  
+
+                                                                  
+<!--l. 113--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+ <mtable align="axis" style="" equalrows="false" columnlines="none none none none none" equalcolumns="false" class="array"> <mtr><mtd class="array" columnalign="left">  <mi class="qopname"> max</mi><mo> ⁡</mo> <!--FUNCTION APPLICATION--> </mtd><mtd class="array" columnalign="right">  <mi>z</mi> <mo class="MathClass-rel">=</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>5</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">  <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">    <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      </mtd>
+</mtr> <mtr class="vspace" style="font-size:2.0pt"><mtd/><mtd/><mtd/><mtd/><mtd/><mtd/></mtr> <mtr><mtd class="array" columnalign="left">  <mstyle class="text"><mtext> s.t. </mtext></mstyle>  </mtd><mtd class="array" columnalign="right">             <mo class="MathClass-bin">−</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>4</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"> <mn>9</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnalign="right">               <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>1</mn><mn>1</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnspan="5" columnalign="right">         <mrow class="multicolumn-right"><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>0</mn><mstyle class="text"><mtext> integer.</mtext></mstyle></mrow></mtd></mtr><!--l r@{\;}c@{\;}r@{\;}c@{\;}r--></mtable>
+</math></td></tr></table>
+<p class="noindent"><span class="ecbx-1000">Solution</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">Root node. </span><span class="ecti-1000">The LP relaxation is the shaded region in Figure</span><span class="ecti-1000"> </span><a href="#x26-457002r1"><span class="ecti-1000">16.1</span><!--tex4ht:ref: fig:ipalg-region --></a><span class="ecti-1000">.</span>
+<span class="ecti-1000">Its optimum sits at the intersection of the two constraints: </span><!--l. 123--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">=</mo> <mrow><mo fence="true" form="prefix"> (</mo><mrow><mfrac><mrow><mn>1</mn><mn>3</mn></mrow>
+ <mrow><mn>6</mn></mrow></mfrac> <mo class="MathClass-punc">,</mo><mfrac><mrow> <mn>1</mn><mn>0</mn></mrow> 
+ <mrow><mn>3</mn></mrow></mfrac>  </mrow><mo fence="true" form="postfix">)</mo></mrow> <mo class="MathClass-rel">≈</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">.</mo><mn>1</mn><mn>7</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>3</mn><mo class="MathClass-punc">.</mo><mn>3</mn><mn>3</mn><mo class="MathClass-close" stretchy="false">)</mo></math> <span class="ecti-1000">with </span><!--l. 123--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msup><mrow><mi>z</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">=</mo> <mn>2</mn><mn>1</mn></math><span class="ecti-1000">.</span>
+<span class="ecti-1000">Both coordinates are fractional, so we branch on </span><!--l. 123--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math><span class="ecti-1000">: either </span><!--l. 123--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn></math> <span class="ecti-1000">or </span><!--l. 123--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>3</mn></math><span class="ecti-1000">.</span>
+<span class="ecti-1000">Figure</span><span class="ecti-1000"> </span><a href="#x26-457004r2"><span class="ecti-1000">16.2</span><!--tex4ht:ref: fig:ipalg-split --></a> <span class="ecti-1000">shows the two subregions; the strip between them contains no integer</span>
+<span class="ecti-1000">points.</span>
+</p> 
+
+<div class="center">
+<p class="indent">
+</p> 
+<p class="indent"><img src="figs/ip-algorithms-intro-tikz01.png" width="216" height="216" alt="Two-variable integer program on a coordinate grid: the LP relaxation's feasible region is a shaded blue polygon bounded by the constraints 2x1 + 2x2 &lt;= 11 and -2x1 + 4x2 &lt;= 9, with the integer feasible points marked as a lattice of blue dots inside it. A red dot at the fractional LP optimum (2.17, 3.33) with objective value z = 21 sits at a corner of the polygon, away from every integer point; a dashed line shows the objective direction z = 2x1 + 5x2." />
+<a id="x26-457002r1"/>
+<a id="x26-457003"/>
+</p> 
+<figcaption class="caption"><span class="id">Figure 16.1: </span><span class="content">The LP relaxation of the example. Dots are the integer feasible
+points; the red vertex is the fractional LP optimum.                      </span></figcaption><!--tex4ht:label?: x26-457002r16.2 -->
+</div>
+<p class="indent"><span class="ecbi-1000">Node </span><!--l. 130--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn></math><span class="ecbi-1000">. </span><span class="ecti-1000">The LP</span>
+<span class="ecti-1000">optimum is </span><!--l. 130--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>3</mn><mo class="MathClass-punc">.</mo><mn>2</mn><mn>5</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">with </span><!--l. 130--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msup><mrow><mi>z</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">=</mo> <mn>2</mn><mn>0</mn><mo class="MathClass-punc">.</mo><mn>2</mn><mn>5</mn></math><span class="ecti-1000">. Still</span>
+<span class="ecti-1000">fractional (in </span><!--l. 130--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math><span class="ecti-1000">)</span>
+<span class="ecti-1000">and </span><!--l. 130--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>2</mn><mn>0</mn><mo class="MathClass-punc">.</mo><mn>2</mn><mn>5</mn> <mo class="MathClass-rel">&gt;</mo> <mi>L</mi><mi>B</mi> <mo class="MathClass-rel">=</mo> <mo class="MathClass-bin">−</mo><mi>∞</mi></math><span class="ecti-1000">, so</span>
+<span class="ecti-1000">branch on </span><!--l. 130--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math><span class="ecti-1000">:</span>
+<span class="ecti-1000">either </span><!--l. 130--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>3</mn></math>
+<span class="ecti-1000">or </span><!--l. 130--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>4</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">Node </span><!--l. 132--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn><mo class="MathClass-punc">,</mo><mspace width="0.33em" class="nbsp"/><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>3</mn></math><span class="ecbi-1000">. </span><span class="ecti-1000">The LP</span>
+<span class="ecti-1000">optimum is </span><!--l. 132--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">,</mo><mn>3</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">with </span><!--l. 132--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msup><mrow><mi>z</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>9</mn></math><span class="ecti-1000">.</span>
+                                                                  
+
+                                                                  
+<span class="ecti-1000">Integral! Prune as </span><span class="ecbi-1000">Integer </span><span class="ecti-1000">and set the incumbent: </span><!--l. 132--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mi>L</mi><mi>B</mi> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>9</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">Node </span><!--l. 134--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn><mo class="MathClass-punc">,</mo><mspace width="0.33em" class="nbsp"/><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>4</mn></math><span class="ecbi-1000">. </span><span class="ecti-1000">The</span>
+<span class="ecti-1000">constraint </span><!--l. 134--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">−</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>4</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>9</mn></math>
+<span class="ecti-1000">with </span><!--l. 134--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>4</mn></math> <span class="ecti-1000">forces </span><!--l. 134--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>3</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math><span class="ecti-1000">, contradicting</span>
+<!--l. 134--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn></math><span class="ecti-1000">. The</span>
+<span class="ecti-1000">LP is infeasible: prune as </span><span class="ecbi-1000">Infeasible</span><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">Node </span><!--l. 136--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>3</mn></math><span class="ecbi-1000">. </span><span class="ecti-1000">The LP</span>
+<span class="ecti-1000">optimum is </span><!--l. 136--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>3</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>2</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">with </span><!--l. 136--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msup><mrow><mi>z</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>8</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math><span class="ecti-1000">.</span>
+<span class="ecti-1000">Since </span><!--l. 136--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>8</mn><mo class="MathClass-punc">.</mo><mn>5</mn> <mo class="MathClass-rel">&lt;</mo> <mi>L</mi><mi>B</mi> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>9</mn></math><span class="ecti-1000">,</span>
+<span class="ecti-1000">nothing in this subproblem can beat the incumbent: prune by </span><span class="ecbi-1000">Bound</span><span class="ecti-1000">, without ever</span>
+<span class="ecti-1000">branching here.</span>
+</p> 
+<p class="indent"><span class="ecti-1000">All nodes are closed, so the incumbent is optimal: </span><!--l. 138--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">,</mo><mn>3</mn><mo class="MathClass-close" stretchy="false">)</mo></math> <span class="ecti-1000">with </span><!--l. 138--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>9</mn></math><span class="ecti-1000">.</span>
+<span class="ecti-1000">Notice the roles the bounds played: the incumbent </span><!--l. 138--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>1</mn><mn>9</mn></math>
+<span class="ecti-1000">rose to meet the shrinking upper bound, and the node </span><!--l. 138--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>3</mn></math> <span class="ecti-1000">was discarded</span>
+<span class="ecti-1000">by comparing </span><!--l. 138--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>8</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>
+<span class="ecti-1000">against </span><!--l. 138--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>9</mn></math><span class="ecti-1000">,</span>
+<span class="ecti-1000">not by searching it.</span>
+</p> 
+
+<div class="center">
+<p class="indent">
+</p> 
+<p class="indent"><img src="figs/ip-algorithms-intro-tikz02.png" width="182" height="182" alt="The same feasible region after branching on x1: the original polygon is shown dashed, and two smaller regions replace it, a blue polygon where x1 &lt;= 2 with corner point (2, 3.25) and a green triangle where x1 &gt;= 3 with corner point (3, 2.5). The old fractional LP optimum (2.17, 3.33) is circled in red and lies in the excluded strip between the two regions; the integer lattice points are unchanged." />
+<a id="x26-457004r2"/>
+<a id="x26-457005"/>
+</p> 
+<figcaption class="caption"><span class="id">Figure 16.2:                        </span><span class="content">Branching                        on                        <!--l. 144--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math>
+splits     the     relaxation     into     two     subregions.      The     strip     <!--l. 144--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>2</mn> <mo class="MathClass-rel">&lt;</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">&lt;</mo> <mn>3</mn></math>
+is discarded, but no integer point is lost, and each subregion gets its own LP
+optimum.                                                          </span></figcaption><!--tex4ht:label?: x26-457004r16.2 -->
+</div>
+<p class="noindent">The whole search is summarized by the branch-and-bound tree in Figure <a href="#x26-457006r3">16.3<!--tex4ht:ref: fig:ipalg-tree --></a>.
+Solvers build exactly such trees, just with thousands or millions of nodes.
+</p> 
+
+<div class="center">
+                                                                  
+
+                                                                  
+<p class="indent">
+</p> 
+<p class="indent"><img src="figs/ip-algorithms-intro-tikz03.png" width="345" height="345" alt="Branch-and-bound tree with five nodes. The root node t=1 has LP solution (2.17, 3.33) with z = 21 and lower bound minus infinity. Branching on x1 gives node t=2 (x1 &lt;= 2, solution (2, 3.25), z = 20.25) and node t=5 (x1 &gt;= 3, solution (3, 2.5), z = 18.5, pruned by bound since 18.5 &lt; 19). Node t=2 branches on x2 into node t=3 (x2 &lt;= 3, integer solution (2, 3) with z = 19, becoming the incumbent lower bound) and node t=4 (x2 &gt;= 4, infeasible)." />
+<a id="x26-457006r3"/>
+<a id="x26-457007"/>
+</p> 
+<figcaption class="caption"><span class="id">Figure 16.3:  </span><span class="content">The  branch-and-bound  tree  for  the  worked  example.  Each
+node   records   its   LP   relaxation   optimum   and   the   incumbent   value   <!--l. 154--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mi>L</mi><mi>B</mi></math>
+at the time it was processed; every leaf is pruned by one of the three rules.   </span></figcaption><!--tex4ht:label?: x26-457006r16.2 -->
+</div>
+<p class="indent">A few practical remarks. <span class="ecti-1000">Which variable to branch on</span>, and <span class="ecti-1000">which open node to</span>
+<span class="ecti-1000">process next</span>, are genuine design decisions: good choices can shrink the tree
+dramatically, and solvers invest heavily in them (Book 2 studies these <span class="ecti-1000">branching</span>
+<span class="ecti-1000">rules</span>). Also, the earlier a good incumbent appears, the more the bound rule
+prunes; this is why solvers run <span class="ecti-1000">primal heuristics </span>that hunt for good feasible
+solutions early. Finally, note what the tree gives us beyond the answer: at every
+moment, the largest LP value among open nodes is a valid upper bound on <!--l. 157--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>, so
+the search always knows how far it could possibly be from optimal.
+<a id="x26-457008r1"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Learning Checkpoint 16.2.1</span>
+</p> 
+<p class="indent">A branch-and-bound search on a maximization problem currently has incumbent value <!--l. 160--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mi>L</mi><mi>B</mi> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>9</mn></math>. For each node
+below, say whether it is pruned (and by which rule) or must be branched: (a) LP optimum <!--l. 161--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mo class="MathClass-open" stretchy="false">(</mo><mn>4</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-close" stretchy="false">)</mo></math> with value <!--l. 161--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>1</mn><mn>8</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>; (b) LP relaxation
+infeasible; (c) LP optimum <!--l. 163--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">.</mo><mn>4</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>3</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+with value <!--l. 163--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>2</mn><mn>0</mn><mo class="MathClass-punc">.</mo><mn>4</mn></math>;
+(d) LP optimum <!--l. 164--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>4</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+with value <!--l. 164--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>2</mn><mn>0</mn></math>.
+</p> 
+<p class="noindent">
+</p> 
+
+<h3 class="sectionHead"><span class="titlemark">16.3   </span> <a id="x26-45800016.3"/>Cutting Planes </h3>
+<p class="noindent">Branch and bound attacks the problem by splitting it. Cutting planes attack the
+<span class="ecti-1000">relaxation </span>instead: they add new inequalities that every integer feasible point satisfies
+but that slice off part of the LP region, in particular the current fractional LP
+optimum. Each added <span class="ecti-1000">cut </span>tightens the relaxation, so its bound improves; if we are
+lucky (or persistent), the tightened LP eventually has an integral optimum, and we
+are done with no branching at all.
+                                                                  
+
+                                                                  
+</p> 
+<p class="noindent">
+</p> 
+
+<h4 class="subsectionHead"><span class="titlemark">16.3.1   </span> <a id="x26-45900016.3.1"/>Cuts by rounding: Chvátal cuts </h4>
+<p class="noindent">The simplest cut machine is rounding. Suppose <!--l. 175--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>0</mn></math> are
+integers and we know </p> 
+<table class="equation-star"><tr><td>
+<!--l. 176--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                                         <mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>6</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>1</mn><mn>4</mn><mo class="MathClass-punc">.</mo>
+</math></td></tr></table>
+<p class="indent">Divide by <!--l. 179--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>3</mn></math>: <!--l. 179--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mspace width="0.28em" class="thickpace"/><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo><mfrac><mrow> <mn>1</mn><mn>4</mn></mrow> 
+ <mrow><mn>3</mn></mrow></mfrac> </math>. The
+left-hand side is an integer for every integer point, and an integer that is at most <!--l. 179--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mfrac><mrow><mn>1</mn><mn>4</mn></mrow>
+ <mrow><mn>3</mn></mrow></mfrac> </math> is at
+most <!--l. 179--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>4</mn></math>.
+So </p> 
+<table class="equation-star"><tr><td>
+<!--l. 180--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                                           <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>4</mn>
+</math></td></tr></table>
+<p class="indent">is valid for every integer feasible point, yet it is <span class="ecti-1000">not </span>implied
+by the original inequality for fractional points: for example <!--l. 183--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mo class="MathClass-open" stretchy="false">(</mo><mn>0</mn><mo class="MathClass-punc">,</mo><mfrac><mrow> <mn>7</mn></mrow> 
+<mrow><mn>3</mn></mrow></mfrac><mo class="MathClass-close" stretchy="false">)</mo></math>
+satisfies the original but violates the cut.
+</p> 
+<p class="noindent"><span class="ecbx-1000">Chv</span><span class="ecbx-1000">á</span><span class="ecbx-1000">tal Cut</span>
+</p> 
+<p class="indent">If <!--l. 186--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>a</mi></mrow><mrow><mn>1</mn></mrow></msub><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mo class="MathClass-rel">⋯</mo> <mo class="MathClass-bin">+</mo> <msub><mrow><mi>a</mi></mrow><mrow><mi>n</mi></mrow></msub><msub><mrow><mi>x</mi></mrow><mrow><mi>n</mi></mrow></msub> <mo class="MathClass-rel">≤</mo> <mi>d</mi></math> is valid for
+a region with <!--l. 186--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mstyle mathvariant="bold"><mi>x</mi></mstyle> <mo class="MathClass-rel">≥</mo> <mn>0</mn></math>,
+                                                                  
+
+                                                                  
+then </p> 
+<table class="equation-star"><tr><td>
+<!--l. 187--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                                  <mo class="MathClass-open" stretchy="false">⌊</mo><msub><mrow><mi>a</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-close" stretchy="false">⌋</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mo class="MathClass-rel">⋯</mo> <mo class="MathClass-bin">+</mo> <mo class="MathClass-open" stretchy="false">⌊</mo><msub><mrow><mi>a</mi></mrow><mrow><mi>n</mi></mrow></msub><mo class="MathClass-close" stretchy="false">⌋</mo><msub><mrow><mi>x</mi></mrow><mrow><mi>n</mi></mrow></msub> <mo class="MathClass-rel">≤</mo><mo class="MathClass-open" stretchy="false">⌊</mo><mi>d</mi><mo class="MathClass-close" stretchy="false">⌋</mo>
+</math></td></tr></table>
+<p class="indent">is valid for all <span class="ecti-1000">integer </span>points of the region. (Rounding the coefficients down needs <!--l. 190--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mstyle mathvariant="bold"><mi>x</mi></mstyle> <mo class="MathClass-rel">≥</mo> <mn>0</mn></math>;
+rounding the right-hand side down needs integrality of <!--l. 190--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mstyle mathvariant="bold"><mi>x</mi></mstyle></math>.)
+</p> 
+<p class="indent">More generally, one may first take any nonnegative combination of the constraints (as
+in the duality chapter, Chapter <a href="book1-epubch11.xhtml#x19-25500011">11<!--tex4ht:ref: ch:duality --></a>) and then round. The catch: there are
+infinitely many combinations. Which one produces a <span class="ecti-1000">useful </span>cut, one that
+actually cuts off the current LP optimum? Ralph Gomory answered this in
+1958 with a recipe that reads the right cut straight off the optimal simplex
+tableau.
+</p> 
+<p class="noindent">
+</p> 
+
+<h4 class="subsectionHead"><span class="titlemark">16.3.2   </span> <a id="x26-46000016.3.2"/>Cuts from the tableau: Gomory cuts </h4>
+<p class="noindent">Suppose we have solved the LP relaxation with the simplex method (Chapter <a href="book1-epubch9.xhtml#x17-2260009">9<!--tex4ht:ref: ch:simplex-tableau --></a>) and
+some basic integer variable came out fractional. Its tableau row expresses that
+variable in terms of the nonbasic variables: </p> 
+<table class="equation"><tr><td>
+<!--l. 199--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                               <mstyle id="x26-460001r1" class="label"/><!--endlabel--><msub><mrow><mo class="MathClass-open" stretchy="false">x</mo></mrow><mrow><mi>j</mi></mrow></msub> <mo class="MathClass-bin">+</mo><munder class="msub"><mrow><mo> ∑</mo>
+   </mrow><mrow><mi>i</mi><mo class="MathClass-rel">∈</mo><mi>N</mi></mrow></munder><msub><mrow><mi>ã</mi></mrow><mrow><mi>i</mi></mrow></msub><msub><mrow><mi>x</mi></mrow><mrow><mi>i</mi></mrow></msub> <mo class="MathClass-rel">=</mo><msub><mrow> <mover accent="true"><mrow><mi>b</mi></mrow><mo accent="true">~</mo></mover></mrow><mrow><mi>j</mi></mrow></msub><mo class="MathClass-punc">,</mo><mspace width="2em" class="qquad"/><msub><mrow><mover accent="true"><mrow><mi>b</mi></mrow><mo accent="true">~</mo></mover></mrow><mrow><mi>j</mi></mrow></msub><mo class="MathClass-rel">∉</mo><mi>ℤ</mi><mo class="MathClass-punc">.</mo>
+</math></td><td class="eq-no">(16.1)</td></tr></table>
+                                                                  
+
+                                                                  
+<p class="noindent"><span class="ecbx-1000">Gomory Cut</span>
+</p> 
+<p class="indent">The Gomory cut from tableau row (<a href="#x26-460001r1">16.1<!--tex4ht:ref: eq:ipalg-tableau-row --></a>) is </p> 
+<table class="equation-star"><tr><td>
+<!--l. 206--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                            <munder class="msub"><mrow><mo>∑</mo>
+  </mrow><mrow><mi>i</mi><mo class="MathClass-rel">∈</mo><mi>N</mi></mrow></munder><mstyle mathsize="1.19em"><mrow><mo fence="true" form="prefix"> (</mo><mrow/><mo fence="true" form="postfix"/></mrow></mstyle><msub><mrow><mi>ã</mi></mrow><mrow><mi>i</mi></mrow></msub> <mo class="MathClass-bin">−</mo><mo class="MathClass-open" stretchy="false">⌊</mo><msub><mrow><mi>ã</mi></mrow><mrow><mi>i</mi></mrow></msub><mo class="MathClass-close" stretchy="false">⌋</mo><mstyle mathsize="1.19em"><mrow><mo fence="true" form="prefix"> )</mo><mrow/><mo fence="true" form="postfix"/></mrow></mstyle><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>x</mi></mrow><mrow><mi>i</mi></mrow></msub><mspace width="0.28em" class="thickpace"/> <mo class="MathClass-rel">≥</mo><mspace width="0.28em" class="thickpace"/><msub><mrow><mover accent="true"><mrow><mi>b</mi></mrow><mo accent="true">~</mo></mover></mrow><mrow><mi>j</mi></mrow></msub> <mo class="MathClass-bin">−</mo><mo class="MathClass-open" stretchy="false">⌊</mo><msub><mrow><mover accent="true"><mrow><mi>b</mi></mrow><mo accent="true">~</mo></mover></mrow><mrow><mi>j</mi></mrow></msub><mo class="MathClass-close" stretchy="false">⌋</mo><mo class="MathClass-punc">.</mo>
+</math></td></tr></table>
+<p class="indent">It is valid for every feasible integer point, and it is violated by the current LP optimum (where
+every nonbasic <!--l. 209--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mi>i</mi></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>0</mn></math>,
+so the left side is <!--l. 209--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>0</mn></math>
+while the right side is positive).
+</p> 
+<p class="indent">The cut is a Chvátal cut in disguise: rounding the coefficients of (<a href="#x26-460001r1">16.1<!--tex4ht:ref: eq:ipalg-tableau-row --></a>) down gives a valid <!--l. 212--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mo class="MathClass-rel">≤</mo></math>-inequality,
+and subtracting it from the equation leaves exactly the fractional parts shown. Its
+charm is that it is <span class="ecti-1000">guaranteed </span>to cut off the fractional vertex we are stuck at, so it
+drives the cutting plane loop: solve the LP; if fractional, add a Gomory cut and
+re-solve; repeat.
+<a id="x26-460002r3"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Example 16.3: Solving an IP with Gomory cuts alone</span>
+</p> 
+<p class="indent">Consider </p> 
+<table class="equation-star"><tr><td>
+<!--l. 216--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+ <mtable align="axis" style="" equalrows="false" columnlines="none none none none none" equalcolumns="false" class="array"> <mtr><mtd class="array" columnalign="left">  <mi class="qopname"> min</mi><mo> ⁡</mo>  <!--FUNCTION APPLICATION--> </mtd><mtd class="array" columnalign="right">  <mi>z</mi> <mo class="MathClass-rel">=</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">  <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">    <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">    </mtd>
+</mtr> <mtr class="vspace" style="font-size:2.0pt"><mtd/><mtd/><mtd/><mtd/><mtd/><mtd/></mtr> <mtr><mtd class="array" columnalign="left">  <mstyle class="text"><mtext> s.t. </mtext></mstyle>  </mtd><mtd class="array" columnalign="right">           <mo class="MathClass-bin">−</mo> <mn>4</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>6</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>9</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnalign="right">               <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">  <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>4</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnspan="5" columnalign="right">      <mrow class="multicolumn-right"><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>0</mn><mstyle class="text"><mtext> integer.</mtext></mstyle></mrow></mtd></mtr><!--l r@{\;}c@{\;}r@{\;}c@{\;}r--></mtable>
+</math></td></tr></table>
+                                                                  
+
+                                                                  
+<p class="noindent"><span class="ecbx-1000">Solution</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">Solve the relaxation. </span><span class="ecti-1000">Adding slack variables </span><!--l. 226--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>0</mn></math>
+<span class="ecti-1000">(which are automatically integer at integer points, since the data are integer)</span>
+<span class="ecti-1000">and running the simplex method gives the optimal tableau with basis </span><!--l. 226--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mo class="MathClass-open" stretchy="false">{</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mo class="MathClass-close" stretchy="false">}</mo></math><span class="ecti-1000">:</span>
+</p> 
+
+<div class="center">
+<p class="indent">
+</p> 
+<div class="tabular">
+ <table id="TBL-419" class="tabular" rules="groups"><colgroup id="TBL-419-1g"><col id="TBL-419-1"/></colgroup><colgroup id="TBL-419-2g"><col id="TBL-419-2"/><col id="TBL-419-3"/><col id="TBL-419-4"/><col id="TBL-419-5"/></colgroup><colgroup id="TBL-419-6g"><col id="TBL-419-6"/></colgroup><tr style="vertical-align:baseline;" id="TBL-419-1-"><td style="text-align:center; white-space:nowrap;" id="TBL-419-1-1" class="td11">                                <span class="ecti-1000">Basis                                               </span></td><td style="text-align:left;" id="TBL-419-1-2" class="td11"> <p class="indent"><!--l. 231--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-1-3" class="td11"> <p class="indent"><!--l. 231--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-1-4" class="td11"> <p class="indent"><!--l. 231--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-1-5" class="td11"> <p class="indent"><!--l. 231--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-1-6" class="td11"> <p class="indent"><span class="ecti-1000">RHS</span>    </p> 
+</td>
+
+</tr><tr style="vertical-align:baseline;" id="TBL-419-2-"><td style="text-align:center; white-space:nowrap;" id="TBL-419-2-1" class="td11"> <!--l. 233--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mi>z</mi></math>  </td><td style="text-align:left;" id="TBL-419-2-2" class="td11"> <p class="indent"><!--l. 233--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-2-3" class="td11"> <p class="indent"><!--l. 233--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-2-4" class="td11"> <p class="indent"><!--l. 233--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mo class="MathClass-bin">−</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>3</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-2-5" class="td11"> <p class="indent"><!--l. 233--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mo class="MathClass-bin">−</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>2</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-2-6" class="td11"> <p class="indent"><!--l. 233--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mo class="MathClass-bin">−</mo> <mn>3</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>  </p> 
+</td>
+
+</tr><tr style="vertical-align:baseline;" id="TBL-419-3-"><td style="text-align:center; white-space:nowrap;" id="TBL-419-3-1" class="td11"> <!--l. 235--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math>  </td><td style="text-align:left;" id="TBL-419-3-2" class="td11"> <p class="indent"><!--l. 235--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>1</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-3-3" class="td11"> <p class="indent"><!--l. 235--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-3-4" class="td11"> <p class="indent"><!--l. 235--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mo class="MathClass-bin">−</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>1</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-3-5" class="td11"> <p class="indent"><!--l. 235--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn><mo class="MathClass-punc">.</mo><mn>6</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-3-6" class="td11"> <p class="indent"><!--l. 235--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>  </p> 
+</td>
+</tr><tr style="vertical-align:baseline;" id="TBL-419-4-"><td style="text-align:center; white-space:nowrap;" id="TBL-419-4-1" class="td11"> <!--l. 236--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>  </td><td style="text-align:left;" id="TBL-419-4-2" class="td11"> <p class="indent"><!--l. 236--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-4-3" class="td11"> <p class="indent"><!--l. 236--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>1</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-4-4" class="td11"> <p class="indent"><!--l. 236--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn><mo class="MathClass-punc">.</mo><mn>1</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-4-5" class="td11"> <p class="indent"><!--l. 236--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn><mo class="MathClass-punc">.</mo><mn>4</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-419-4-6" class="td11"> <p class="indent"><!--l. 236--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>2</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>  </p> 
+</td>
+
+</tr><tr style="vertical-align:baseline;" id="TBL-419-5-"><td style="text-align:center; white-space:nowrap;" id="TBL-419-5-1" class="td11">                                                                     </td></tr></table>
+</div></div>
+<p class="noindent"><span class="ecti-1000">The LP optimum is </span><!--l. 240--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>2</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">with </span><!--l. 240--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-bin">−</mo><mn>3</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math><span class="ecti-1000">: fractional, so</span>
+<span class="ecti-1000">the bound says only </span><!--l. 240--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup><mo class="MathClass-rel">≥</mo><mo class="MathClass-bin">−</mo><mn>3</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">First cut. </span><span class="ecti-1000">Take the </span><!--l. 242--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>
+<span class="ecti-1000">row: </span><!--l. 242--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>1</mn><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>4</mn><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>2</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math><span class="ecti-1000">. The</span>
+<span class="ecti-1000">fractional parts of </span><!--l. 242--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>1</mn></math><span class="ecti-1000">,</span>
+<!--l. 242--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>4</mn></math><span class="ecti-1000">, and </span><!--l. 242--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>2</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math> <span class="ecti-1000">are </span><!--l. 242--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>0</mn><mo class="MathClass-punc">.</mo><mn>1</mn></math><span class="ecti-1000">, </span><!--l. 242--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>0</mn><mo class="MathClass-punc">.</mo><mn>4</mn></math><span class="ecti-1000">, and </span><!--l. 242--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>0</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math><span class="ecti-1000">, so</span>
+<span class="ecti-1000">the Gomory cut is </span></p> 
+<table class="equation-star"><tr><td>
+<!--l. 243--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                                    <mn>0</mn><mo class="MathClass-punc">.</mo><mn>1</mn><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>4</mn><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-punc">.</mo>
+</math></td></tr></table>
+                                                                  
+
+                                                                  
+<p class="indent"><span class="ecti-1000">To see it in the original variables, substitute </span><!--l. 246--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>9</mn> <mo class="MathClass-bin">+</mo> <mn>4</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <mn>6</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math> <span class="ecti-1000">and </span><!--l. 246--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>4</mn> <mo class="MathClass-bin">−</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math><span class="ecti-1000">:</span>
+</p> 
+<table class="equation-star"><tr><td>
+<!--l. 247--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                 <mn>0</mn><mo class="MathClass-punc">.</mo><mn>1</mn><mspace width="0.17em" class="thinspace"/><mo class="MathClass-open" stretchy="false">(</mo><mn>9</mn> <mo class="MathClass-bin">+</mo> <mn>4</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <mn>6</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mo class="MathClass-close" stretchy="false">)</mo> <mo class="MathClass-bin">+</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>4</mn><mspace width="0.17em" class="thinspace"/><mo class="MathClass-open" stretchy="false">(</mo><mn>4</mn> <mo class="MathClass-bin">−</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mo class="MathClass-close" stretchy="false">)</mo> <mo class="MathClass-rel">≥</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mspace width="1em" class="quad"/><mo class="MathClass-rel">⇔</mo><mspace width="1em" class="quad"/><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn><mo class="MathClass-punc">.</mo>
+</math></td></tr></table>
+<p class="indent"><span class="ecti-1000">A wonderfully simple cut! It is violated by </span><!--l. 252--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>2</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-close" stretchy="false">)</mo></math><span class="ecti-1000">, and no integer</span>
+<span class="ecti-1000">feasible point has </span><!--l. 252--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>3</mn></math>
+<span class="ecti-1000">(check the middle panel of Figure</span><span class="ecti-1000"> </span><a href="#x26-460003r4"><span class="ecti-1000">16.4</span><!--tex4ht:ref: fig:ipalg-gomory-panels --></a><span class="ecti-1000">). Adding it and re-solving gives the new LP optimum</span>
+<!--l. 252--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>0</mn><mo class="MathClass-punc">.</mo><mn>7</mn><mn>5</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>2</mn><mo class="MathClass-close" stretchy="false">)</mo></math> <span class="ecti-1000">with</span>
+<span class="ecti-1000">value </span><!--l. 252--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">−</mo> <mn>3</mn><mo class="MathClass-punc">.</mo><mn>2</mn><mn>5</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">Second cut. </span><span class="ecti-1000">Still fractional, so repeat. At the new optimum the basic variable </span><!--l. 254--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math> <span class="ecti-1000">satisfies</span>
+<span class="ecti-1000">(writing </span><!--l. 254--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>s</mi></mrow><mrow><mn>3</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>0</mn></math> <span class="ecti-1000">for</span>
+<span class="ecti-1000">the slack of </span><!--l. 254--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn></math><span class="ecti-1000">)</span>
+</p> 
+<table class="equation-star"><tr><td>
+<!--l. 255--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                                <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>2</mn><mn>5</mn><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>s</mi></mrow><mrow><mn>3</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>7</mn><mn>5</mn><mo class="MathClass-punc">.</mo>
+</math></td></tr></table>
+<p class="indent"><span class="ecti-1000">The fractional parts of </span><!--l. 258--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">−</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>2</mn><mn>5</mn></math><span class="ecti-1000">,</span>
+<!--l. 258--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math><span class="ecti-1000">, and </span><!--l. 258--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>0</mn><mo class="MathClass-punc">.</mo><mn>7</mn><mn>5</mn></math> <span class="ecti-1000">are </span><!--l. 258--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>0</mn><mo class="MathClass-punc">.</mo><mn>7</mn><mn>5</mn></math><span class="ecti-1000">, </span><!--l. 258--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+                                                                  
+
+                                                                  
+<mn>0</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math><span class="ecti-1000">, and </span><!--l. 258--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>0</mn><mo class="MathClass-punc">.</mo><mn>7</mn><mn>5</mn></math><span class="ecti-1000">, so the Gomory</span>
+<span class="ecti-1000">cut is </span><!--l. 258--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>7</mn><mn>5</mn><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>s</mi></mrow><mrow><mn>3</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>7</mn><mn>5</mn></math><span class="ecti-1000">.</span>
+<span class="ecti-1000">Substituting </span><!--l. 258--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>9</mn> <mo class="MathClass-bin">+</mo> <mn>4</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <mn>6</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>
+<span class="ecti-1000">and </span><!--l. 258--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>s</mi></mrow><mrow><mn>3</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>2</mn> <mo class="MathClass-bin">−</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>
+<span class="ecti-1000">and simplifying yields </span></p> 
+<table class="equation-star"><tr><td>
+<!--l. 259--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                                      <mo class="MathClass-bin">−</mo><mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>5</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>7</mn><mo class="MathClass-punc">.</mo>
+</math></td></tr></table>
+<p class="indent"><span class="ecti-1000">Adding this second cut and re-solving, the LP optimum is </span><!--l. 262--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>2</mn><mo class="MathClass-close" stretchy="false">)</mo></math> <span class="ecti-1000">with</span>
+<span class="ecti-1000">value </span><!--l. 262--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">−</mo> <mn>3</mn></math><span class="ecti-1000">:</span>
+integral<span class="ecti-1000">. By the foundational principle, we are done: </span><!--l. 262--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">,</mo><mn>2</mn><mo class="MathClass-close" stretchy="false">)</mo></math> <span class="ecti-1000">with </span><!--l. 262--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-bin">−</mo><mn>3</mn></math><span class="ecti-1000">,</span>
+<span class="ecti-1000">proven optimal with two cuts and zero branching.</span>
+</p> 
+
+<div class="center">
+<p class="indent">
+</p> 
+<p class="indent"><img src="figs/ip-algorithms-intro-tikz04.png" width="345" height="345" alt="Three side-by-side panels showing a cutting-plane method. Panel 1: the LP relaxation polygon with fractional optimum (1.5, 2.5) and z = -3.5. Panel 2: after adding the cut x2 &lt;= 2 (red line), the region shrinks and the new LP optimum is (0.75, 2) with z = -3.25; the old optimum is cut off. Panel 3: after a second cut -3x1 + 5x2 &lt;= 7, the LP optimum is the integer point (1, 2) with z = -3, equal to the integer optimum, so the problem is solved. Integer lattice points remain inside every region." />
+<a id="x26-460003r4"/>
+<a id="x26-460004"/>
+</p> 
+<figcaption class="caption"><span class="id">Figure 16.4: </span><span class="content">The cutting plane procedure on the worked example. Each Gomory
+cut  slices  off  the  current  fractional  LP  optimum  (open  red  circle)  without
+removing any integer point; after two cuts the LP optimum is integral and the
+problem is solved.                                                   </span></figcaption><!--tex4ht:label?: x26-460003r16.3 -->
+</div>
+<p class="indent">Two honest caveats. First, pure cutting plane methods can need many cuts, and later
+cuts tend to be “thinner” slices with weaker effect. Second, each cut adds a row,
+making the LPs slowly bigger. This is why modern solvers do not choose between
+cutting and branching: they do both, as we see next.
+                                                                  
+
+                                                                  
+</p> 
+<p class="indent">As a quick check of the mechanics, try deriving the Gomory
+cut from the <span class="ecti-1000">other </span>row of the first optimal tableau, the <!--l. 273--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math> row <!--l. 273--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mspace width="0.28em" class="thickpace"/><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>1</mn><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>6</mn><mspace width="0.17em" class="thinspace"/><msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math> (careful: the
+fractional part of <!--l. 273--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">−</mo> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>1</mn></math>
+is <!--l. 273--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>9</mn></math>).
+Substituting the slack definitions shows that in the original variables it reads <!--l. 273--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mo class="MathClass-bin">−</mo> <mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>6</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>1</mn><mn>0</mn></math>, which the
+point <!--l. 273--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>2</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+violates, since <!--l. 273--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">−</mo> <mn>4</mn><mo class="MathClass-punc">.</mo><mn>5</mn> <mo class="MathClass-bin">+</mo> <mn>1</mn><mn>5</mn> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>0</mn><mo class="MathClass-punc">.</mo><mn>5</mn> <mo class="MathClass-rel">&gt;</mo> <mn>1</mn><mn>0</mn></math>.
+Either row gives a legitimate cut; solvers typically generate several at once.
+</p> 
+<p class="noindent">
+</p> 
+
+<h3 class="sectionHead"><span class="titlemark">16.4   </span> <a id="x26-46100016.4"/>Inside a Modern Solver </h3>
+<p class="noindent">When you call a solver such as CBC, Gurobi, HiGHS, or CPLEX on an integer
+program, it orchestrates everything from this chapter, plus a few tricks, in a pipeline
+like Figure <a href="#x26-461001r5">16.5<!--tex4ht:ref: fig:ipalg-pipeline --></a>.
+</p> 
+
+<div class="center">
+<p class="indent">
+</p> 
+<p class="indent"><img src="figs/ip-algorithms-intro-tikz05.png" width="345" height="345" alt="Flowchart of a modern MIP solver's branch-and-cut pipeline: four rounded boxes connected by arrows. Presolve (simplify: fix variables, drop redundant rows, tighten bounds) leads to Root LP + cuts (solve relaxation, add cutting planes, improve the bound), then Branch and bound (grow the tree with more cuts and heuristics at the nodes), ending at a green Proof box (incumbent meets best bound: gap = 0)." />
+<a id="x26-461001r5"/>
+<a id="x26-461002"/>
+</p> 
+<figcaption class="caption"><span class="id">Figure 16.5:  </span><span class="content">The  pipeline  inside  a  modern  integer  programming  solver.
+Heuristics run throughout, feeding incumbents to the tree so the bound rule can
+prune.                                                            </span></figcaption><!--tex4ht:label?: x26-461001r16.4 -->
+</div>
+     <dl class="description"><dt class="description">
+     <p class="indent">
+<span class="ecbx-1000">Presolve.</span> </p> 
+</dt><dd class="description">
+     <p class="indent">Before  any  real  work,  the  solver  simplifies  the  model:  variables  whose
+     values are forced get fixed, redundant constraints are dropped, bounds are
+     tightened, and coefficients are cleaned up. It is common for presolve to
+     shrink a model by half or more, and occasionally it solves the problem
+     outright.
+     </p> 
+</dd><dt class="description">
+     <p class="indent">
+<span class="ecbx-1000">Cut-and-branch together.</span> </p> 
+</dt><dd class="description">
+                                                                  
+
+                                                                  
+     <p class="indent">At the root node the solver adds rounds of cutting planes (Gomory cuts
+     among many other families) to pull the LP bound closer to the integer
+     optimum. Then it starts branch and bound, and keeps generating cuts at
+     nodes deeper in the tree. This combination is called <span class="ecti-1000">branch and cut</span>, and
+     it is the workhorse of every serious solver.
+     </p> 
+</dd><dt class="description">
+     <p class="indent">
+<span class="ecbx-1000">Primal heuristics.</span> </p> 
+</dt><dd class="description">
+     <p class="indent">In   parallel,   the   solver   runs   quick   heuristics,   including   clever
+     versions    of    rounding,    to    find    good    feasible    solutions    early.
+     A   good   incumbent   is   fuel   for   the   bound   rule:   the   better   <!--l. 288--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mi>L</mi><mi>B</mi></math>
+     is, the more of the tree gets pruned.</p> 
+</dd></dl>
+<p class="noindent">
+</p> 
+
+<h4 class="subsectionHead"><span class="titlemark">16.4.1   </span> <a id="x26-46200016.4.1"/>The gap: how a solver knows how close it is </h4>
+<p class="noindent">At any moment during the search, the solver holds two numbers (for a maximization
+problem): </p> 
+
+     <ul class="itemize1">
+     <li class="itemize">
+     <p class="indent">the <span class="ecbx-1000">incumbent </span><!--l. 295--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>z</mi></mrow><mrow><mstyle class="text"><mtext>inc</mtext></mstyle></mrow></msub></math>:
+     the         value         of         the         best         integer         feasible
+     solution      found      so      far,      a      <span class="ecti-1000">lower      </span>bound      on      <!--l. 295--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>;
+     </p> 
+</li>
+     <li class="itemize">
+     <p class="indent">the <span class="ecbx-1000">best bound </span><!--l. 296--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>z</mi></mrow><mrow><mstyle class="text"><mtext>bnd</mtext></mstyle></mrow></msub></math>:
+     the largest LP relaxation value over all open nodes, an <span class="ecti-1000">upper </span>bound on <!--l. 296--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>.</p> 
+</li></ul>
+<p class="noindent">The truth is sandwiched: <!--l. 298--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>z</mi></mrow><mrow><mstyle class="text"><mtext>inc</mtext></mstyle></mrow></msub> <mo class="MathClass-rel">≤</mo> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup><mo class="MathClass-rel">≤</mo> <msub><mrow><mi>z</mi></mrow><mrow><mstyle class="text"><mtext>bnd</mtext></mstyle></mrow></msub></math>.
+The advertised <span class="ecti-1000">optimality gap </span>is the relative width of that sandwich, </p> 
+<table class="equation-star"><tr><td>
+                                                                  
+
+                                                                  
+<!--l. 299--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+                                       <mstyle class="text"><mtext>gap</mtext></mstyle><mspace width="0.28em" class="thickpace"/> <mo class="MathClass-rel">=</mo> <mspace width="0.28em" class="thickpace"/><mfrac><mrow><msub><mrow><mi>z</mi></mrow><mrow><mstyle class="text"><mtext>bnd</mtext></mstyle></mrow></msub> <mo class="MathClass-bin">−</mo> <msub><mrow><mi>z</mi></mrow><mrow><mstyle class="text"><mtext>inc</mtext></mstyle></mrow></msub></mrow> 
+    <mrow><mo class="MathClass-rel">|</mo><msub><mrow><mi>z</mi></mrow><mrow><mstyle class="text"><mtext>inc</mtext></mstyle></mrow></msub><mo class="MathClass-rel">|</mo></mrow></mfrac>  <mo class="MathClass-punc">,</mo>
+</math></td></tr></table>
+<p class="indent">and the solver stops and prints “optimal” when the gap reaches
+zero (in practice, when it drops below a small tolerance such as <!--l. 302--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>0</mn><mo class="MathClass-punc">.</mo><mn>0</mn><mn>1</mn><mi>%</mi></math>). This
+is worth pausing on: the solver almost never proves optimality by finding a better
+solution. It proves optimality by driving the <span class="ecti-1000">bound </span>down to meet a solution it may
+have found long before.
+</p> 
+<p class="indent">Here is a stylized progress log of the kind Gurobi or CBC prints:
+</p> 
+
+<div class="center">
+<p class="indent">
+</p> 
+<div class="tabular">
+ <table id="TBL-420" class="tabular"><colgroup id="TBL-420-1g"><col id="TBL-420-1"/><col id="TBL-420-2"/><col id="TBL-420-3"/><col id="TBL-420-4"/></colgroup><tr style="vertical-align:baseline;" id="TBL-420-1-"><td style="text-align:center; white-space:nowrap;" id="TBL-420-1-1" class="td11"> Time (s)  </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-1-2" class="td11">                              Incumbent                                               </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-1-3" class="td11">                              Best bound                                               </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-1-4" class="td11">                                 Gap                                                   </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-420-2-"><td style="text-align:center; white-space:nowrap;" id="TBL-420-2-1" class="td11">     0       </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-2-2" class="td11">                                 —                                                     </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-2-3" class="td11"> <!--l. 311--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>3</mn><mn>5</mn><mo class="MathClass-punc">.</mo><mn>0</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-2-4" class="td11">                                 —                                                     </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-420-3-"><td style="text-align:center; white-space:nowrap;" id="TBL-420-3-1" class="td11">     2       </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-3-2" class="td11"> <!--l. 312--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>1</mn><mn>2</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-3-3" class="td11"> <!--l. 312--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>2</mn><mn>8</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-3-4" class="td11"> <!--l. 312--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>4</mn><mo class="MathClass-punc">.</mo><mn>7</mn><mi>%</mi></math>  </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-420-4-"><td style="text-align:center; white-space:nowrap;" id="TBL-420-4-1" class="td11">     8       </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-4-2" class="td11"> <!--l. 313--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>2</mn><mn>0</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-4-3" class="td11"> <!--l. 313--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>2</mn><mn>4</mn><mo class="MathClass-punc">.</mo><mn>8</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-4-4" class="td11"> <!--l. 313--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>4</mn><mo class="MathClass-punc">.</mo><mn>0</mn><mi>%</mi></math>  </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-420-5-"><td style="text-align:center; white-space:nowrap;" id="TBL-420-5-1" class="td11">    15      </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-5-2" class="td11"> <!--l. 314--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>2</mn><mn>2</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-5-3" class="td11"> <!--l. 314--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>2</mn><mn>3</mn><mo class="MathClass-punc">.</mo><mn>2</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-5-4" class="td11"> <!--l. 314--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mo class="MathClass-punc">.</mo><mn>0</mn><mi>%</mi></math>  </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-420-6-"><td style="text-align:center; white-space:nowrap;" id="TBL-420-6-1" class="td11">    24      </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-6-2" class="td11"> <!--l. 315--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>2</mn><mn>2</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-6-3" class="td11"> <!--l. 315--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>2</mn><mn>2</mn><mo class="MathClass-punc">.</mo><mn>0</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-420-6-4" class="td11"> <!--l. 315--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>0</mn><mi>%</mi></math>  </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-420-7-"><td style="text-align:center; white-space:nowrap;" id="TBL-420-7-1" class="td11">          </td></tr></table>
+</div></div>
+<p class="indent">Read it row by row: at time <!--l. 320--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>0</mn></math>
+presolve and the root LP (plus cuts) establish the upper bound <!--l. 320--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>1</mn><mn>3</mn><mn>5</mn><mo class="MathClass-punc">.</mo><mn>0</mn></math> before
+any integer solution exists. Heuristics and integer-pruned nodes push the incumbent
+up (<!--l. 320--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>1</mn><mn>2</mn> <mo class="MathClass-rel">→</mo> <mn>1</mn><mn>2</mn><mn>0</mn> <mo class="MathClass-rel">→</mo> <mn>1</mn><mn>2</mn><mn>2</mn></math>),
+while cuts and pruning pull the best bound down (<!--l. 320--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>1</mn><mn>3</mn><mn>5</mn><mo class="MathClass-punc">.</mo><mn>0</mn> <mo class="MathClass-rel">→</mo> <mn>1</mn><mn>2</mn><mn>2</mn><mo class="MathClass-punc">.</mo><mn>0</mn></math>). The optimal solution,
+value <!--l. 320--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>2</mn><mn>2</mn></math>, was actually
+found at <!--l. 320--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>5</mn></math> seconds; the
+final <!--l. 320--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>9</mn></math> seconds were
+spent proving no value-<!--l. 320--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>2</mn><mn>3</mn></math>
+solution exists. When practitioners stop a long run early at, say, a <!--l. 320--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>1</mn><mi>%</mi></math>
+gap, they are accepting a solution certified to be within <!--l. 320--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>1</mn><mi>%</mi></math> of
+optimal, which is often all the underlying application needs.
+<a id="x26-462001r1"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Learning Checkpoint 16.4.1</span>
+</p> 
+<p class="indent">A maximization run currently shows incumbent <!--l. 323--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+                                                                  
+
+                                                                  
+<mn>2</mn><mn>4</mn><mn>0</mn></math> and best bound <!--l. 323--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>2</mn><mn>5</mn><mn>0</mn></math>. (a) What interval
+must contain <!--l. 323--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>?
+(b) Compute the optimality gap. (c) Your colleague says: “the bound is <!--l. 323--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>2</mn><mn>5</mn><mn>0</mn></math>, so a better
+solution than <!--l. 323--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>2</mn><mn>4</mn><mn>0</mn></math>
+surely exists; keep searching.” Is that reasoning correct?
+</p> 
+<p class="noindent">
+</p> 
+
+<h4 class="subsectionHead"><span class="titlemark">16.4.2   </span> <a id="x26-46300016.4.2"/>Where to go from here </h4>
+<p class="noindent">This chapter showed the honest core of integer programming algorithms, but each
+piece runs far deeper. How should a solver pick the branching variable, and the next
+node to explore? Which <span class="ecti-1000">families </span>of cutting planes (cover inequalities for knapsacks,
+and many others) are strong for which structures? And when a model is too big even
+for branch and cut, how do <span class="ecti-1000">decomposition </span>methods (Lagrangian relaxation,
+Dantzig–Wolfe with column generation, Benders) split it into coordinated pieces?
+These questions are taken up in depth in this book’s companion volume (Book 2), in
+its chapter on algorithms for integer programs and the chapters that follow it.
+For now, you know exactly what the solver is doing when the gap column
+ticks down, and that is the most useful mental model a practitioner can
+have.
+</p> 
+<p class="noindent">
+</p> 
+
+<h3 class="sectionHead"><span class="titlemark">16.5   </span> <a id="x26-46400016.5"/>Exercises </h3>
+<p class="noindent"><span class="ecbx-1200">Warm-ups</span>
+<a id="x26-464001r4"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Exercise 16.4: Bounds from the log</span>
+</p> 
+<p class="indent"><!--l. 336--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-bin">⋆</mo></math>  A
+solver working on a <span class="ecti-1000">maximization </span>integer program currently reports an incumbent of <!--l. 337--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>4</mn><mn>4</mn></math> and a best
+bound of <!--l. 337--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>4</mn><mn>7</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>.
+     </p> 
+<dl class="enumerate-enumitem"><dt class="enumerate-enumitem">
+  1. </dt><dd class="enumerate-enumitem">Between    which    two    numbers    must    the    optimal    value    <!--l. 339--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>
+     lie?
+     </dd><dt class="enumerate-enumitem">
+  2. </dt><dd class="enumerate-enumitem">A node’s LP relaxation solves to <!--l. 340--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>4</mn><mn>3</mn><mo class="MathClass-punc">.</mo><mn>2</mn></math>.
+     Can this node be pruned? Why?
+                                                                  
+
+                                                                  
+     </dd><dt class="enumerate-enumitem">
+  3. </dt><dd class="enumerate-enumitem">Another        node’s        LP        relaxation        solves        to        <!--l. 341--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mn>4</mn><mn>6</mn><mo class="MathClass-punc">.</mo><mn>8</mn></math>.
+     Can this node be pruned?
+     </dd><dt class="enumerate-enumitem">
+  4. </dt><dd class="enumerate-enumitem">Now         suppose         every         objective         coefficient         is
+     an       integer.       What       sharper       upper       bound       on       <!--l. 342--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>
+     follows, and why?</dd></dl>
+<p class="indent"><span class="ecrm-0800">[§</span><a href="#x26-45400016.1"><span class="ecrm-0800">16.1</span><!--tex4ht:ref: sec:ipalg-relaxation --></a><span class="ecrm-0800">; §</span><a href="#x26-46100016.4"><span class="ecrm-0800">16.4</span><!--tex4ht:ref: sec:ipalg-solver --></a><span class="ecrm-0800">]</span>
+<a id="x26-464006r5"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Exercise 16.5: Rounding goes wrong</span>
+</p> 
+<p class="indent"><!--l. 348--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-bin">⋆</mo></math> 
+Consider the binary knapsack problem </p> 
+<table class="equation-star"><tr><td>
+<!--l. 350--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+ <mtable align="axis" style="" equalrows="false" columnlines="none none none none none" equalcolumns="false" class="array"> <mtr><mtd class="array" columnalign="left">  <mi class="qopname"> max</mi><mo> ⁡</mo> <!--FUNCTION APPLICATION--> </mtd><mtd class="array" columnalign="right">  <mi>z</mi> <mo class="MathClass-rel">=</mo> <mn>6</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>9</mn><mn>0</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">  <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">       <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">    <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      </mtd>
+</mtr> <mtr class="vspace" style="font-size:2.0pt"><mtd/><mtd/><mtd/><mtd/><mtd/><mtd/></mtr> <mtr><mtd class="array" columnalign="left">  <mstyle class="text"><mtext> s.t. </mtext></mstyle>  </mtd><mtd class="array" columnalign="right">                 <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>6</mn><mn>0</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>6</mn><mn>0</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnspan="5" columnalign="right">                 <mrow class="multicolumn-right"><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">∈</mo><mo class="MathClass-open" stretchy="false">{</mo><mn>0</mn><mo class="MathClass-punc">,</mo><mn>1</mn><mo class="MathClass-close" stretchy="false">}</mo><mo class="MathClass-punc">.</mo></mrow></mtd></mtr><!--l r@{\;}c@{\;}r@{\;}c@{\;}r--></mtable>
+</math></td></tr></table>
+<p class="indent">
+     </p> 
+<dl class="enumerate-enumitem"><dt class="enumerate-enumitem">
+  1. </dt><dd class="enumerate-enumitem">Verify       that       the       LP       relaxation       optimum       is       <!--l. 358--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mrow><mo fence="true" form="prefix"> (</mo><mrow><mn>1</mn><mo class="MathClass-punc">,</mo><mfrac><mrow> <mn>2</mn><mn>9</mn></mrow> 
+<mrow><mn>3</mn><mn>0</mn></mrow></mfrac> </mrow><mo fence="true" form="postfix">)</mo></mrow></math>
+     with <!--l. 358--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>9</mn><mn>3</mn></math>.
+     (Hint: compare the value-per-unit-weight ratios.)
+     </dd><dt class="enumerate-enumitem">
+  2. </dt><dd class="enumerate-enumitem">Round the LP solution down to the nearest feasible binary point and
+     compute its value.
+     </dd><dt class="enumerate-enumitem">
+  3. </dt><dd class="enumerate-enumitem">Find <!--l. 360--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>
+     and <!--l. 360--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>
+     by checking all four binary points.
+                                                                  
+
+                                                                  
+     </dd><dt class="enumerate-enumitem">
+  4. </dt><dd class="enumerate-enumitem">How much value did rounding lose compared to the integer optimum?</dd></dl>
+<p class="indent"><span class="ecrm-0800">[§</span><a href="#x26-45500016.1.1"><span class="ecrm-0800">16.1.1</span><!--tex4ht:ref: subsec:ipalg-rounding --></a><span class="ecrm-0800">]</span>
+<a id="x26-464011r6"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Exercise 16.6: First Chv</span><span class="ecbx-1000">á</span><span class="ecbx-1000">tal cuts</span>
+</p> 
+<p class="indent"><!--l. 367--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-bin">⋆</mo></math> 
+Suppose <!--l. 368--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>0</mn></math>
+are integers.
+     </p> 
+<dl class="enumerate-enumitem"><dt class="enumerate-enumitem">
+  1. </dt><dd class="enumerate-enumitem">Starting from the valid inequality <!--l. 370--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>4</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>6</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn><mn>1</mn></math>,
+     divide by <!--l. 370--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>2</mn></math>
+     and round to derive a Chvátal cut.
+     </dd><dt class="enumerate-enumitem">
+  2. </dt><dd class="enumerate-enumitem">Starting from the valid inequality <!--l. 371--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>7</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn><mn>0</mn></math>,
+     multiply by <!--l. 371--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mfrac><mrow><mn>1</mn></mrow>
+<mrow><mn>3</mn></mrow></mfrac></math>
+     and round to derive a Chvátal cut.
+     </dd><dt class="enumerate-enumitem">
+  3. </dt><dd class="enumerate-enumitem">In   the   recipe   we   round   the   left-hand   coefficients   <span class="ecti-1000">down   </span>first
+     and   only   then   round   the   right-hand   side   down.   Explain   why   <!--l. 372--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mstyle mathvariant="bold"><mi>x</mi></mstyle> <mo class="MathClass-rel">≥</mo> <mn>0</mn></math>
+     is     needed     for     the     first     step     and     integrality     of     <!--l. 372--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mstyle mathvariant="bold"><mi>x</mi></mstyle></math>
+     for the second.</dd></dl>
+<p class="indent"><span class="ecrm-0800">[§</span><a href="#x26-45900016.3.1"><span class="ecrm-0800">16.3.1</span><!--tex4ht:ref: subsec:ipalg-chvatal --></a><span class="ecrm-0800">]</span>
+</p> 
+<p class="noindent"><span class="ecbx-1200">Core problems</span>
+<a id="x26-464015r7"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Exercise 16.7: Branch and bound by hand</span>
+</p> 
+<p class="indent"><!--l. 380--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">⋆</mo> <mo class="MathClass-bin">⋆</mo></math> 
+Solve the following integer program with branch and bound: </p> 
+<table class="equation-star"><tr><td>
+                                                                  
+
+                                                                  
+<!--l. 382--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+ <mtable align="axis" style="" equalrows="false" columnlines="none none none none none" equalcolumns="false" class="array"> <mtr><mtd class="array" columnalign="left">  <mi class="qopname"> max</mi><mo> ⁡</mo> <!--FUNCTION APPLICATION--> </mtd><mtd class="array" columnalign="right">  <mi>z</mi> <mo class="MathClass-rel">=</mo> <mn>5</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>6</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">  <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">    <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      </mtd>
+</mtr> <mtr class="vspace" style="font-size:2.0pt"><mtd/><mtd/><mtd/><mtd/><mtd/><mtd/></mtr> <mtr><mtd class="array" columnalign="left">  <mstyle class="text"><mtext> s.t. </mtext></mstyle>  </mtd><mtd class="array" columnalign="right">               <mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>1</mn><mn>2</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnalign="right">                 <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"> <mn>6</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnspan="5" columnalign="right">         <mrow class="multicolumn-right"><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>0</mn><mstyle class="text"><mtext> integer.</mtext></mstyle></mrow></mtd></mtr><!--l r@{\;}c@{\;}r@{\;}c@{\;}r--></mtable>
+</math></td></tr></table>
+<p class="indent">
+     </p> 
+<dl class="enumerate-enumitem"><dt class="enumerate-enumitem">
+  1. </dt><dd class="enumerate-enumitem">Verify          (graphically          or          with          the          simplex
+     method)      that      the      LP      relaxation      optimum      is      <!--l. 391--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>3</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+     with <!--l. 391--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>2</mn><mn>4</mn></math>.
+     </dd><dt class="enumerate-enumitem">
+  2. </dt><dd class="enumerate-enumitem">Branch on <!--l. 392--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>,
+     exploring the subproblem <!--l. 392--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>2</mn></math>
+     first. Solve the LP relaxation at every node and draw the tree in the
+     style of Figure <a href="#x26-457006r3">16.3<!--tex4ht:ref: fig:ipalg-tree --></a>, labeling every pruned leaf <span class="ecbx-1000">Integer</span>, <span class="ecbx-1000">Infeasible</span>, or
+     <span class="ecbx-1000">Bound</span>.
+     </dd><dt class="enumerate-enumitem">
+  3. </dt><dd class="enumerate-enumitem">Report   the   optimal   solution   and   value,   and   the   value   of   <!--l. 393--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mi>L</mi><mi>B</mi></math>
+     each time it was updated.</dd></dl>
+<p class="indent"><span class="ecrm-0800">[§</span><a href="#x26-45600016.2"><span class="ecrm-0800">16.2</span><!--tex4ht:ref: sec:ipalg-bb --></a><span class="ecrm-0800">; Figure</span><span class="ecrm-0800"> </span><a href="#x26-457006r3"><span class="ecrm-0800">16.3</span><!--tex4ht:ref: fig:ipalg-tree --></a><span class="ecrm-0800">]</span>
+<a id="x26-464019r8"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Exercise 16.8: A Gomory cut from the optimal tableau</span>
+</p> 
+<p class="indent"><!--l. 399--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">⋆</mo> <mo class="MathClass-bin">⋆</mo></math> 
+Consider the integer program </p> 
+<table class="equation-star"><tr><td>
+<!--l. 401--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+ <mtable align="axis" style="" equalrows="false" columnlines="none none none none none" equalcolumns="false" class="array"> <mtr><mtd class="array" columnalign="left">  <mi class="qopname"> max</mi><mo> ⁡</mo> <!--FUNCTION APPLICATION--> </mtd><mtd class="array" columnalign="right">  <mi>z</mi> <mo class="MathClass-rel">=</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">  <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">    <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      </mtd>
+</mtr> <mtr class="vspace" style="font-size:2.0pt"><mtd/><mtd/><mtd/><mtd/><mtd/><mtd/></mtr> <mtr><mtd class="array" columnalign="left">  <mstyle class="text"><mtext> s.t. </mtext></mstyle>  </mtd><mtd class="array" columnalign="right">            <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>1</mn><mn>3</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnalign="right">            <mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>1</mn><mn>3</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnspan="5" columnalign="right">      <mrow class="multicolumn-right"><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>0</mn><mstyle class="text"><mtext> integer.</mtext></mstyle></mrow></mtd></mtr><!--l r@{\;}c@{\;}r@{\;}c@{\;}r--></mtable>
+</math></td></tr></table>
+                                                                  
+
+                                                                  
+<p class="indent">After adding slacks <!--l. 409--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub></math>
+and running the simplex method, the optimal tableau (basis <!--l. 409--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mo class="MathClass-open" stretchy="false">{</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mo class="MathClass-close" stretchy="false">}</mo></math>) is
+</p> 
+
+<div class="center">
+<p class="indent">
+</p> 
+<div class="tabular">
+ <table id="TBL-424" class="tabular" rules="groups"><colgroup id="TBL-424-1g"><col id="TBL-424-1"/></colgroup><colgroup id="TBL-424-2g"><col id="TBL-424-2"/><col id="TBL-424-3"/><col id="TBL-424-4"/><col id="TBL-424-5"/></colgroup><colgroup id="TBL-424-6g"><col id="TBL-424-6"/></colgroup><tr style="vertical-align:baseline;" id="TBL-424-1-"><td style="text-align:center; white-space:nowrap;" id="TBL-424-1-1" class="td11">                                Basis                                                  </td><td style="text-align:left;" id="TBL-424-1-2" class="td11"> <p class="indent"><!--l. 414--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-1-3" class="td11"> <p class="indent"><!--l. 414--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-1-4" class="td11"> <p class="indent"><!--l. 414--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-1-5" class="td11"> <p class="indent"><!--l. 414--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-1-6" class="td11"> <p class="indent">RHS    </p> 
+</td>
+
+</tr><tr style="vertical-align:baseline;" id="TBL-424-2-"><td style="text-align:center; white-space:nowrap;" id="TBL-424-2-1" class="td11"> <!--l. 416--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mi>z</mi></math>  </td><td style="text-align:left;" id="TBL-424-2-2" class="td11"> <p class="indent"><!--l. 416--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-2-3" class="td11"> <p class="indent"><!--l. 416--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-2-4" class="td11"> <p class="indent"><!--l. 416--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mfrac><mrow><mn>1</mn></mrow>
+<mrow><mn>5</mn></mrow></mfrac></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-2-5" class="td11"> <p class="indent"><!--l. 416--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mfrac><mrow><mn>1</mn></mrow>
+<mrow><mn>5</mn></mrow></mfrac></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-2-6" class="td11"> <p class="indent"><!--l. 416--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mfrac><mrow><mn>2</mn><mn>6</mn></mrow>
+ <mrow><mn>5</mn></mrow></mfrac> </math>  </p> 
+</td>
+
+</tr><tr style="vertical-align:baseline;" id="TBL-424-3-"><td style="text-align:center; white-space:nowrap;" id="TBL-424-3-1" class="td11"> <!--l. 418--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math>  </td><td style="text-align:left;" id="TBL-424-3-2" class="td11"> <p class="indent"><!--l. 418--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>1</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-3-3" class="td11"> <p class="indent"><!--l. 418--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-3-4" class="td11"> <p class="indent"><!--l. 418--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mo class="MathClass-bin">−</mo><mfrac><mrow> <mn>2</mn></mrow> 
+<mrow><mn>5</mn></mrow></mfrac></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-3-5" class="td11"> <p class="indent"><!--l. 418--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mfrac><mrow><mn>3</mn></mrow>
+<mrow><mn>5</mn></mrow></mfrac></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-3-6" class="td11"> <p class="indent"><!--l. 418--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mfrac><mrow><mn>1</mn><mn>3</mn></mrow>
+ <mrow><mn>5</mn></mrow></mfrac> </math>  </p> 
+</td>
+</tr><tr style="vertical-align:baseline;" id="TBL-424-4-"><td style="text-align:center; white-space:nowrap;" id="TBL-424-4-1" class="td11"> <!--l. 419--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>  </td><td style="text-align:left;" id="TBL-424-4-2" class="td11"> <p class="indent"><!--l. 419--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>0</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-4-3" class="td11"> <p class="indent"><!--l. 419--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mn>1</mn></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-4-4" class="td11"> <p class="indent"><!--l. 419--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mfrac><mrow><mn>3</mn></mrow>
+<mrow><mn>5</mn></mrow></mfrac></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-4-5" class="td11"> <p class="indent"><!--l. 419--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mo class="MathClass-bin">−</mo><mfrac><mrow> <mn>2</mn></mrow> 
+<mrow><mn>5</mn></mrow></mfrac></math>  </p> 
+</td><td style="text-align:left;" id="TBL-424-4-6" class="td11"> <p class="indent"><!--l. 419--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+ <mfrac><mrow><mn>1</mn><mn>3</mn></mrow>
+ <mrow><mn>5</mn></mrow></mfrac> </math>  </p> 
+</td>
+
+</tr><tr style="vertical-align:baseline;" id="TBL-424-5-"><td style="text-align:center; white-space:nowrap;" id="TBL-424-5-1" class="td11">                                                                     </td></tr></table>
+</div></div>
+<p class="noindent">
+     </p> 
+<dl class="enumerate-enumitem"><dt class="enumerate-enumitem">
+  1. </dt><dd class="enumerate-enumitem">Read off the LP relaxation optimum and its objective value.
+     </dd><dt class="enumerate-enumitem">
+  2. </dt><dd class="enumerate-enumitem">Derive the Gomory cut from the <!--l. 425--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math>
+     row       and       simplify       it.       (You       should       obtain       <!--l. 425--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>1</mn></math>.)
+     </dd><dt class="enumerate-enumitem">
+  3. </dt><dd class="enumerate-enumitem">Substitute <!--l. 426--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>3</mn> <mo class="MathClass-bin">−</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>
+     and <!--l. 426--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>3</mn> <mo class="MathClass-bin">−</mo> <mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>
+     to  express  the  cut  in  the  original  variables.  (You  should  obtain  <!--l. 426--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>5</mn></math>.)
+     </dd><dt class="enumerate-enumitem">
+  4. </dt><dd class="enumerate-enumitem">Check        that        the        cut        is        violated        by        <!--l. 427--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>
+     but satisfied by every feasible integer point.
+     </dd><dt class="enumerate-enumitem">
+  5. </dt><dd class="enumerate-enumitem">Add the cut and re-solve the relaxation (a picture suffices). What are <!--l. 428--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>
+     and <!--l. 428--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>?</dd></dl>
+<p class="indent"><span class="ecrm-0800">[§</span><a href="#x26-46000016.3.2"><span class="ecrm-0800">16.3.2</span><!--tex4ht:ref: subsec:ipalg-gomory --></a><span class="ecrm-0800">]</span>
+<a id="x26-464025r9"/>
+                                                                  
+
+                                                                  
+</p> 
+<p class="noindent"><span class="ecbx-1000">Exercise 16.9: Branch on the other variable</span>
+</p> 
+<p class="indent"><!--l. 434--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">⋆</mo> <mo class="MathClass-bin">⋆</mo></math> 
+Return to the chapter’s worked branch-and-bound example (<!--l. 435--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mi class="qopname"> max</mi><mo> ⁡</mo><!--FUNCTION APPLICATION--> <mspace width="0.17em" class="thinspace"/><mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>5</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math> subject
+to <!--l. 435--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">−</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>4</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>9</mn></math>, <!--l. 435--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>1</mn><mn>1</mn></math>, <!--l. 435--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mstyle mathvariant="bold"><mi>x</mi></mstyle> <mo class="MathClass-rel">≥</mo> <mn>0</mn></math> integer), whose
+root LP optimum is <!--l. 435--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mrow><mo fence="true" form="prefix"> (</mo><mrow><mfrac><mrow><mn>1</mn><mn>3</mn></mrow>
+ <mrow><mn>6</mn></mrow></mfrac> <mo class="MathClass-punc">,</mo><mfrac><mrow> <mn>1</mn><mn>0</mn></mrow> 
+ <mrow><mn>3</mn></mrow></mfrac>  </mrow><mo fence="true" form="postfix">)</mo></mrow></math>
+with <!--l. 435--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msup><mrow><mi>z</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">=</mo> <mn>2</mn><mn>1</mn></math>. This time
+branch on <!--l. 435--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math>
+at the root: <!--l. 435--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>3</mn></math>
+versus <!--l. 435--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>4</mn></math>.
+     </p> 
+<dl class="enumerate-enumitem"><dt class="enumerate-enumitem">
+  1. </dt><dd class="enumerate-enumitem">Show that the node <!--l. 437--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>4</mn></math>
+     is pruned immediately as <span class="ecbx-1000">Infeasible</span>.
+     </dd><dt class="enumerate-enumitem">
+  2. </dt><dd class="enumerate-enumitem">Solve the node <!--l. 438--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>3</mn></math>
+     and continue branching until every node is pruned; draw the tree.
+     </dd><dt class="enumerate-enumitem">
+  3. </dt><dd class="enumerate-enumitem">Compare your tree with Figure <a href="#x26-457006r3">16.3<!--tex4ht:ref: fig:ipalg-tree --></a>. Same optimal solution? Same tree?
+     What does this suggest about the role of branching decisions?</dd></dl>
+<p class="indent"><span class="ecrm-0800">[§</span><a href="#x26-45600016.2"><span class="ecrm-0800">16.2</span><!--tex4ht:ref: sec:ipalg-bb --></a><span class="ecrm-0800">; Figure</span><span class="ecrm-0800"> </span><a href="#x26-457006r3"><span class="ecrm-0800">16.3</span><!--tex4ht:ref: fig:ipalg-tree --></a><span class="ecrm-0800">]</span>
+</p> 
+<p class="noindent"><span class="ecbx-1200">Concepts and connections</span>
+<a id="x26-464029r10"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Exercise 16.10: Everything flips for minimization</span>
+</p> 
+<p class="indent"><!--l. 447--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">⋆</mo> <mo class="MathClass-bin">⋆</mo></math>  The
+chapter mostly discussed maximization. Consider a <span class="ecti-1000">minimization </span>integer program
+solved by branch and bound.
+     </p> 
+<dl class="enumerate-enumitem"><dt class="enumerate-enumitem">
+  1. </dt><dd class="enumerate-enumitem">State        and        justify        the        relationship        between        <!--l. 450--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>
+     and <!--l. 450--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>.
+     </dd><dt class="enumerate-enumitem">
+  2. </dt><dd class="enumerate-enumitem">Which of the incumbent and the node LP value is now an upper bound on <!--l. 451--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math>,
+     and which is a lower bound for its node?
+     </dd><dt class="enumerate-enumitem">
+  3. </dt><dd class="enumerate-enumitem">Rewrite   the   three   pruning   rules   (integer,   infeasible,   bound)   for
+     minimization.
+                                                                  
+
+                                                                  
+     </dd><dt class="enumerate-enumitem">
+  4. </dt><dd class="enumerate-enumitem">Explain why the algorithm can stop the moment any LP relaxation in the
+     tree returns an integral optimum whose value equals the best bound.</dd></dl>
+<p class="indent"><span class="ecrm-0800">[§</span><a href="#x26-45400016.1"><span class="ecrm-0800">16.1</span><!--tex4ht:ref: sec:ipalg-relaxation --></a><span class="ecrm-0800">; §</span><a href="#x26-45600016.2"><span class="ecrm-0800">16.2</span><!--tex4ht:ref: sec:ipalg-bb --></a><span class="ecrm-0800">]</span>
+<a id="x26-464034r11"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Exercise 16.11: Reading a solver log</span>
+</p> 
+<p class="indent"><!--l. 459--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">⋆</mo> <mo class="MathClass-bin">⋆</mo></math>  A
+solver working on a <span class="ecti-1000">maximization </span>integer program prints the following progress lines:
+</p> 
+
+<div class="center">
+<p class="indent">
+</p> 
+<div class="tabular">
+ <table id="TBL-425" class="tabular"><colgroup id="TBL-425-1g"><col id="TBL-425-1"/><col id="TBL-425-2"/><col id="TBL-425-3"/><col id="TBL-425-4"/></colgroup><tr style="vertical-align:baseline;" id="TBL-425-1-"><td style="text-align:center; white-space:nowrap;" id="TBL-425-1-1" class="td11"> Time (s)  </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-1-2" class="td11">                              Incumbent                                               </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-1-3" class="td11">                              Best bound                                               </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-1-4" class="td11">                                 Gap                                                   </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-425-2-"><td style="text-align:center; white-space:nowrap;" id="TBL-425-2-1" class="td11">     0       </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-2-2" class="td11">                                 —                                                     </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-2-3" class="td11"> <!--l. 466--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>2</mn><mn>1</mn><mn>0</mn><mo class="MathClass-punc">.</mo><mn>0</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-2-4" class="td11">                                 —                                                     </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-425-3-"><td style="text-align:center; white-space:nowrap;" id="TBL-425-3-1" class="td11">     5       </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-3-2" class="td11"> <!--l. 467--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>8</mn><mn>2</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-3-3" class="td11"> <!--l. 467--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>9</mn><mn>9</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-3-4" class="td11"> <!--l. 467--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>9</mn><mo class="MathClass-punc">.</mo><mn>6</mn><mi>%</mi></math>  </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-425-4-"><td style="text-align:center; white-space:nowrap;" id="TBL-425-4-1" class="td11">    12      </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-4-2" class="td11"> <!--l. 468--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>9</mn><mn>0</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-4-3" class="td11"> <!--l. 468--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>9</mn><mn>5</mn><mo class="MathClass-punc">.</mo><mn>7</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-4-4" class="td11"> <!--l. 468--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>3</mn><mo class="MathClass-punc">.</mo><mn>0</mn><mi>%</mi></math>  </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-425-5-"><td style="text-align:center; white-space:nowrap;" id="TBL-425-5-1" class="td11">    20      </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-5-2" class="td11"> <!--l. 469--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>9</mn><mn>3</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-5-3" class="td11"> <!--l. 469--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>9</mn><mn>4</mn><mo class="MathClass-punc">.</mo><mn>2</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-5-4" class="td11"> <!--l. 469--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>6</mn><mi>%</mi></math>  </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-425-6-"><td style="text-align:center; white-space:nowrap;" id="TBL-425-6-1" class="td11">    31      </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-6-2" class="td11"> <!--l. 470--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>9</mn><mn>3</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-6-3" class="td11"> <!--l. 470--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>9</mn><mn>3</mn><mo class="MathClass-punc">.</mo><mn>0</mn></math>  </td><td style="text-align:center; white-space:nowrap;" id="TBL-425-6-4" class="td11"> <!--l. 470--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>0</mn><mo class="MathClass-punc">.</mo><mn>0</mn><mi>%</mi></math>  </td>
+</tr><tr style="vertical-align:baseline;" id="TBL-425-7-"><td style="text-align:center; white-space:nowrap;" id="TBL-425-7-1" class="td11">          </td></tr></table>
+</div></div>
+<p class="noindent">
+     </p> 
+<dl class="enumerate-enumitem"><dt class="enumerate-enumitem">
+  1. </dt><dd class="enumerate-enumitem">Which parts of the algorithm improve the incumbent column, and which
+     improve the best-bound column?
+     </dd><dt class="enumerate-enumitem">
+  2. </dt><dd class="enumerate-enumitem">Why  can  the  best  bound  only  decrease  over  time  for  a  maximization
+     problem?
+     </dd><dt class="enumerate-enumitem">
+  3. </dt><dd class="enumerate-enumitem">Verify the reported gap at time <!--l. 477--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>1</mn><mn>2</mn></math>
+     using <!--l. 477--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mstyle class="text"><mtext>gap</mtext></mstyle> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mstyle class="text"><mtext>bound</mtext></mstyle> <mo class="MathClass-bin">−</mo><mstyle class="text"><mtext>incumbent</mtext></mstyle><mo class="MathClass-close" stretchy="false">)</mo><mo class="MathClass-bin">∕</mo><mstyle class="text"><mtext>incumbent</mtext></mstyle></math>.
+     </dd><dt class="enumerate-enumitem">
+  4. </dt><dd class="enumerate-enumitem">True        or        false,        with        justification:        “the        solver
+     first       found       the       optimal       solution       at       time       <!--l. 478--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mn>3</mn><mn>1</mn></math>.”
+     </dd><dt class="enumerate-enumitem">
+  5. </dt><dd class="enumerate-enumitem">What happened between times <!--l. 479--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>2</mn><mn>0</mn></math>
+     and <!--l. 479--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>3</mn><mn>1</mn></math>
+     that let the solver declare optimality even though the incumbent never
+     changed?</dd></dl>
+<p class="indent"><span class="ecrm-0800">[§</span><a href="#x26-46100016.4"><span class="ecrm-0800">16.4</span><!--tex4ht:ref: sec:ipalg-solver --></a><span class="ecrm-0800">]</span>
+                                                                  
+
+                                                                  
+</p> 
+<p class="noindent"><span class="ecbx-1200">Challenge problems</span>
+<a id="x26-464040r12"/>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Exercise 16.12: When branching stalls and one cut finishes the</span>
+<span class="ecbx-1000">job</span>
+</p> 
+<p class="indent"><!--l. 487--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">⋆</mo> <mo class="MathClass-bin">⋆</mo><mo class="MathClass-bin">⋆</mo></math> 
+Consider the integer program </p> 
+<table class="equation-star"><tr><td>
+<!--l. 489--><math xmlns="http://www.w3.org/1998/Math/MathML" display="block" class="equation"> 
+ <mtable align="axis" style="" equalrows="false" columnlines="none none none none none" equalcolumns="false" class="array"> <mtr><mtd class="array" columnalign="left">  <mi class="qopname"> max</mi><mo> ⁡</mo> <!--FUNCTION APPLICATION--> </mtd><mtd class="array" columnalign="right">  <mi>z</mi> <mo class="MathClass-rel">=</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">  <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">      <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center">    <mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right">       </mtd>
+</mtr> <mtr class="vspace" style="font-size:2.0pt"><mtd/><mtd/><mtd/><mtd/><mtd/><mtd/></mtr> <mtr><mtd class="array" columnalign="left">  <mstyle class="text"><mtext> s.t. </mtext></mstyle>  </mtd><mtd class="array" columnalign="right">            <mn>4</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"><mo class="MathClass-bin">+</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>4</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="center"> <mo class="MathClass-rel">≤</mo><mspace width="0.28em" class="thickpace"/></mtd><mtd class="array" columnalign="right"><mn>1</mn><mn>8</mn> </mtd>
+</mtr>  <mtr><mtd class="array" columnalign="left">          </mtd><mtd class="array" columnspan="5" columnalign="right">  <mrow class="multicolumn-right"><mn>0</mn> <mo class="MathClass-rel">≤</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub><mo class="MathClass-punc">,</mo><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>4</mn><mstyle class="text"><mtext> integer.</mtext></mstyle></mrow></mtd></mtr><!--l r@{\;}c@{\;}r@{\;}c@{\;}r--></mtable>
+</math></td></tr></table>
+<p class="indent">
+     </p> 
+<dl class="enumerate-enumitem"><dt class="enumerate-enumitem">
+  1. </dt><dd class="enumerate-enumitem">Show that <!--l. 497--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>4</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>
+     (attained         along         a         whole         edge,         e.g. at         <!--l. 497--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mo class="MathClass-open" stretchy="false">(</mo><mn>0</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>4</mn><mo class="MathClass-close" stretchy="false">)</mo></math>)
+     and that <!--l. 497--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>4</mn></math>.
+     </dd><dt class="enumerate-enumitem">
+  2. </dt><dd class="enumerate-enumitem">Branch on <!--l. 498--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math>
+     at the root (<!--l. 498--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn></math>
+     versus <!--l. 498--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>3</mn></math>)
+     and   show   that   <span class="ecti-1000">both   </span>children   again   have   LP   value   exactly   <!--l. 498--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mn>4</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>.
+     Explain  why  every  subproblem  whose  region  still  meets  the  line  <!--l. 498--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>4</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>
+     reports      the      same      value,      so      the      plain      test      “<!--l. 498--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <msup><mrow><mi>z</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">&lt;</mo> <mi>L</mi><mi>B</mi></math>”
+     with <!--l. 498--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mi>L</mi><mi>B</mi> <mo class="MathClass-rel">=</mo> <mn>4</mn></math>
+     keeps failing and the tree keeps growing.
+     </dd><dt class="enumerate-enumitem">
+  3. </dt><dd class="enumerate-enumitem">The           objective           takes           integer           values           at
+     integer      points,      so      a      node      with      LP      value      <!--l. 499--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mn>4</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>
+     can hold nothing better than <!--l. 499--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">⌊</mo><mn>4</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-close" stretchy="false">⌋</mo> <mo class="MathClass-rel">=</mo> <mn>4</mn></math>.
+                                                                  
+
+                                                                  
+     Explain         why         this         rounding         argument         prunes
+     every      open      node      once      an      incumbent      of      value      <!--l. 499--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mn>4</mn></math>
+     is known.
+     </dd><dt class="enumerate-enumitem">
+  4. </dt><dd class="enumerate-enumitem">Derive  the  Chvátal  cut  obtained  by  multiplying  the  constraint  by  <!--l. 500--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mfrac><mrow><mn>1</mn></mrow>
+<mrow><mn>4</mn></mrow></mfrac></math>
+     and         rounding,         and         show         that         adding         it
+     makes        the        LP        relaxation        value        exactly        <!--l. 500--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+     <mn>4</mn></math>,
+     solving the problem at the root with no branching at all.</dd></dl>
+<p class="indent"><span class="ecrm-0800">[§</span><a href="#x26-45600016.2"><span class="ecrm-0800">16.2</span><!--tex4ht:ref: sec:ipalg-bb --></a><span class="ecrm-0800">; §</span><a href="#x26-45900016.3.1"><span class="ecrm-0800">16.3.1</span><!--tex4ht:ref: subsec:ipalg-chvatal --></a><span class="ecrm-0800">]</span>
+</p> 
+<p class="noindent">
+</p> 
+
+<h5 class="likesubsubsectionHead"><a id="x26-46500016.5"/>Selected Solutions </h5>
+<p class="noindent"><span class="ecbx-1000">Solution</span>
+</p> 
+<p class="indent"><span class="ecti-1000">(Exercise</span><span class="ecti-1000"> </span><a href="#x26-464006r5"><span class="ecti-1000">16.5</span><!--tex4ht:ref: ex:ipalg-rounding --></a><span class="ecti-1000">) (1) Item 1 is worth </span><!--l. 508--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>6</mn><mo class="MathClass-bin">∕</mo><mn>2</mn> <mo class="MathClass-rel">=</mo> <mn>3</mn></math> <span class="ecti-1000">per unit of weight</span>
+<span class="ecti-1000">and item 2 is worth </span><!--l. 508--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>9</mn><mn>0</mn><mo class="MathClass-bin">∕</mo><mn>6</mn><mn>0</mn> <mo class="MathClass-rel">=</mo> <mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn></math>
+<span class="ecti-1000">per unit, so the LP takes all of item 1 (weight </span><!--l. 508--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>2</mn></math><span class="ecti-1000">) and fills the remaining</span>
+<span class="ecti-1000">capacity with item 2: </span><!--l. 508--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">=</mo> <mn>5</mn><mn>8</mn><mo class="MathClass-bin">∕</mo><mn>6</mn><mn>0</mn> <mo class="MathClass-rel">=</mo><mfrac><mrow> <mn>2</mn><mn>9</mn></mrow> 
+<mrow><mn>3</mn><mn>0</mn></mrow></mfrac></math><span class="ecti-1000">,</span>
+<span class="ecti-1000">giving </span><!--l. 508--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>6</mn> <mo class="MathClass-bin">+</mo> <mn>9</mn><mn>0</mn> <mo class="MathClass-bin">⋅</mo><mfrac><mrow> <mn>2</mn><mn>9</mn></mrow> 
+<mrow><mn>3</mn><mn>0</mn></mrow></mfrac> <mo class="MathClass-rel">=</mo> <mn>6</mn> <mo class="MathClass-bin">+</mo> <mn>8</mn><mn>7</mn> <mo class="MathClass-rel">=</mo> <mn>9</mn><mn>3</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecti-1000">(2) Rounding down gives </span><!--l. 510--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">,</mo><mn>0</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">with value </span><!--l. 510--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>6</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecti-1000">(3) Checking all four binary points: </span><!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>0</mn><mo class="MathClass-punc">,</mo><mn>0</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">gives </span><!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>0</mn></math><span class="ecti-1000">; </span><!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">,</mo><mn>0</mn><mo class="MathClass-close" stretchy="false">)</mo></math> <span class="ecti-1000">gives </span><!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>6</mn></math><span class="ecti-1000">; </span><!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mo class="MathClass-open" stretchy="false">(</mo><mn>0</mn><mo class="MathClass-punc">,</mo><mn>1</mn><mo class="MathClass-close" stretchy="false">)</mo></math> <span class="ecti-1000">has weight</span>
+<!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>6</mn><mn>0</mn> <mo class="MathClass-rel">≤</mo> <mn>6</mn><mn>0</mn></math> <span class="ecti-1000">and</span>
+<span class="ecti-1000">gives </span><!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>9</mn><mn>0</mn></math><span class="ecti-1000">; </span><!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mo class="MathClass-punc">,</mo><mn>1</mn><mo class="MathClass-close" stretchy="false">)</mo></math> <span class="ecti-1000">has weight </span><!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>6</mn><mn>2</mn> <mo class="MathClass-rel">&gt;</mo> <mn>6</mn><mn>0</mn></math><span class="ecti-1000">, infeasible.</span>
+<span class="ecti-1000">So </span><!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>0</mn><mo class="MathClass-punc">,</mo><mn>1</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">with </span><!--l. 512--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>9</mn><mn>0</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecti-1000">(4) Rounding produced </span><!--l. 514--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>6</mn></math>
+<span class="ecti-1000">instead of </span><!--l. 514--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>9</mn><mn>0</mn></math><span class="ecti-1000">:</span>
+<span class="ecti-1000">a loss of </span><!--l. 514--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>8</mn><mn>4</mn></math><span class="ecti-1000">,</span>
+<span class="ecti-1000">nearly the entire optimal value, because it kept the wrong item.</span>
+                                                                  
+
+                                                                  
+</p> 
+<p class="noindent"><span class="ecbx-1000">Solution</span>
+</p> 
+<p class="indent"><span class="ecti-1000">(Exercise</span><span class="ecti-1000"> </span><a href="#x26-464015r7"><span class="ecti-1000">16.7</span><!--tex4ht:ref: ex:ipalg-bb-hand --></a><span class="ecti-1000">) The root LP optimum is at the intersection of the two constraints: </span><!--l. 518--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>3</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>1</mn><mo class="MathClass-punc">.</mo><mn>5</mn><mo class="MathClass-close" stretchy="false">)</mo></math><span class="ecti-1000">, </span><!--l. 518--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>2</mn><mn>4</mn></math><span class="ecti-1000">, with </span><!--l. 518--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mi>L</mi><mi>B</mi> <mo class="MathClass-rel">=</mo> <mo class="MathClass-bin">−</mo><mi>∞</mi></math><span class="ecti-1000">. Branch</span>
+<span class="ecti-1000">on </span><!--l. 518--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">Node </span><!--l. 520--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>2</mn></math><span class="ecbi-1000">: </span><span class="ecti-1000">the LP</span>
+<span class="ecti-1000">optimum is </span><!--l. 520--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">,</mo><mn>2</mn><mo class="MathClass-close" stretchy="false">)</mo></math> <span class="ecti-1000">with </span><!--l. 520--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msup><mrow><mi>z</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">=</mo> <mn>2</mn><mn>2</mn></math><span class="ecti-1000">. Integral, so prune</span>
+<span class="ecti-1000">as </span><span class="ecbi-1000">Integer </span><span class="ecti-1000">and set </span><!--l. 520--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mi>L</mi><mi>B</mi> <mo class="MathClass-rel">=</mo> <mn>2</mn><mn>2</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">Node </span><!--l. 522--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>1</mn></math><span class="ecbi-1000">: </span><span class="ecti-1000">the LP</span>
+<span class="ecti-1000">optimum is </span><!--l. 522--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mrow><mo fence="true" form="prefix"> (</mo><mrow><mfrac><mrow><mn>1</mn><mn>0</mn></mrow>
+ <mrow><mn>3</mn></mrow></mfrac> <mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>1</mn></mrow><mo fence="true" form="postfix">)</mo></mrow></math>
+<span class="ecti-1000">with </span><!--l. 522--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msup><mrow><mi>z</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">=</mo><mfrac><mrow> <mn>6</mn><mn>8</mn></mrow> 
+ <mrow><mn>3</mn></mrow></mfrac>  <mo class="MathClass-rel">≈</mo> <mn>2</mn><mn>2</mn><mo class="MathClass-punc">.</mo><mn>6</mn><mn>7</mn> <mo class="MathClass-rel">&gt;</mo> <mi>L</mi><mi>B</mi></math><span class="ecti-1000">, and </span><!--l. 522--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math> <span class="ecti-1000">is fractional,</span>
+<span class="ecti-1000">so branch on </span><!--l. 522--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">Node </span><!--l. 524--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>1</mn><mo class="MathClass-punc">,</mo><mspace width="0.33em" class="nbsp"/><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>3</mn></math><span class="ecbi-1000">: </span><span class="ecti-1000">LP</span>
+<span class="ecti-1000">optimum </span><!--l. 524--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>3</mn><mo class="MathClass-punc">,</mo><mn>1</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">with </span><!--l. 524--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msup><mrow><mi>z</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">=</mo> <mn>2</mn><mn>1</mn> <mo class="MathClass-rel">&lt;</mo> <mn>2</mn><mn>2</mn></math><span class="ecti-1000">:</span>
+<span class="ecti-1000">prune by </span><span class="ecbi-1000">Bound</span><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecbi-1000">Node </span><!--l. 526--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>1</mn><mo class="MathClass-punc">,</mo><mspace width="0.33em" class="nbsp"/><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>4</mn></math><span class="ecbi-1000">: </span><span class="ecti-1000">LP</span>
+<span class="ecti-1000">optimum </span><!--l. 526--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>4</mn><mo class="MathClass-punc">,</mo><mn>0</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">with </span><!--l. 526--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msup><mrow><mi>z</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msup> <mo class="MathClass-rel">=</mo> <mn>2</mn><mn>0</mn> <mo class="MathClass-rel">&lt;</mo> <mn>2</mn><mn>2</mn></math><span class="ecti-1000">:</span>
+<span class="ecti-1000">prune by </span><span class="ecbi-1000">Bound</span><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecti-1000">All nodes closed: </span><!--l. 528--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">,</mo><mn>2</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">with </span><!--l. 528--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>2</mn><mn>2</mn></math><span class="ecti-1000">. </span><!--l. 528--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mi>L</mi><mi>B</mi></math> <span class="ecti-1000">was updated</span>
+<span class="ecti-1000">once, from </span><!--l. 528--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">−</mo><mi>∞</mi></math>
+<span class="ecti-1000">to </span><!--l. 528--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>2</mn><mn>2</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="noindent"><span class="ecbx-1000">Solution</span>
+</p> 
+<p class="indent"><span class="ecti-1000">(Exercise</span><span class="ecti-1000"> </span><a href="#x26-464019r8"><span class="ecti-1000">16.8</span><!--tex4ht:ref: ex:ipalg-gomory-tableau --></a><span class="ecti-1000">) (1) </span><!--l. 532--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mrow><mo fence="true" form="prefix"> (</mo><mrow><mfrac><mrow><mn>1</mn><mn>3</mn></mrow>
+ <mrow><mn>5</mn></mrow></mfrac> <mo class="MathClass-punc">,</mo><mfrac><mrow> <mn>1</mn><mn>3</mn></mrow> 
+ <mrow><mn>5</mn></mrow></mfrac>  </mrow><mo fence="true" form="postfix">)</mo></mrow> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">.</mo><mn>6</mn><mo class="MathClass-punc">,</mo><mspace width="0.17em" class="thinspace"/><mn>2</mn><mo class="MathClass-punc">.</mo><mn>6</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">with </span><!--l. 532--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo><mfrac><mrow> <mn>2</mn><mn>6</mn></mrow> 
+ <mrow><mn>5</mn></mrow></mfrac>  <mo class="MathClass-rel">=</mo> <mn>5</mn><mo class="MathClass-punc">.</mo><mn>2</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecti-1000">(2) The </span><!--l. 534--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub></math> <span class="ecti-1000">row states</span>
+<!--l. 534--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo><mfrac><mrow> <mn>2</mn></mrow> 
+<mrow><mn>5</mn></mrow></mfrac><msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo><mfrac><mrow> <mn>3</mn></mrow> 
+<mrow><mn>5</mn></mrow></mfrac><msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">=</mo><mfrac><mrow> <mn>1</mn><mn>3</mn></mrow> 
+ <mrow><mn>5</mn></mrow></mfrac> </math><span class="ecti-1000">. The fractional</span>
+<span class="ecti-1000">parts are </span><!--l. 534--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">  <mo class="MathClass-bin">−</mo><mfrac><mrow> <mn>2</mn></mrow> 
+<mrow><mn>5</mn></mrow></mfrac> <mo class="MathClass-bin">−</mo><mo class="MathClass-open" stretchy="false">⌊</mo><mo class="MathClass-bin">−</mo><mfrac><mrow><mn>2</mn></mrow>
+<mrow><mn>5</mn></mrow></mfrac><mo class="MathClass-close" stretchy="false">⌋</mo> <mo class="MathClass-rel">=</mo><mfrac><mrow> <mn>3</mn></mrow> 
+<mrow><mn>5</mn></mrow></mfrac></math><span class="ecti-1000">,</span>
+<!--l. 534--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mspace width="0.28em" class="thickpace"/><mfrac><mrow><mn>3</mn></mrow>
+<mrow><mn>5</mn></mrow></mfrac></math><span class="ecti-1000">, and </span><!--l. 534--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mfrac><mrow><mn>1</mn><mn>3</mn></mrow>
+ <mrow><mn>5</mn></mrow></mfrac> <mo class="MathClass-bin">−</mo> <mn>2</mn> <mo class="MathClass-rel">=</mo><mfrac><mrow> <mn>3</mn></mrow> 
+<mrow><mn>5</mn></mrow></mfrac></math><span class="ecti-1000">, so the Gomory</span>
+<span class="ecti-1000">cut is </span><!--l. 534--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mfrac><mrow><mn>3</mn></mrow>
+<mrow><mn>5</mn></mrow></mfrac><msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo><mfrac><mrow> <mn>3</mn></mrow> 
+<mrow><mn>5</mn></mrow></mfrac><msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo><mfrac><mrow> <mn>3</mn></mrow> 
+<mrow><mn>5</mn></mrow></mfrac></math><span class="ecti-1000">,</span>
+<span class="ecti-1000">i.e.</span><span class="ecti-1000"> </span><!--l. 534--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>s</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <msub><mrow><mi>s</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≥</mo> <mn>1</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecti-1000">(3) Substituting the slack definitions: </span><!--l. 536--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mn>3</mn> <mo class="MathClass-bin">−</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mo class="MathClass-close" stretchy="false">)</mo> <mo class="MathClass-bin">+</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>1</mn><mn>3</mn> <mo class="MathClass-bin">−</mo> <mn>3</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">−</mo> <mn>2</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub><mo class="MathClass-close" stretchy="false">)</mo> <mo class="MathClass-rel">≥</mo> <mn>1</mn></math><span class="ecti-1000">,</span>
+<span class="ecti-1000">which simplifies to </span><!--l. 536--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mn>5</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <mn>5</mn><msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>2</mn><mn>5</mn></math><span class="ecti-1000">,</span>
+<span class="ecti-1000">i.e.</span><span class="ecti-1000"> </span><!--l. 536--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>5</mn></math><span class="ecti-1000">.</span>
+</p> 
+<p class="indent"><span class="ecti-1000">(4) At </span><!--l. 538--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>L</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup></math><span class="ecti-1000">: </span><!--l. 538--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>2</mn><mo class="MathClass-punc">.</mo><mn>6</mn> <mo class="MathClass-bin">+</mo> <mn>2</mn><mo class="MathClass-punc">.</mo><mn>6</mn> <mo class="MathClass-rel">=</mo> <mn>5</mn><mo class="MathClass-punc">.</mo><mn>2</mn> <mo class="MathClass-rel">&gt;</mo> <mn>5</mn></math><span class="ecti-1000">, so</span>
+<span class="ecti-1000">the LP optimum is cut off. Enumerating the feasible integer points shows all satisfy </span><!--l. 538--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<msub><mrow><mi>x</mi></mrow><mrow><mn>1</mn></mrow></msub> <mo class="MathClass-bin">+</mo> <msub><mrow><mi>x</mi></mrow><mrow><mn>2</mn></mrow></msub> <mo class="MathClass-rel">≤</mo> <mn>5</mn></math><span class="ecti-1000">, with </span><!--l. 538--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+                                                                  
+
+                                                                  
+<mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">,</mo><mn>3</mn><mo class="MathClass-close" stretchy="false">)</mo></math> <span class="ecti-1000">and </span><!--l. 538--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mo class="MathClass-open" stretchy="false">(</mo><mn>3</mn><mo class="MathClass-punc">,</mo><mn>2</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">attaining equality (both satisfy the knapsack constraints: </span><!--l. 538--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>2</mn> <mo class="MathClass-bin">⋅</mo> <mn>2</mn> <mo class="MathClass-bin">+</mo> <mn>3</mn> <mo class="MathClass-bin">⋅</mo> <mn>3</mn> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>3</mn></math> <span class="ecti-1000">and </span><!--l. 538--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>3</mn> <mo class="MathClass-bin">⋅</mo> <mn>2</mn> <mo class="MathClass-bin">+</mo> <mn>2</mn> <mo class="MathClass-bin">⋅</mo> <mn>3</mn> <mo class="MathClass-rel">=</mo> <mn>1</mn><mn>2</mn></math><span class="ecti-1000">,</span>
+<span class="ecti-1000">etc.).</span>
+</p> 
+<p class="indent"><span class="ecti-1000">(5) With the cut added, the LP optimum value is </span><!--l. 540--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline">
+<mn>5</mn></math><span class="ecti-1000">, attained at the</span>
+<span class="ecti-1000">integer points </span><!--l. 540--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">,</mo><mn>3</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">and </span><!--l. 540--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>3</mn><mo class="MathClass-punc">,</mo><mn>2</mn><mo class="MathClass-close" stretchy="false">)</mo></math><span class="ecti-1000">.</span>
+<span class="ecti-1000">Hence </span><!--l. 540--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mi>z</mi></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mn>5</mn></math>
+<span class="ecti-1000">with </span><!--l. 540--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <msubsup><mrow><mstyle mathvariant="bold"><mi>x</mi></mstyle></mrow><mrow><mi>I</mi><mi>P</mi></mrow><mrow><mo class="MathClass-bin">∗</mo></mrow></msubsup> <mo class="MathClass-rel">=</mo> <mo class="MathClass-open" stretchy="false">(</mo><mn>2</mn><mo class="MathClass-punc">,</mo><mn>3</mn><mo class="MathClass-close" stretchy="false">)</mo></math>
+<span class="ecti-1000">(or </span><!--l. 540--><math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"> <mo class="MathClass-open" stretchy="false">(</mo><mn>3</mn><mo class="MathClass-punc">,</mo><mn>2</mn><mo class="MathClass-close" stretchy="false">)</mo></math><span class="ecti-1000">):</span>
+<span class="ecti-1000">one Gomory cut solved the problem.</span>
+                                                                  
+
+                                                                  
+</p> 
+<!--l. 53--><div class="crosslinks"><p class="noindent"/></div>
+ 
+<div style="font-family:Georgia,serif;font-size:0.85rem;color:#666;border-top:1px solid #ccc;margin-top:24px;padding:10px 0;">&#xA9; 2026 Robert Hildebrand and contributors &#xB7; Licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> &#xB7; <a href="book1-epubli2.xhtml">Sources and attribution</a> &#xB7; <a href="../">Book home</a></div></body> 
+</html>

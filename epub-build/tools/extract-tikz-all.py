@@ -65,6 +65,7 @@ SNIPPET_PREAMBLE = r"""\documentclass[border=4pt]{standalone}
 \providecommand{\rightB}{\right]}
 \tikzset{directed/.style={postaction={decorate,decoration={markings,mark=at position .65 with {\arrow{>}}}}},
     directed1/.style={postaction={decorate,decoration={markings,mark=at position .65 with {\arrow{>}}}}}}
+\tikzset{bbnode/.style={draw, rectangle, rounded corners=0.1cm, top color=blue!10, bottom color=blue!10, align=left, inner sep=5pt}}
 \begin{document}
 """
 

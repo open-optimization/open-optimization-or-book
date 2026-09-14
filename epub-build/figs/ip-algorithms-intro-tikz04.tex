@@ -1,0 +1,87 @@
+\documentclass[border=4pt]{standalone}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{xcolor,colortbl,array,booktabs,multirow}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.16}
+\usetikzlibrary{arrows, automata, backgrounds, calendar, chains, decorations,
+    matrix, mindmap, patterns, petri, positioning, shadows, shapes.geometric,
+    trees, shapes, decorations.pathreplacing, calc, tikzmark, arrows.meta,
+    intersections, fit, graphs, quotes, angles, decorations.markings}
+\newcommand{\st}{\text{ s.t. }}
+\newcommand{\x}{\mathbf{x}}
+\renewcommand{\b}{\mathbf{b}}
+\renewcommand{\c}{\mathbf{c}}
+\newcommand{\A}{\mathbf{A}}
+\newcommand{\y}{\mathbf{y}}
+\newcommand{\z}{\mathbf{z}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\npcomplete}{NP-complete}
+\providecommand{\true}{\text{TRUE}}
+\providecommand{\false}{\text{FALSE}}
+\tikzset{vertex/.style={circle,fill=black!25,minimum size=20pt,inner sep=0pt},
+    edge/.style={draw,thick,-},weight/.style={font=\small},
+    selected vertex/.style={vertex, fill=red!24},
+    selected edge/.style={draw,line width=2pt,-,red!50},
+    ignored edge/.style={draw,line width=2pt,-,black!20}}
+\newcommand{\vect}{\vec}
+\providecommand{\ds}{\displaystyle}
+\providecommand{\longvect}{\overrightarrow}
+\usepackage[normalem]{ulem}
+\definecolor{ocre}{RGB}{243,102,25}
+\providecommand{\leftB}{\left[}
+\providecommand{\rightB}{\right]}
+\tikzset{directed/.style={postaction={decorate,decoration={markings,mark=at position .65 with {\arrow{>}}}}},
+    directed1/.style={postaction={decorate,decoration={markings,mark=at position .65 with {\arrow{>}}}}}}
+\tikzset{bbnode/.style={draw, rectangle, rounded corners=0.1cm, top color=blue!10, bottom color=blue!10, align=left, inner sep=5pt}}
+\begin{document}
+\begin{tikzpicture}[scale=1.0]
+  % Panel 1: original relaxation
+  \begin{scope}[xshift=0cm]
+    \draw[gray!30] (0,0) grid (4.5,3);
+    \draw[-{Latex[length=1.6mm]}] (-0.25,0) -- (4.75,0) node[below,font=\scriptsize] {$x_1$};
+    \draw[-{Latex[length=1.6mm]}] (0,-0.25) -- (0,3.35) node[left,font=\scriptsize] {$x_2$};
+    \fill[blue!20] (0,0) -- (4,0) -- (1.5,2.5) -- (0,1.5) -- cycle;
+    \draw[thick,blue!60!black] (0,0) -- (4,0) -- (1.5,2.5) -- (0,1.5) -- cycle;
+    \foreach \pnt in {(0,0),(0,1),(1,0),(1,1),(1,2),(2,0),(2,1),(2,2),(3,0),(3,1),(4,0)}
+      \fill[blue!60!black] \pnt circle (1.7pt);
+    \fill[red] (1.5,2.5) circle (2.4pt);
+    \node[red,above,font=\scriptsize] at (1.6,2.6) {$(1.5,\,2.5)$};
+    \node[font=\scriptsize,align=center] at (2.25,-0.85) {LP opt $(1.5,\,2.5)$\\ $z = -3.5$};
+  \end{scope}
+  % Panel 2: after cut x2 <= 2
+  \begin{scope}[xshift=5.6cm]
+    \draw[gray!30] (0,0) grid (4.5,3);
+    \draw[-{Latex[length=1.6mm]}] (-0.25,0) -- (4.75,0) node[below,font=\scriptsize] {$x_1$};
+    \draw[-{Latex[length=1.6mm]}] (0,-0.25) -- (0,3.35) node[left,font=\scriptsize] {$x_2$};
+    \draw[blue!40,thin,dashed] (0,0) -- (4,0) -- (1.5,2.5) -- (0,1.5) -- cycle;
+    \fill[blue!20] (0,0) -- (4,0) -- (2,2) -- (0.75,2) -- (0,1.5) -- cycle;
+    \draw[thick,blue!60!black] (0,0) -- (4,0) -- (2,2) -- (0.75,2) -- (0,1.5) -- cycle;
+    \draw[red,thick] (-0.2,2) -- (4.5,2) node[right,font=\scriptsize] {$x_2 \leq 2$};
+    \foreach \pnt in {(0,0),(0,1),(1,0),(1,1),(1,2),(2,0),(2,1),(2,2),(3,0),(3,1),(4,0)}
+      \fill[blue!60!black] \pnt circle (1.7pt);
+    \draw[red] (1.5,2.5) circle (2.4pt);
+    \fill[red] (0.75,2) circle (2.4pt);
+    \node[red,above,font=\scriptsize] at (0.85,2.15) {$(0.75,\,2)$};
+    \node[font=\scriptsize,align=center] at (2.25,-0.85) {after cut 1: LP opt $(0.75,\,2)$\\ $z = -3.25$};
+  \end{scope}
+  % Panel 3: after second cut
+  \begin{scope}[xshift=11.2cm]
+    \draw[gray!30] (0,0) grid (4.5,3);
+    \draw[-{Latex[length=1.6mm]}] (-0.25,0) -- (4.75,0) node[below,font=\scriptsize] {$x_1$};
+    \draw[-{Latex[length=1.6mm]}] (0,-0.25) -- (0,3.35) node[left,font=\scriptsize] {$x_2$};
+    \draw[blue!40,thin,dashed] (0,0) -- (4,0) -- (2,2) -- (0.75,2) -- (0,1.5) -- cycle;
+    \fill[blue!20] (0,0) -- (4,0) -- (2,2) -- (1,2) -- (0,1.4) -- cycle;
+    \draw[thick,blue!60!black] (0,0) -- (4,0) -- (2,2) -- (1,2) -- (0,1.4) -- cycle;
+    \draw[red,thick] (-0.2,1.28) -- (2.4,2.84) node[above,font=\scriptsize] {$-3x_1 + 5x_2 \leq 7$};
+    \foreach \pnt in {(0,0),(0,1),(1,0),(1,1),(1,2),(2,0),(2,1),(2,2),(3,0),(3,1),(4,0)}
+      \fill[blue!60!black] \pnt circle (1.7pt);
+    \fill[green!50!black] (1,2) circle (2.6pt);
+    \node[green!50!black,right,font=\scriptsize] at (1.1,2.22) {$(1,\,2)$ integral!};
+    \node[font=\scriptsize,align=center] at (2.25,-0.85) {after cut 2: LP opt $(1,\,2)$\\ $z = -3 = z^*_{IP}$};
+  \end{scope}
+\end{tikzpicture}
+\end{document}

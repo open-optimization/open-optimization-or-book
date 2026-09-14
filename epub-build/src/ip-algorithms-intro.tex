@@ -1,0 +1,541 @@
+% Copyright 2026 by Robert Hildebrand
+%This work is licensed under a
+%Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0)
+%See http://creativecommons.org/licenses/by-sa/4.0/
+
+% Introductory treatment of branch and bound and cutting planes for Book 1
+% (ISE 2404).  A deeper treatment (branching rules, valid inequalities,
+% decomposition) appears in Book 2's chapter Algorithms to Solve Integer
+% Programs.  All numeric claims in this chapter were verified with
+% PuLP 3.3 / CBC.
+
+\chapter{How Solvers Solve Integer Programs}
+\label{ch:ip-algorithms-intro}
+
+\begin{outcome}
+You will learn
+\begin{itemize}
+\item Why the LP relaxation gives a bound on the integer optimum, and why simply rounding its solution can fail badly
+\item How branch and bound splits a problem into subproblems and prunes them with three rules: integer, infeasible, and bound
+\item How cutting planes tighten the LP relaxation, including Gomory cuts read directly off the simplex tableau
+\item What a modern solver actually does (presolve, cuts, heuristics, branch and bound together), and how to read its progress log and optimality gap
+\end{itemize}
+\end{outcome}
+
+\begin{tryit}
+\vizlink{branch-bound}{Branch-and-Bound Tree Explorer}: watch branching, bounding, and pruning happen live on small examples, including the ones in this chapter.
+\end{tryit}
+
+When you hand an integer program to a solver and it answers ``optimal'' a few seconds later, something remarkable has happened.  A problem with $n$ binary variables has $2^n$ candidate solutions; for $n = 100$ that is more candidates than atoms in the observable universe, yet solvers routinely handle models far larger.  They do not check the candidates one by one.  Instead they lean on a single foundational idea, used in two complementary ways: solve an easier \emph{linear} program to get a \emph{bound}, then either split the problem into smaller pieces (\emph{branch and bound}) or tighten the linear program itself (\emph{cutting planes}).  This chapter builds both techniques by hand on small examples, then shows how they fit together inside the software you used in the last chapter.  Understanding these ideas is also the key to reading a solver's output: the mysterious ``gap'' column in a solver log will make complete sense by the end.
+
+\section{The LP Relaxation Bounds the Integer Program}
+\label{sec:ipalg-relaxation}
+
+Take an integer program and simply delete the integrality requirement.  What remains is a linear program, called the \emph{LP relaxation}:
+\[
+\begin{array}{ll}
+\multicolumn{2}{l}{\text{Integer Program:}}\\[2pt]
+\max & z_{IP} = \c^\top \x \\
+     & A\x \leq \b \\
+     & \tred{\x \in \Z^n_{\geq 0}}
+\end{array}
+\qquad\qquad
+\begin{array}{ll}
+\multicolumn{2}{l}{\text{LP Relaxation:}}\\[2pt]
+\max & z_{LP} = \c^\top \x \\
+     & A\x \leq \b \\
+     & \tblue{\x \in \R^n_{\geq 0}}
+\end{array}
+\]
+Every integer feasible point is still feasible for the relaxation, so the relaxation optimizes over a \emph{larger} set.  For a maximization problem, more options can only help:
+
+\begin{theorem}{The LP relaxation bounds the IP}{}
+For a maximization problem it always holds that
+\[
+z^*_{IP} \leq z^*_{LP}.
+\]
+Furthermore, if the LP relaxation optimum $\x^*_{LP}$ happens to be integral, then it solves the integer program: $\x^*_{IP} = \x^*_{LP}$ and $z^*_{IP} = z^*_{LP}$.
+\end{theorem}
+
+For a minimization problem the inequality flips: $z^*_{IP} \geq z^*_{LP}$, since relaxing can only lower the minimum.  Either way, the relaxation brackets the integer optimum from the ``easy'' side, and this one fact powers everything in this chapter.  A bound may sound like a modest prize, but it is exactly what an algorithm needs: it tells us when we may \emph{stop looking}.
+
+\subsection{Why not just round?}
+\label{subsec:ipalg-rounding}
+
+A tempting shortcut: solve the LP relaxation and round the answer to whole numbers.  Two small knapsack problems show why solvers do not do this.
+
+\textbf{Rounding can be terrible.}  Consider
+\[
+\begin{array}{l r@{\;}c@{\;}r@{\;}c@{\;}r}
+\max & z = 6x_1 + 90 x_2 & & & & \\[2pt]
+\st  & 2x_1 & + & 60 x_2 & \leq & 60 \\
+     & \multicolumn{5}{r}{x_1, x_2 \in \{0,1\}.}
+\end{array}
+\]
+The LP relaxation packs the ``dense'' item first and tops off with a fraction of the other: $\x^*_{LP} = (1, \tfrac{29}{30})$ with $z^*_{LP} = 6 + 87 = 93$.  Rounding down gives $(1,0)$ with value $6$.  But the true integer optimum is $\x^*_{IP} = (0,1)$ with $z^*_{IP} = 90$: rounding kept the wrong item and threw away almost all the value.
+
+\textbf{Rounding can be infeasible.}  Flip the problem into a covering version:
+\[
+\begin{array}{l r@{\;}c@{\;}r@{\;}c@{\;}r}
+\min & z = x_1 + 150 x_2 & & & & \\[2pt]
+\st  & 2x_1 & + & 60 x_2 & \geq & 60 \\
+     & \multicolumn{5}{r}{x_1, x_2 \in \{0,1\}.}
+\end{array}
+\]
+The LP relaxation again returns $(1, \tfrac{29}{30})$, but now rounding down to $(1,0)$ covers only $2$ of the required $60$ units: it is not even feasible.  In $n$ dimensions there are up to $2^n$ ways to round a fractional point, and possibly none of them is feasible.  Rounding is a heuristic, not an algorithm.
+
+The right way to use the relaxation is not as an answer but as a \emph{bound}, and that is what the next two sections do.
+
+\begin{learningcheckpoint}[label={lc:ipalg-bounds}]
+A colleague is solving a maximization integer program.  The LP relaxation solves to $41.5$, and a bit of guessing produced a feasible integer solution with value $38$.  What can you conclude about the optimal value $z^*_{IP}$?  If additionally every objective coefficient is an integer, what sharper conclusion can you draw?
+\end{learningcheckpoint}
+
+\section{Branch and Bound}
+\label{sec:ipalg-bb}
+
+Branch and bound is organized divide and conquer.  If the LP relaxation returns a fractional value, say $x_1 = 2.17$, then any integer solution must have either $x_1 \leq 2$ or $x_1 \geq 3$.  So we split the problem into two \emph{subproblems}, one with each added constraint.  No integer point is lost: the strip $2 < x_1 < 3$ that we discard contains no integers.  Each subproblem is again an integer program with its own LP relaxation, so we can repeat the split, growing a \emph{tree} of subproblems.
+
+Splitting alone would eventually enumerate everything: the power comes from \emph{pruning}.  Throughout the search we keep the best integer solution found so far, called the \emph{incumbent}, with value $LB$ (a lower bound on $z^*_{IP}$, for a max problem).  When we solve a subproblem's LP relaxation, exactly one of four things happens:
+
+\begin{enumerate}
+\item \textbf{Prune: Integer.}  The LP optimum is integral.  It is the best solution in this entire subproblem, so record it (update $LB$ if it is better) and close the node: no further splitting can improve on it here.
+\item \textbf{Prune: Infeasible.}  The LP relaxation is infeasible.  Then the subproblem contains no integer points either; close the node.
+\item \textbf{Prune: Bound.}  The LP value satisfies $z^*_{LP} \leq LB$.  The LP value is an upper bound for everything in this subproblem, so nothing here can beat the incumbent; close the node without looking inside.  (This is why the method is called branch and \emph{bound}.)
+\item \textbf{Branch.}  None of the above: the LP optimum is fractional and its value exceeds $LB$.  Pick a fractional variable $x_i^* $ and split into $x_i \leq \lfloor x_i^* \rfloor$ and $x_i \geq \lceil x_i^* \rceil$.
+\end{enumerate}
+
+When every node is closed, the incumbent is a proven optimal solution.  The magic of rule 3 is that it discards enormous regions wholesale: a single LP solve can certify that millions of integer points are not worth visiting.
+
+\subsection{A complete worked example}
+
+\begin{example}{Branch and bound, graphically}{}
+Solve the integer program
+\[
+\begin{array}{l r@{\;}c@{\;}r@{\;}c@{\;}r}
+\max & z = 2x_1 + 5x_2 & & & & \\[2pt]
+\st  & -2x_1 & + & 4x_2 & \leq & 9 \\
+     & 2x_1  & + & 2x_2 & \leq & 11 \\
+     & \multicolumn{5}{r}{x_1, x_2 \geq 0 \text{ integer.}}
+\end{array}
+\]
+
+\begin{solution}
+\textbf{Root node.}  The LP relaxation is the shaded region in Figure~\ref{fig:ipalg-region}.  Its optimum sits at the intersection of the two constraints: $\x^* = \left(\tfrac{13}{6}, \tfrac{10}{3}\right) \approx (2.17,\, 3.33)$ with $z^* = 21$.  Both coordinates are fractional, so we branch on $x_1$: either $x_1 \leq 2$ or $x_1 \geq 3$.  Figure~\ref{fig:ipalg-split} shows the two subregions; the strip between them contains no integer points.
+
+\begin{center}
+\includegraphics[width=2.99in]{figs/ip-algorithms-intro-tikz01.png}
+\par\captionof{figure}{The LP relaxation of the example.  Dots are the integer feasible points; the red vertex is the fractional LP optimum.}\label{fig:ipalg-region}% fig-num-auto
+\end{center}
+
+\textbf{Node $x_1 \leq 2$.}  The LP optimum is $(2,\, 3.25)$ with $z^* = 20.25$.  Still fractional (in $x_2$) and $20.25 > LB = -\infty$, so branch on $x_2$: either $x_2 \leq 3$ or $x_2 \geq 4$.
+
+\textbf{Node $x_1 \leq 2,\ x_2 \leq 3$.}  The LP optimum is $(2, 3)$ with $z^* = 19$.  Integral!  Prune as \textbf{Integer} and set the incumbent: $LB = 19$.
+
+\textbf{Node $x_1 \leq 2,\ x_2 \geq 4$.}  The constraint $-2x_1 + 4x_2 \leq 9$ with $x_2 \geq 4$ forces $x_1 \geq 3.5$, contradicting $x_1 \leq 2$.  The LP is infeasible: prune as \textbf{Infeasible}.
+
+\textbf{Node $x_1 \geq 3$.}  The LP optimum is $(3,\, 2.5)$ with $z^* = 18.5$.  Since $18.5 < LB = 19$, nothing in this subproblem can beat the incumbent: prune by \textbf{Bound}, without ever branching here.
+
+All nodes are closed, so the incumbent is optimal: $\x^*_{IP} = (2,3)$ with $z^*_{IP} = 19$.  Notice the roles the bounds played: the incumbent $19$ rose to meet the shrinking upper bound, and the node $x_1 \geq 3$ was discarded by comparing $18.5$ against $19$, not by searching it.
+\end{solution}
+\end{example}
+
+\begin{center}
+\includegraphics[width=2.52in]{figs/ip-algorithms-intro-tikz02.png}
+\par\captionof{figure}{Branching on $x_1$ splits the relaxation into two subregions.  The strip $2 < x_1 < 3$ is discarded, but no integer point is lost, and each subregion gets its own LP optimum.}\label{fig:ipalg-split}% fig-num-auto
+\end{center}
+
+The whole search is summarized by the branch-and-bound tree in Figure~\ref{fig:ipalg-tree}.  Solvers build exactly such trees, just with thousands or millions of nodes.
+
+\begin{center}
+\tikzset{
+  bbnode/.style = {draw, rectangle, rounded corners=0.1cm, top color=blue!10, bottom color=blue!10, align=left, inner sep=5pt},
+}
+\includegraphics[width=\linewidth]{figs/ip-algorithms-intro-tikz03.png}
+\par\captionof{figure}{The branch-and-bound tree for the worked example.  Each node records its LP relaxation optimum and the incumbent value $LB$ at the time it was processed; every leaf is pruned by one of the three rules.}\label{fig:ipalg-tree}% fig-num-auto
+\end{center}
+
+A few practical remarks.  \emph{Which variable to branch on}, and \emph{which open node to process next}, are genuine design decisions: good choices can shrink the tree dramatically, and solvers invest heavily in them (Book~2 studies these \emph{branching rules}).  Also, the earlier a good incumbent appears, the more the bound rule prunes; this is why solvers run \emph{primal heuristics} that hunt for good feasible solutions early.  Finally, note what the tree gives us beyond the answer: at every moment, the largest LP value among open nodes is a valid upper bound on $z^*_{IP}$, so the search always knows how far it could possibly be from optimal.
+
+\begin{learningcheckpoint}[label={lc:ipalg-prune}]
+A branch-and-bound search on a maximization problem currently has incumbent value $LB = 19$.  For each node below, say whether it is pruned (and by which rule) or must be branched:
+(a)~LP optimum $(4,\, 1.5)$ with value $18.5$;
+(b)~LP relaxation infeasible;
+(c)~LP optimum $(2.4,\, 3)$ with value $20.4$;
+(d)~LP optimum $(1,\, 4)$ with value $20$.
+\end{learningcheckpoint}
+
+\section{Cutting Planes}
+\label{sec:ipalg-cuts}
+
+Branch and bound attacks the problem by splitting it.  Cutting planes attack the \emph{relaxation} instead: they add new inequalities that every integer feasible point satisfies but that slice off part of the LP region, in particular the current fractional LP optimum.  Each added \emph{cut} tightens the relaxation, so its bound improves; if we are lucky (or persistent), the tightened LP eventually has an integral optimum, and we are done with no branching at all.
+
+\subsection{Cuts by rounding: Chv\'atal cuts}
+\label{subsec:ipalg-chvatal}
+
+The simplest cut machine is rounding.  Suppose $x_1, x_2 \geq 0$ are integers and we know
+\[
+3x_1 + 6x_2 \leq 14.
+\]
+Divide by $3$: $\;x_1 + 2x_2 \leq \tfrac{14}{3}$.  The left-hand side is an integer for every integer point, and an integer that is at most $\tfrac{14}{3}$ is at most $4$.  So
+\[
+x_1 + 2x_2 \leq 4
+\]
+is valid for every integer feasible point, yet it is \emph{not} implied by the original inequality for fractional points: for example $(0, \tfrac{7}{3})$ satisfies the original but violates the cut.
+
+\begin{general}{Chv\'atal Cut}{}
+If $a_1 x_1 + \dots + a_n x_n \leq d$ is valid for a region with $\x \geq 0$, then
+\[
+\lfloor a_1 \rfloor x_1 + \dots + \lfloor a_n \rfloor x_n \leq \lfloor d \rfloor
+\]
+is valid for all \emph{integer} points of the region.  (Rounding the coefficients down needs $\x \geq 0$; rounding the right-hand side down needs integrality of $\x$.)
+\end{general}
+
+More generally, one may first take any nonnegative combination of the constraints (as in the duality chapter, Chapter~\ref{ch:duality}) and then round.  The catch: there are infinitely many combinations.  Which one produces a \emph{useful} cut, one that actually cuts off the current LP optimum?  Ralph Gomory answered this in 1958 with a recipe that reads the right cut straight off the optimal simplex tableau.
+
+\subsection{Cuts from the tableau: Gomory cuts}
+\label{subsec:ipalg-gomory}
+
+Suppose we have solved the LP relaxation with the simplex method (Chapter~\ref{ch:simplex-tableau}) and some basic integer variable came out fractional.  Its tableau row expresses that variable in terms of the nonbasic variables:
+\begin{equation}
+\label{eq:ipalg-tableau-row}
+x_j + \sum_{i \in N} \tilde a_i x_i = \tilde b_j, \qquad \tilde b_j \notin \Z.
+\end{equation}
+
+\begin{general}{Gomory Cut}{}
+The Gomory cut from tableau row~\eqref{eq:ipalg-tableau-row} is
+\[
+\sum_{i\in N} \big(\tilde a_i - \lfloor \tilde a_i \rfloor\big)\, x_i \;\geq\; \tilde b_j - \lfloor \tilde b_j \rfloor.
+\]
+It is valid for every feasible integer point, and it is violated by the current LP optimum (where every nonbasic $x_i = 0$, so the left side is $0$ while the right side is positive).
+\end{general}
+
+The cut is a Chv\'atal cut in disguise: rounding the coefficients of~\eqref{eq:ipalg-tableau-row} down gives a valid $\leq$-inequality, and subtracting it from the equation leaves exactly the fractional parts shown.  Its charm is that it is \emph{guaranteed} to cut off the fractional vertex we are stuck at, so it drives the cutting plane loop: solve the LP; if fractional, add a Gomory cut and re-solve; repeat.
+
+\begin{example}{Solving an IP with Gomory cuts alone}{}
+Consider
+\[
+\begin{array}{l r@{\;}c@{\;}r@{\;}c@{\;}r}
+\min & z = x_1 - 2x_2 & & & & \\[2pt]
+\st  & -4x_1 & + & 6x_2 & \leq & 9 \\
+     & x_1   & + & x_2  & \leq & 4 \\
+     & \multicolumn{5}{r}{x_1, x_2 \geq 0 \text{ integer.}}
+\end{array}
+\]
+
+\begin{solution}
+\textbf{Solve the relaxation.}  Adding slack variables $s_1, s_2 \geq 0$ (which are automatically integer at integer points, since the data are integer) and running the simplex method gives the optimal tableau with basis $\{x_1, x_2\}$:
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{c|ZZZZ|Z}
+\toprule
+Basis & $x_1$ & $x_2$ & $s_1$ & $s_2$ & RHS\\
+\midrule
+$z$   & $0$ & $0$ & $-0.3$ & $-0.2$ & $-3.5$\\
+\midrule
+$x_1$ & $1$ & $0$ & $-0.1$ & $0.6$ & $1.5$\\
+$x_2$ & $0$ & $1$ & $0.1$  & $0.4$ & $2.5$\\
+\bottomrule
+\end{tabular}
+\end{center}
+The LP optimum is $\x^*_{LP} = (1.5,\, 2.5)$ with $z^*_{LP} = -3.5$: fractional, so the bound says only $z^*_{IP} \geq -3.5$.
+
+\textbf{First cut.}  Take the $x_2$ row: $x_2 + 0.1\, s_1 + 0.4\, s_2 = 2.5$.  The fractional parts of $0.1$, $0.4$, and $2.5$ are $0.1$, $0.4$, and $0.5$, so the Gomory cut is
+\[
+0.1\, s_1 + 0.4\, s_2 \geq 0.5.
+\]
+To see it in the original variables, substitute $s_1 = 9 + 4x_1 - 6x_2$ and $s_2 = 4 - x_1 - x_2$:
+\[
+0.1\,(9 + 4x_1 - 6x_2) + 0.4\,(4 - x_1 - x_2) \geq 0.5
+\quad\Longleftrightarrow\quad
+x_2 \leq 2.
+\]
+A wonderfully simple cut!  It is violated by $(1.5,\, 2.5)$, and no integer feasible point has $x_2 \geq 3$ (check the middle panel of Figure~\ref{fig:ipalg-gomory-panels}).  Adding it and re-solving gives the new LP optimum $(0.75,\, 2)$ with value $-3.25$.
+
+\textbf{Second cut.}  Still fractional, so repeat.  At the new optimum the basic variable $x_1$ satisfies (writing $s_3 \geq 0$ for the slack of $x_2 \leq 2$)
+\[
+x_1 - 0.25\, s_1 + 1.5\, s_3 = 0.75.
+\]
+The fractional parts of $-0.25$, $1.5$, and $0.75$ are $0.75$, $0.5$, and $0.75$, so the Gomory cut is $0.75\, s_1 + 0.5\, s_3 \geq 0.75$.  Substituting $s_1 = 9 + 4x_1 - 6x_2$ and $s_3 = 2 - x_2$ and simplifying yields
+\[
+-3x_1 + 5x_2 \leq 7.
+\]
+Adding this second cut and re-solving, the LP optimum is $(1,\, 2)$ with value $-3$: \emph{integral}.  By the foundational principle, we are done: $\x^*_{IP} = (1, 2)$ with $z^*_{IP} = -3$, proven optimal with two cuts and zero branching.
+\end{solution}
+\end{example}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figs/ip-algorithms-intro-tikz04.png}
+\par\captionof{figure}{The cutting plane procedure on the worked example.  Each Gomory cut slices off the current fractional LP optimum (open red circle) without removing any integer point; after two cuts the LP optimum is integral and the problem is solved.}\label{fig:ipalg-gomory-panels}% fig-num-auto
+\end{center}
+
+Two honest caveats.  First, pure cutting plane methods can need many cuts, and later cuts tend to be ``thinner'' slices with weaker effect.  Second, each cut adds a row, making the LPs slowly bigger.  This is why modern solvers do not choose between cutting and branching: they do both, as we see next.
+
+As a quick check of the mechanics, try deriving the Gomory cut from the \emph{other} row of the first optimal tableau, the $x_1$ row $\;x_1 - 0.1\,s_1 + 0.6\,s_2 = 1.5$ (careful: the fractional part of $-0.1$ is $0.9$).  Substituting the slack definitions shows that in the original variables it reads $-3x_1 + 6x_2 \leq 10$, which the point $(1.5,\,2.5)$ violates, since $-4.5 + 15 = 10.5 > 10$.  Either row gives a legitimate cut; solvers typically generate several at once.
+
+\section{Inside a Modern Solver}
+\label{sec:ipalg-solver}
+
+When you call a solver such as CBC, Gurobi, HiGHS, or CPLEX on an integer program, it orchestrates everything from this chapter, plus a few tricks, in a pipeline like Figure~\ref{fig:ipalg-pipeline}.
+
+\begin{center}
+\includegraphics[width=\linewidth]{figs/ip-algorithms-intro-tikz05.png}
+\par\captionof{figure}{The pipeline inside a modern integer programming solver.  Heuristics run throughout, feeding incumbents to the tree so the bound rule can prune.}\label{fig:ipalg-pipeline}% fig-num-auto
+\end{center}
+
+\begin{description}
+\item[Presolve.]  Before any real work, the solver simplifies the model: variables whose values are forced get fixed, redundant constraints are dropped, bounds are tightened, and coefficients are cleaned up.  It is common for presolve to shrink a model by half or more, and occasionally it solves the problem outright.
+\item[Cut-and-branch together.]  At the root node the solver adds rounds of cutting planes (Gomory cuts among many other families) to pull the LP bound closer to the integer optimum.  Then it starts branch and bound, and keeps generating cuts at nodes deeper in the tree.  This combination is called \emph{branch and cut}, and it is the workhorse of every serious solver.
+\item[Primal heuristics.]  In parallel, the solver runs quick heuristics, including clever versions of rounding, to find good feasible solutions early.  A good incumbent is fuel for the bound rule: the better $LB$ is, the more of the tree gets pruned.
+\end{description}
+
+\subsection{The gap: how a solver knows how close it is}
+
+At any moment during the search, the solver holds two numbers (for a maximization problem):
+\begin{itemize}
+\item the \textbf{incumbent} $z_{\text{inc}}$: the value of the best integer feasible solution found so far, a \emph{lower} bound on $z^*_{IP}$;
+\item the \textbf{best bound} $z_{\text{bnd}}$: the largest LP relaxation value over all open nodes, an \emph{upper} bound on $z^*_{IP}$.
+\end{itemize}
+The truth is sandwiched: $z_{\text{inc}} \leq z^*_{IP} \leq z_{\text{bnd}}$.  The advertised \emph{optimality gap} is the relative width of that sandwich,
+\[
+\text{gap} \;=\; \frac{z_{\text{bnd}} - z_{\text{inc}}}{|z_{\text{inc}}|},
+\]
+and the solver stops and prints ``optimal'' when the gap reaches zero (in practice, when it drops below a small tolerance such as $0.01\%$).  This is worth pausing on: the solver almost never proves optimality by finding a better solution.  It proves optimality by driving the \emph{bound} down to meet a solution it may have found long before.
+
+Here is a stylized progress log of the kind Gurobi or CBC prints:
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+Time (s) & Incumbent & Best bound & Gap\\
+\midrule
+0  & ---   & $135.0$ & ---\\
+2  & $112$ & $128.5$ & $14.7\%$\\
+8  & $120$ & $124.8$ & $4.0\%$\\
+15 & $122$ & $123.2$ & $1.0\%$\\
+24 & $122$ & $122.0$ & $0.0\%$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Read it row by row: at time $0$ presolve and the root LP (plus cuts) establish the upper bound $135.0$ before any integer solution exists.  Heuristics and integer-pruned nodes push the incumbent up ($112 \to 120 \to 122$), while cuts and pruning pull the best bound down ($135.0 \to 122.0$).  The optimal solution, value $122$, was actually found at $15$ seconds; the final $9$ seconds were spent proving no value-$123$ solution exists.  When practitioners stop a long run early at, say, a $1\%$ gap, they are accepting a solution certified to be within $1\%$ of optimal, which is often all the underlying application needs.
+
+\begin{learningcheckpoint}[label={lc:ipalg-gap}]
+A maximization run currently shows incumbent $240$ and best bound $250$.  (a)~What interval must contain $z^*_{IP}$?  (b)~Compute the optimality gap.  (c)~Your colleague says: ``the bound is $250$, so a better solution than $240$ surely exists; keep searching.''  Is that reasoning correct?
+\end{learningcheckpoint}
+
+\subsection{Where to go from here}
+
+This chapter showed the honest core of integer programming algorithms, but each piece runs far deeper.  How should a solver pick the branching variable, and the next node to explore?  Which \emph{families} of cutting planes (cover inequalities for knapsacks, and many others) are strong for which structures?  And when a model is too big even for branch and cut, how do \emph{decomposition} methods (Lagrangian relaxation, Dantzig--Wolfe with column generation, Benders) split it into coordinated pieces?  These questions are taken up in depth in this book's companion volume (Book~2), in its chapter on algorithms for integer programs and the chapters that follow it.  For now, you know exactly what the solver is doing when the gap column ticks down, and that is the most useful mental model a practitioner can have.
+
+\section{Exercises}
+\label{sec:ipalg-exercises}
+
+\exgroup{Warm-ups}
+
+\begin{ex}{Bounds from the log}{}
+\stars{1}\label{ex:ipalg-bounds}
+A solver working on a \emph{maximization} integer program currently reports an incumbent of $44$ and a best bound of $47.5$.
+\begin{enumerate}
+\item Between which two numbers must the optimal value $z^*_{IP}$ lie?
+\item A node's LP relaxation solves to $43.2$.  Can this node be pruned?  Why?
+\item Another node's LP relaxation solves to $46.8$.  Can this node be pruned?
+\item Now suppose every objective coefficient is an integer.  What sharper upper bound on $z^*_{IP}$ follows, and why?
+\end{enumerate}
+\exrefs{\S\ref{sec:ipalg-relaxation}; \S\ref{sec:ipalg-solver}}
+\end{ex}
+
+\begin{ex}{Rounding goes wrong}{}
+\stars{1}\label{ex:ipalg-rounding}
+Consider the binary knapsack problem
+\[
+\begin{array}{l r@{\;}c@{\;}r@{\;}c@{\;}r}
+\max & z = 6x_1 + 90x_2 & & & & \\[2pt]
+\st  & 2x_1 & + & 60x_2 & \leq & 60 \\
+     & \multicolumn{5}{r}{x_1, x_2 \in \{0,1\}.}
+\end{array}
+\]
+\begin{enumerate}
+\item Verify that the LP relaxation optimum is $\x^*_{LP} = \left(1, \tfrac{29}{30}\right)$ with $z^*_{LP} = 93$.  (Hint: compare the value-per-unit-weight ratios.)
+\item Round the LP solution down to the nearest feasible binary point and compute its value.
+\item Find $\x^*_{IP}$ and $z^*_{IP}$ by checking all four binary points.
+\item How much value did rounding lose compared to the integer optimum?
+\end{enumerate}
+\exrefs{\S\ref{subsec:ipalg-rounding}}
+\end{ex}
+
+\begin{ex}{First Chv\'atal cuts}{}
+\stars{1}\label{ex:ipalg-chvatal-warmup}
+Suppose $x_1, x_2 \geq 0$ are integers.
+\begin{enumerate}
+\item Starting from the valid inequality $4x_1 + 6x_2 \leq 21$, divide by $2$ and round to derive a Chv\'atal cut.
+\item Starting from the valid inequality $3x_1 + 7x_2 \leq 20$, multiply by $\tfrac13$ and round to derive a Chv\'atal cut.
+\item In the recipe we round the left-hand coefficients \emph{down} first and only then round the right-hand side down.  Explain why $\x \geq 0$ is needed for the first step and integrality of $\x$ for the second.
+\end{enumerate}
+\exrefs{\S\ref{subsec:ipalg-chvatal}}
+\end{ex}
+
+\exgroup{Core problems}
+
+\begin{ex}{Branch and bound by hand}{}
+\stars{2}\label{ex:ipalg-bb-hand}
+Solve the following integer program with branch and bound:
+\[
+\begin{array}{l r@{\;}c@{\;}r@{\;}c@{\;}r}
+\max & z = 5x_1 + 6x_2 & & & & \\[2pt]
+\st  & 3x_1 & + & 2x_2 & \leq & 12 \\
+     & x_1  & + & 2x_2 & \leq & 6 \\
+     & \multicolumn{5}{r}{x_1, x_2 \geq 0 \text{ integer.}}
+\end{array}
+\]
+\begin{enumerate}
+\item Verify (graphically or with the simplex method) that the LP relaxation optimum is $\x^*_{LP} = (3,\, 1.5)$ with $z^*_{LP} = 24$.
+\item Branch on $x_2$, exploring the subproblem $x_2 \geq 2$ first.  Solve the LP relaxation at every node and draw the tree in the style of Figure~\ref{fig:ipalg-tree}, labeling every pruned leaf \textbf{Integer}, \textbf{Infeasible}, or \textbf{Bound}.
+\item Report the optimal solution and value, and the value of $LB$ each time it was updated.
+\end{enumerate}
+\exrefs{\S\ref{sec:ipalg-bb}; Figure~\ref{fig:ipalg-tree}}
+\end{ex}
+
+\begin{ex}{A Gomory cut from the optimal tableau}{}
+\stars{2}\label{ex:ipalg-gomory-tableau}
+Consider the integer program
+\[
+\begin{array}{l r@{\;}c@{\;}r@{\;}c@{\;}r}
+\max & z = x_1 + x_2 & & & & \\[2pt]
+\st  & 2x_1 & + & 3x_2 & \leq & 13 \\
+     & 3x_1 & + & 2x_2 & \leq & 13 \\
+     & \multicolumn{5}{r}{x_1, x_2 \geq 0 \text{ integer.}}
+\end{array}
+\]
+After adding slacks $s_1, s_2$ and running the simplex method, the optimal tableau (basis $\{x_1, x_2\}$) is
+\begin{center}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{c|ZZZZ|Z}
+\toprule
+Basis & $x_1$ & $x_2$ & $s_1$ & $s_2$ & RHS\\
+\midrule
+$z$   & $0$ & $0$ & $\tfrac15$ & $\tfrac15$ & $\tfrac{26}{5}$\\
+\midrule
+$x_1$ & $1$ & $0$ & $-\tfrac25$ & $\tfrac35$ & $\tfrac{13}{5}$\\
+$x_2$ & $0$ & $1$ & $\tfrac35$  & $-\tfrac25$ & $\tfrac{13}{5}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{enumerate}
+\item Read off the LP relaxation optimum and its objective value.
+\item Derive the Gomory cut from the $x_1$ row and simplify it.  (You should obtain $s_1 + s_2 \geq 1$.)
+\item Substitute $s_1 = 13 - 2x_1 - 3x_2$ and $s_2 = 13 - 3x_1 - 2x_2$ to express the cut in the original variables.  (You should obtain $x_1 + x_2 \leq 5$.)
+\item Check that the cut is violated by $\x^*_{LP}$ but satisfied by every feasible integer point.
+\item Add the cut and re-solve the relaxation (a picture suffices).  What are $\x^*_{IP}$ and $z^*_{IP}$?
+\end{enumerate}
+\exrefs{\S\ref{subsec:ipalg-gomory}}
+\end{ex}
+
+\begin{ex}{Branch on the other variable}{}
+\stars{2}\label{ex:ipalg-branch-other}
+Return to the chapter's worked branch-and-bound example ($\max\, 2x_1 + 5x_2$ subject to $-2x_1 + 4x_2 \leq 9$, $2x_1 + 2x_2 \leq 11$, $\x \geq 0$ integer), whose root LP optimum is $\left(\tfrac{13}{6}, \tfrac{10}{3}\right)$ with $z^* = 21$.  This time branch on $x_2$ at the root: $x_2 \leq 3$ versus $x_2 \geq 4$.
+\begin{enumerate}
+\item Show that the node $x_2 \geq 4$ is pruned immediately as \textbf{Infeasible}.
+\item Solve the node $x_2 \leq 3$ and continue branching until every node is pruned; draw the tree.
+\item Compare your tree with Figure~\ref{fig:ipalg-tree}.  Same optimal solution?  Same tree?  What does this suggest about the role of branching decisions?
+\end{enumerate}
+\exrefs{\S\ref{sec:ipalg-bb}; Figure~\ref{fig:ipalg-tree}}
+\end{ex}
+
+\exgroup{Concepts and connections}
+
+\begin{ex}{Everything flips for minimization}{}
+\stars{2}\label{ex:ipalg-min-direction}
+The chapter mostly discussed maximization.  Consider a \emph{minimization} integer program solved by branch and bound.
+\begin{enumerate}
+\item State and justify the relationship between $z^*_{IP}$ and $z^*_{LP}$.
+\item Which of the incumbent and the node LP value is now an upper bound on $z^*_{IP}$, and which is a lower bound for its node?
+\item Rewrite the three pruning rules (integer, infeasible, bound) for minimization.
+\item Explain why the algorithm can stop the moment any LP relaxation in the tree returns an integral optimum whose value equals the best bound.
+\end{enumerate}
+\exrefs{\S\ref{sec:ipalg-relaxation}; \S\ref{sec:ipalg-bb}}
+\end{ex}
+
+\begin{ex}{Reading a solver log}{}
+\stars{2}\label{ex:ipalg-log}
+A solver working on a \emph{maximization} integer program prints the following progress lines:
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+Time (s) & Incumbent & Best bound & Gap\\
+\midrule
+0  & ---   & $210.0$ & ---\\
+5  & $182$ & $199.5$ & $9.6\%$\\
+12 & $190$ & $195.7$ & $3.0\%$\\
+20 & $193$ & $194.2$ & $0.6\%$\\
+31 & $193$ & $193.0$ & $0.0\%$\\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{enumerate}
+\item Which parts of the algorithm improve the incumbent column, and which improve the best-bound column?
+\item Why can the best bound only decrease over time for a maximization problem?
+\item Verify the reported gap at time $12$ using $\text{gap} = (\text{bound} - \text{incumbent})/\text{incumbent}$.
+\item True or false, with justification: ``the solver first found the optimal solution at time $31$.''
+\item What happened between times $20$ and $31$ that let the solver declare optimality even though the incumbent never changed?
+\end{enumerate}
+\exrefs{\S\ref{sec:ipalg-solver}}
+\end{ex}
+
+\exgroup{Challenge problems}
+
+\begin{ex}{When branching stalls and one cut finishes the job}{}
+\stars{3}\label{ex:ipalg-stall}
+Consider the integer program
+\[
+\begin{array}{l r@{\;}c@{\;}r@{\;}c@{\;}r}
+\max & z = x_1 + x_2 & & & & \\[2pt]
+\st  & 4x_1 & + & 4x_2 & \leq & 18 \\
+     & \multicolumn{5}{r}{0 \leq x_1, x_2 \leq 4 \text{ integer.}}
+\end{array}
+\]
+\begin{enumerate}
+\item Show that $z^*_{LP} = 4.5$ (attained along a whole edge, e.g.\ at $(0.5,\, 4)$) and that $z^*_{IP} = 4$.
+\item Branch on $x_1$ at the root ($x_1 \leq 2$ versus $x_1 \geq 3$) and show that \emph{both} children again have LP value exactly $4.5$.  Explain why every subproblem whose region still meets the line $x_1 + x_2 = 4.5$ reports the same value, so the plain test ``$z^* < LB$'' with $LB = 4$ keeps failing and the tree keeps growing.
+\item The objective takes integer values at integer points, so a node with LP value $4.5$ can hold nothing better than $\lfloor 4.5 \rfloor = 4$.  Explain why this rounding argument prunes every open node once an incumbent of value $4$ is known.
+\item Derive the Chv\'atal cut obtained by multiplying the constraint by $\tfrac14$ and rounding, and show that adding it makes the LP relaxation value exactly $4$, solving the problem at the root with no branching at all.
+\end{enumerate}
+\exrefs{\S\ref{sec:ipalg-bb}; \S\ref{subsec:ipalg-chvatal}}
+\end{ex}
+
+\subsubsection*{Selected Solutions}
+
+\begin{solution}(Exercise~\ref{ex:ipalg-rounding})
+(1) Item 1 is worth $6/2 = 3$ per unit of weight and item 2 is worth $90/60 = 1.5$ per unit, so the LP takes all of item 1 (weight $2$) and fills the remaining capacity with item 2: $x_2 = 58/60 = \tfrac{29}{30}$, giving $z^*_{LP} = 6 + 90 \cdot \tfrac{29}{30} = 6 + 87 = 93$.
+
+(2) Rounding down gives $(1, 0)$ with value $6$.
+
+(3) Checking all four binary points: $(0,0)$ gives $0$; $(1,0)$ gives $6$; $(0,1)$ has weight $60 \leq 60$ and gives $90$; $(1,1)$ has weight $62 > 60$, infeasible.  So $\x^*_{IP} = (0,1)$ with $z^*_{IP} = 90$.
+
+(4) Rounding produced $6$ instead of $90$: a loss of $84$, nearly the entire optimal value, because it kept the wrong item.
+\end{solution}
+
+\begin{solution}(Exercise~\ref{ex:ipalg-bb-hand})
+The root LP optimum is at the intersection of the two constraints: $\x^*_{LP} = (3,\, 1.5)$, $z^*_{LP} = 24$, with $LB = -\infty$.  Branch on $x_2$.
+
+\textbf{Node $x_2 \geq 2$:} the LP optimum is $(2, 2)$ with $z^* = 22$.  Integral, so prune as \textbf{Integer} and set $LB = 22$.
+
+\textbf{Node $x_2 \leq 1$:} the LP optimum is $\left(\tfrac{10}{3},\, 1\right)$ with $z^* = \tfrac{68}{3} \approx 22.67 > LB$, and $x_1$ is fractional, so branch on $x_1$.
+
+\textbf{Node $x_2 \leq 1,\ x_1 \leq 3$:} LP optimum $(3, 1)$ with $z^* = 21 < 22$: prune by \textbf{Bound}.
+
+\textbf{Node $x_2 \leq 1,\ x_1 \geq 4$:} LP optimum $(4, 0)$ with $z^* = 20 < 22$: prune by \textbf{Bound}.
+
+All nodes closed: $\x^*_{IP} = (2, 2)$ with $z^*_{IP} = 22$.  $LB$ was updated once, from $-\infty$ to $22$.
+\end{solution}
+
+\begin{solution}(Exercise~\ref{ex:ipalg-gomory-tableau})
+(1) $\x^*_{LP} = \left(\tfrac{13}{5}, \tfrac{13}{5}\right) = (2.6,\, 2.6)$ with $z^*_{LP} = \tfrac{26}{5} = 5.2$.
+
+(2) The $x_1$ row states $x_1 - \tfrac25 s_1 + \tfrac35 s_2 = \tfrac{13}{5}$.  The fractional parts are $-\tfrac25 - \lfloor -\tfrac25 \rfloor = \tfrac35$, $\;\tfrac35$, and $\tfrac{13}{5} - 2 = \tfrac35$, so the Gomory cut is $\tfrac35 s_1 + \tfrac35 s_2 \geq \tfrac35$, i.e.\ $s_1 + s_2 \geq 1$.
+
+(3) Substituting the slack definitions: $(13 - 2x_1 - 3x_2) + (13 - 3x_1 - 2x_2) \geq 1$, which simplifies to $5x_1 + 5x_2 \leq 25$, i.e.\ $x_1 + x_2 \leq 5$.
+
+(4) At $\x^*_{LP}$: $2.6 + 2.6 = 5.2 > 5$, so the LP optimum is cut off.  Enumerating the feasible integer points shows all satisfy $x_1 + x_2 \leq 5$, with $(2,3)$ and $(3,2)$ attaining equality (both satisfy the knapsack constraints: $2\cdot2 + 3\cdot3 = 13$ and $3\cdot2 + 2\cdot3 = 12$, etc.).
+
+(5) With the cut added, the LP optimum value is $5$, attained at the integer points $(2,3)$ and $(3,2)$.  Hence $z^*_{IP} = 5$ with $\x^*_{IP} = (2,3)$ (or $(3,2)$): one Gomory cut solved the problem.
+\end{solution}
