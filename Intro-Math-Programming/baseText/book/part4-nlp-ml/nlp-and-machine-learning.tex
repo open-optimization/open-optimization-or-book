@@ -1,0 +1,795 @@
+% Copyright 2026 by Robert Hildebrand
+% This work is licensed under a
+% Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0)
+% See http://creativecommons.org/licenses/by-sa/4.0/
+%
+% Book 1 chapter: Nonlinear Programming and Machine Learning.
+% Introductory, modeling-first treatment for ISE 2404. Deep algorithmic
+% treatment (Newton, conjugate gradients, convergence theory) lives in Book 2.
+% All numerical results in this chapter were verified with numpy/scipy.
+
+\chapter{Nonlinear Programming and Machine Learning}
+\label{ch:nlp-ml}
+
+\begin{outcome}
+You will learn
+\begin{itemize}
+\item How to recognize and formulate \emph{nonlinear programs}: optimization models whose objective or constraints are not linear
+\item Why \emph{convexity} is the dividing line between easy and hard nonlinear problems (local optima are global optima)
+\item How to find unconstrained optima by setting the gradient to zero, and how \emph{gradient descent} finds them numerically
+\item The \emph{KKT conditions} for constrained problems, and how to read their multipliers as shadow prices
+\item That for linear programs, the KKT conditions are exactly primal feasibility, dual feasibility, and complementary slackness from Chapter~\ref{ch:duality}
+\item How machine learning models (least squares, logistic regression, support vector machines) are nonlinear programs, and how modern ML scales this same idea to billions of variables
+\end{itemize}
+\end{outcome}
+
+\begin{quote}
+\itshape Every time a phone autocompletes a word, a bank flags a suspicious transaction, or a chatbot answers a question, an optimization problem was solved to make it possible. Not a linear program: the models behind these systems are \emph{nonlinear}, and training them means minimizing a nonlinear function of thousands, millions, or billions of variables. The good news is that you already own most of the ideas needed to understand this: objectives, constraints, feasibility, and shadow prices all carry over. This chapter supplies the missing pieces: derivatives in place of pivots, and curvature in place of corner points.
+\end{quote}
+
+Linear programming carried us a long way: production planning, blending, scheduling, network flows. But many relationships in the world are simply not linear. Doubling production does not always double the cost; the risk of a portfolio is not the sum of the risks of its assets; the distance from a warehouse to a store is not a linear function of the warehouse's coordinates. This chapter introduces \emph{nonlinear programming} (NLP): what changes when the objective or constraints curve, what stays the same, and why the machine learning revolution is, at its mathematical core, a story about solving very large nonlinear programs.
+
+We keep the prerequisites light. Everything in this chapter uses only partial derivatives and basic linear algebra; no proofs require more than the chain rule.
+
+\section{What Makes a Program Nonlinear?}
+\label{sec:nlpml-what}
+
+A general optimization model has the same skeleton we have used all book long:
+\[
+\begin{aligned}
+\min \text{ or } \max \quad & f(x_1, \dots, x_n) \\
+\st \quad & g_i(x_1, \dots, x_n) \leq b_i \quad \text{for } i = 1, \dots, m.
+\end{aligned}
+\]
+In a \emph{linear} program, every function $f$ and $g_i$ is linear: a weighted sum of the variables. In a \emph{nonlinear} program, at least one of them is not. That one change has large consequences. The feasible region need no longer be a polyhedron with flat sides and corner points; the optimal solution need no longer sit at a vertex; and an algorithm can no longer march from corner to corner the way the simplex method does. Instead, we will reason with \emph{derivatives}: at any point, the gradient of the objective tells us which direction improves it, and optimality means no improving direction remains.
+
+Before any theory, here are three modeling situations where nonlinearity is not a nuisance but the whole point.
+
+\subsection{Economies of Scale}
+\label{sec:nlpml-scale-example}
+
+In our linear production models, producing $x$ units always cost $c \cdot x$: the hundredth unit costs the same as the first. Real production often enjoys \emph{economies of scale}: bulk purchasing, fixed setup effort spread over more units, and learning effects make the \emph{average} cost per unit fall as volume grows. A common model is a power function
+\[
+C(x) = c\, x^{\,a} \qquad \text{with } 0 < a < 1,
+\]
+for instance $C(x) = 30\sqrt{x}$. Total cost still rises with $x$, but each additional unit costs less than the one before it.
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+  % axes
+  \draw[->] (0,0) -- (8.6,0) node[below] {\small units produced $x$};
+  \draw[->] (0,0) -- (0,4.6) node[left] {\small total cost};
+  % linear cost through origin matching sqrt at x=8: 30*sqrt(8)=84.85 -> scale: y = C/25
+  % sqrt curve: y = 30*sqrt(t)/25 = 1.2*sqrt(t)
+  \draw[thick, blue!70!black, domain=0:8.2, smooth, variable=\t]
+    plot ({\t}, {1.2*sqrt(\t)});
+  \node[blue!70!black, above] at (6.4,3.25) {\small $C(x) = 30\sqrt{x}$};
+  % linear comparison
+  \draw[thick, dashed, red!70!black] (0,0) -- (8.2, 3.444);
+  \node[red!70!black, below right] at (7.35,2.9) {\small linear cost $12.6\,x$};
+  % annotate: first unit vs later unit
+  \draw[black!60] (1,0) -- (1,1.2);
+  \draw[black!60] (4,0) -- (4,2.4);
+  \node[below] at (1,0) {\scriptsize $1$};
+  \node[below] at (4,0) {\scriptsize $4$};
+\end{tikzpicture}
+\par\captionof{figure}{Economies of scale: the total cost $C(x) = 30\sqrt{x}$ bends downward (it is \emph{concave}), so each additional unit is cheaper than the last. The dashed line is a linear cost with the same value at $x = 8$. No linear function can reproduce the bend.}\label{fig:nlpml-scale}% fig-num-auto
+\end{center}
+
+Suppose such a firm sells its product for \$10 per unit and can produce at most 20 units. Its profit-maximization problem is
+\[
+\max_{0 \leq x \leq 20} \; 10x - 30\sqrt{x},
+\]
+a one-variable nonlinear program. Notice something an LP could never do: because the cost is concave, profit per unit \emph{improves} with volume, and the model rewards producing either nothing or a lot; middle ground is worst. Nonlinearity is what lets the model express that.
+
+\subsection{Portfolio Risk}
+\label{sec:nlpml-portfolio-example}
+
+An investor splits money between two assets. Let $w_1$ and $w_2$ be the fractions invested in each, with $w_1 + w_2 = 1$. Historical data give the variance of each asset's return, $\sigma_1^2$ and $\sigma_2^2$, and the covariance $\sigma_{12}$ between them. A standard measure of the portfolio's risk is the \emph{variance of its return}:
+\[
+\text{Risk}(w_1, w_2) \;=\; \sigma_1^2 w_1^2 + 2\sigma_{12} w_1 w_2 + \sigma_2^2 w_2^2.
+\]
+The squares and the cross term $w_1 w_2$ make this a \emph{quadratic} function; risk is fundamentally not linear in the allocation. The minimum-risk portfolio problem is the nonlinear program
+
+\medskip
+\modelhead{Variables}
+\begin{itemize}
+\item $w_1, w_2$: fraction of wealth placed in assets 1 and 2
+\end{itemize}
+\modelhead{Model}
+\[
+\begin{aligned}
+\min \quad & \sigma_1^2 w_1^2 + 2\sigma_{12} w_1 w_2 + \sigma_2^2 w_2^2 \\
+\st \quad & w_1 + w_2 = 1 \\
+& w_1, w_2 \geq 0.
+\end{aligned}
+\]
+The constraints are linear; only the objective is nonlinear. Such problems, with a quadratic objective and linear constraints, are called \emph{quadratic programs} (QPs), and they are the friendliest class of NLPs. We will meet them again in Exercise~\ref{ex:nlpml-portfolio} and, in disguise, inside support vector machines in Section~\ref{sec:nlpml-svm}.
+
+The cross term is the interesting economics: if $\sigma_{12} < 0$ the assets move in opposite directions, and mixing them cancels risk, which is precisely the phenomenon \emph{diversification}. A linear ``risk'' model would add risks and could never see that mixing helps.
+
+\subsection{Distances and Facility Location}
+\label{sec:nlpml-location-example}
+
+A delivery company wants to place a single depot at coordinates $(x, y)$ to serve three stores located at $(1,5)$, $(4,1)$, and $(7,6)$, minimizing the total straight-line distance to the stores:
+\[
+\min_{x, y} \;\; \sum_{k=1}^{3} \sqrt{(x - a_k)^2 + (y - b_k)^2},
+\]
+where $(a_k, b_k)$ are the store coordinates. Distance is built out of squares and a square root, so the objective is nonlinear no matter how we write it. There is no formula for the optimal location, but a numerical solver finds it in milliseconds: the best depot location is approximately $(3.76,\, 3.72)$, with total distance $9.73$.\footnote{Computed with \texttt{scipy.optimize.minimize}; we show how to run this kind of computation in Section~\ref{sec:nlpml-ml}.} Nonlinear programs usually end this way: not with a closed-form answer, but with an algorithm converging to one.
+
+\medskip
+These three examples set the agenda. We need to understand (1) which nonlinear problems are ``nice'' and which are treacherous; that is the role of \emph{convexity}; (2) how to characterize and compute optima, first without constraints and then with them; and (3) how this machinery, at scale, becomes machine learning.
+
+\section{Convex and Nonconvex Problems}
+\label{sec:nlpml-convexity}
+
+Try the following experiment with the two functions in Figure~\ref{fig:nlpml-convex-vs-nonconvex}. Drop a marble anywhere on the left curve and let it roll downhill: wherever it starts, it settles at the single lowest point. Do the same on the right curve: depending on where you drop it, the marble may settle in the shallow dip on the left, never discovering the deeper valley on the right. Algorithms that follow the local slope, and essentially all practical NLP algorithms do, behave exactly like this marble. The property that separates the two pictures is \emph{convexity}.
+
+\begin{center}
+\begin{tikzpicture}[scale=1.0]
+  \begin{scope}[xshift=0cm]
+    \draw[->] (-2.3,0) -- (2.5,0) node[below] {\small $x$};
+    \draw[->] (-2.3,-0.2) -- (-2.3,3.3);
+    \draw[thick, blue!70!black, domain=-1.9:2.1, smooth, variable=\t]
+      plot ({\t}, {0.55*(\t-0.1)*(\t-0.1)+0.35});
+    % chord
+    \filldraw[black] (-1.5,1.758) circle (1.6pt);
+    \filldraw[black] (1.8,1.939) circle (1.6pt);
+    \draw[red!70!black, thick] (-1.5,1.758) -- (1.8,1.939);
+    \filldraw[blue!70!black] (0.1,0.35) circle (1.8pt);
+    \node[below] at (0.1,0.3) {\scriptsize global min};
+    \node at (0.1,3.0) {\small \textbf{convex}};
+    \node[red!70!black] at (0.3,2.35) {\scriptsize chord lies above};
+  \end{scope}
+  \begin{scope}[xshift=6.4cm]
+    \draw[->] (-2.3,0) -- (2.5,0) node[below] {\small $x$};
+    \draw[->] (-2.3,-0.2) -- (-2.3,3.3);
+    % 0.3 t^4 - t^2 + 0.3 t, shifted up 1.6, minima near t=-1.4 (deep-ish) and t=1.14
+    \draw[thick, blue!70!black, domain=-1.83:1.9, smooth, variable=\t]
+      plot ({\t}, {0.3*\t*\t*\t*\t - \t*\t + 0.3*\t + 1.6});
+    \filldraw[blue!70!black] (-1.41,0.77) circle (1.8pt);
+    \filldraw[blue!70!black] (1.16,0.90) circle (1.8pt);
+    \node[below] at (-1.41,0.72) {\scriptsize global min};
+    \node[below] at (1.3,0.85) {\scriptsize local min};
+    % chord dipping below
+    \filldraw[black] (-1.83,1.56) circle (1.6pt);
+    \filldraw[black] (0.05,1.61) circle (1.6pt);
+    \draw[red!70!black, thick] (-1.83,1.56) -- (0.05,1.61);
+    \node at (0.1,3.0) {\small \textbf{nonconvex}};
+    \node[red!70!black] at (-0.75,2.15) {\scriptsize chord dips below};
+  \end{scope}
+\end{tikzpicture}
+\par\captionof{figure}{Left: a convex function. Every chord (segment joining two points on the graph) lies on or above the graph, the function is bowl-shaped, and the only local minimum is the global minimum. Right: a nonconvex function. Some chords cut below the graph, and a downhill search that starts near the right-hand dip gets stuck at a local minimum that is not global.}\label{fig:nlpml-convex-vs-nonconvex}% fig-num-auto
+\end{center}
+
+\begin{definition}{Convex Function}\label{def:nlpml-convex}
+A function $f$ is \emph{convex} if for every pair of points $\mathbf{p}$ and $\mathbf{q}$ and every $\theta \in [0,1]$,
+\[
+f\big(\theta \mathbf{p} + (1-\theta)\mathbf{q}\big) \;\leq\; \theta f(\mathbf{p}) + (1-\theta) f(\mathbf{q}).
+\]
+Geometrically: the chord between any two points of the graph lies on or above the graph. A function $f$ is \emph{concave} if $-f$ is convex (chords lie on or below).
+\end{definition}
+
+Some familiar convex functions: every linear function $\c^\top \x$ (chords lie \emph{exactly on} the graph, so linear functions are both convex and concave); $x^2$, and more generally $\x^\top Q \x$ whenever $Q$ is positive semidefinite; $e^x$; $|x|$; and any sum of convex functions. The square root $\sqrt{x}$ is concave, which is exactly why it modeled economies of scale in Figure~\ref{fig:nlpml-scale}. The function $x_1 x_2$ is neither convex nor concave.
+
+A \emph{convex optimization problem} is one of the form: minimize a convex function over a convex feasible region (a region that contains the whole segment between any two of its points; every LP feasible region qualifies). Maximizing a \emph{concave} function is the same thing in disguise, since $\max f = -\min(-f)$. Why we care is summarized in one theorem.
+
+\begin{theorem}{Local Optima of Convex Problems are Global}\label{thm:nlpml-local-global}
+If $\x^*$ is a local minimizer of a convex optimization problem, meaning no nearby feasible point has a smaller objective value, then $\x^*$ is a global minimizer.
+\end{theorem}
+
+\begin{proof}
+Suppose some feasible $\mathbf{q}$ had $f(\mathbf{q}) < f(\x^*)$. Walk from $\x^*$ toward $\mathbf{q}$: the point $\x_\theta = (1-\theta)\x^* + \theta \mathbf{q}$ is feasible for each $\theta \in [0,1]$ because the feasible region is convex, and by convexity of $f$,
+\[
+f(\x_\theta) \leq (1-\theta) f(\x^*) + \theta f(\mathbf{q}) < f(\x^*) \quad \text{for every } \theta \in (0,1].
+\]
+So arbitrarily close to $\x^*$ (small $\theta$) there are feasible points strictly better than $\x^*$, contradicting local optimality.
+\end{proof}
+
+This theorem is the license that makes the rest of the chapter work. For convex problems, any point that merely \emph{looks} optimal from up close, such as the resting place of the rolling marble or the terminating point of a derivative-based algorithm, genuinely is optimal. For nonconvex problems no such license exists: algorithms return local optima with no guarantee, and we must either accept that (as machine learning does, remarkably successfully; see Section~\ref{sec:nlpml-atscale}) or bring in the global techniques of integer and global optimization.
+
+\begin{learningcheckpoint}[label={lc:nlpml-convexity}]
+Classify each function as convex, concave, or neither: (a)~$f(x_1,x_2) = 3x_1 + 2x_2$;\; (b)~$f(x_1,x_2) = x_1^2 + 4x_2^2$;\; (c)~$f(x) = \sqrt{x}$ on $x \geq 0$;\; (d)~$f(x_1,x_2) = x_1 x_2$. For which of these is every local minimizer automatically a global minimizer?
+\end{learningcheckpoint}
+
+\section{Unconstrained Optima and Gradient Descent}
+\label{sec:nlpml-unconstrained}
+
+We now make ``no improving direction'' precise. For a function $f(x_1, \dots, x_n)$ with partial derivatives, collect them into the \emph{gradient} vector
+\[
+\nabla f(\x) = \left( \frac{\partial f}{\partial x_1}, \; \dots, \; \frac{\partial f}{\partial x_n} \right).
+\]
+The gradient at a point is the direction of steepest \emph{increase} of $f$ there, and $-\nabla f(\x)$ is the direction of steepest \emph{decrease}. This gives the fundamental optimality condition for unconstrained problems.
+
+\begin{theorem}{First-Order Optimality Condition}\label{thm:nlpml-first-order}
+If $\x^*$ is a local minimizer (or maximizer) of a differentiable function $f$ over all of $\mathbb{R}^n$, then
+\[
+\nabla f(\x^*) = \0.
+\]
+If in addition $f$ is convex, the converse holds too: any point with zero gradient is a global minimizer.
+\end{theorem}
+
+The logic of the first claim: if some partial derivative were nonzero at $\x^*$, then moving slightly in the corresponding coordinate direction (or its opposite) would decrease $f$, so $\x^*$ could not be a local minimizer. Points with $\nabla f = \0$ are called \emph{critical points}. For nonconvex $f$ they may be minima, maxima, or neither (saddle points); for convex $f$, Theorem~\ref{thm:nlpml-local-global} upgrades them all to global minima.
+
+\begin{example}{Minimizing a Quadratic in Two Variables}{}
+\label{example:nlpml-unconstrained-quadratic}
+Minimize
+\[
+f(x_1, x_2) = x_1^2 - x_1 x_2 + x_2^2 - 3x_1 .
+\]
+\begin{solution}
+Compute both partial derivatives and set them to zero:
+\[
+\frac{\partial f}{\partial x_1} = 2x_1 - x_2 - 3 = 0,
+\qquad
+\frac{\partial f}{\partial x_2} = -x_1 + 2x_2 = 0.
+\]
+The second equation gives $x_1 = 2x_2$; substituting into the first gives $4x_2 - x_2 - 3 = 0$, so $x_2 = 1$ and $x_1 = 2$. The unique critical point is $(x_1^*, x_2^*) = (2, 1)$ with value
+\[
+f(2,1) = 4 - 2 + 1 - 6 = -3.
+\]
+Is it a minimum? The function is convex: its quadratic part can be rewritten as a sum of squares,
+\[
+x_1^2 - x_1x_2 + x_2^2 \;=\; \tfrac{1}{2}\big(x_1^2 + x_2^2\big) + \tfrac{1}{2}(x_1 - x_2)^2,
+\]
+which is a sum of convex pieces, and adding the linear term $-3x_1$ does not affect convexity. By Theorem~\ref{thm:nlpml-first-order}, $(2,1)$ is the global minimizer, and the minimum value is $-3$. (A numerical check with \texttt{scipy.optimize.minimize} returns $(2.000, 1.000)$ with value $-3.000$.)
+\end{solution}
+\end{example}
+
+\subsection{Gradient Descent}
+\label{sec:nlpml-gd}
+
+Solving $\nabla f(\x) = \0$ by algebra worked above because the equations were linear. For the models of machine learning the gradient equations are nonlinear in millions of variables, and nobody solves them by hand. Instead we let the marble roll: start somewhere, repeatedly step in the direction of steepest descent.
+
+\begin{general}{Gradient Descent}{}
+To minimize $f$, choose a starting point $\x^{(0)}$ and a \emph{step size} (in machine learning, the \emph{learning rate}) $\alpha > 0$. Repeat:
+\[
+\x^{(k+1)} = \x^{(k)} - \alpha \, \nabla f(\x^{(k)}),
+\]
+stopping when the gradient is (nearly) zero, so that steps become negligibly small.
+\end{general}
+
+Each iteration needs only first partial derivatives, is cheap even in enormous dimension, and moves downhill whenever $\alpha$ is not too large. Let us watch it work on the function of Example~\ref{example:nlpml-unconstrained-quadratic}, starting at $\x^{(0)} = (0,0)$ with $\alpha = 0.25$. The gradient there is $\nabla f(0,0) = (-3, 0)$, so the first step is $\x^{(1)} = (0,0) - 0.25(-3, 0) = (0.75, 0)$. Continuing (all values computed numerically):
+
+\begin{center}
+\begin{tabular}{c c c c}
+\toprule
+$k$ & $x_1^{(k)}$ & $x_2^{(k)}$ & $f(\x^{(k)})$ \\
+\midrule
+0 & 0 & 0 & $0$ \\
+1 & 0.7500 & 0 & $-1.6875$ \\
+2 & 1.1250 & 0.1875 & $-2.2852$ \\
+3 & 1.3594 & 0.3750 & $-2.5994$ \\
+4 & 1.5234 & 0.5273 & $-2.7747$ \\
+5 & 1.6436 & 0.6445 & $-2.8733$ \\
+8 & 1.8498 & 0.8498 & $-2.9774$ \\
+20 & 1.9952 & 0.9952 & $-3.0000$ \\
+\bottomrule
+\end{tabular}
+\par\captionof{table}{Gradient descent on $f(x_1,x_2) = x_1^2 - x_1x_2 + x_2^2 - 3x_1$ with step size $\alpha = 0.25$: the iterates approach the true minimizer $(2,1)$ and the objective approaches $-3$.}\label{tab:nlpml-gd-iterates}% tab-num-auto
+\end{center}
+
+\begin{center}
+\begin{tikzpicture}[scale=1.35]
+  % contours of f - (-3) = v: ellipses centered (2,1), rotated 45deg,
+  % semiaxes sqrt(2v) along 45deg and sqrt(2v/3) along -45deg.
+  \draw[->] (-0.6,0) -- (4.7,0) node[below] {\small $x_1$};
+  \draw[->] (0,-0.8) -- (0,3.0) node[left] {\small $x_2$};
+  \foreach \v/\shade in {3/25, 1.5/40, 0.5/55, 0.1/70} {
+    \draw[blue!\shade, rotate around={45:(2,1)}]
+      (2,1) ellipse ({sqrt(2*\v)} and {sqrt(2*\v/3)});
+  }
+  \node[blue!60!black] at (4.05,2.62) {\scriptsize $f=0$};
+  \node[blue!60!black] at (3.42,2.16) {\scriptsize $f=-1.5$};
+  % descent path
+  \draw[very thick, red!75!black, -{Latex}] (0,0) -- (0.75,0);
+  \draw[very thick, red!75!black, -{Latex}] (0.75,0) -- (1.125,0.1875);
+  \draw[very thick, red!75!black, -{Latex}] (1.125,0.1875) -- (1.3594,0.375);
+  \draw[very thick, red!75!black, -{Latex}] (1.3594,0.375) -- (1.5234,0.5273);
+  \draw[very thick, red!75!black, -{Latex}] (1.5234,0.5273) -- (1.6436,0.6445);
+  \draw[very thick, red!75!black, -{Latex}] (1.6436,0.6445) -- (1.7329,0.7332);
+  \draw[very thick, red!75!black] (1.7329,0.7332) -- (1.7997,0.7998) -- (1.8498,0.8498) -- (1.8874,0.8874) -- (1.9155,0.9155);
+  \filldraw[red!75!black] (0,0) circle (1.4pt) node[below left] {\scriptsize $\x^{(0)}$};
+  \filldraw[black] (2,1) circle (1.6pt) node[below right] {\scriptsize $\x^* = (2,1)$};
+\end{tikzpicture}
+\par\captionof{figure}{Gradient descent with $\alpha = 0.25$ on the contour map of $f(x_1,x_2) = x_1^2 - x_1x_2 + x_2^2 - 3x_1$. Each step moves perpendicular to the current contour line (the steepest downhill direction) and the path spirals into the minimizer $\x^* = (2,1)$.}\label{fig:nlpml-gd-contour}% fig-num-auto
+\end{center}
+
+\paragraph{Choosing the step size.} The step size $\alpha$ is the one knob, and it matters:
+\begin{itemize}
+\item \textbf{Too large overshoots.} With $\alpha = 1.1$ on this same function, the iterates from $(0,0)$ go to $(3.3, 0)$, then $(-0.66, 3.63)$, then $(8.09, -5.08)$, with objective values $0.99$, $17.99$, $108.03$, \dots: each step leaps across the valley and lands higher on the far wall. The method diverges.
+\item \textbf{Too small crawls.} With $\alpha = 0.02$, after 8 iterations the iterate is only at $(0.42, 0.03)$ with value $-1.09$; progress is steady but painfully slow.
+\item \textbf{Just right converges briskly}, as $\alpha = 0.25$ did above.
+\end{itemize}
+Practical implementations either tune $\alpha$ by trial (watching whether the objective decreases), shrink it over time, or adapt it automatically; Book~2 develops these \emph{line search} strategies carefully. For this chapter, ``pick a modest $\alpha$ and verify $f$ is decreasing'' is an honest summary of what practitioners do first.
+
+For convex functions, gradient descent with a suitable step size provably converges to a global minimizer. For nonconvex functions it converges, at best, to a critical point, which is exactly the marble-in-a-dip caveat of Section~\ref{sec:nlpml-convexity}.
+
+\begin{learningcheckpoint}[label={lc:nlpml-stepsize}]
+In Table~\ref{tab:nlpml-gd-iterates}, roughly what fraction of the remaining distance to $x_1^* = 2$ does each iteration close? Using that observation, estimate how many iterations of a \emph{too-small} step size ($\alpha = 0.02$, which closes about $3\%$ of the gap per step) would be needed to get as close as $\alpha = 0.25$ gets in 8 steps. What practical lesson does this comparison teach?
+\end{learningcheckpoint}
+
+\section{Constrained Optima: The KKT Conditions}
+\label{sec:nlpml-kkt}
+
+Constraints change the optimality condition. At a constrained optimum the gradient need not vanish; the constraint can prop the solution up the way a wall stops a rolling marble. What must hold instead is a precise balance between the objective's gradient and the gradients of the \emph{binding} constraints, and the coefficients in that balance turn out to be old friends: shadow prices.
+
+Consider the standard-form problem
+\begin{equation}
+\label{eq:nlpml-nlp-standard}
+\begin{aligned}
+\min \quad & f(\x) \\
+\st \quad & g_i(\x) \leq b_i \qquad i = 1, \dots, m.
+\end{aligned}
+\end{equation}
+Picture $\x^*$ optimal, with some constraints binding there ($g_i(\x^*) = b_i$) and others slack. Two facts must be true at $\x^*$:
+\begin{enumerate}
+\item Moving in the direction $-\nabla f(\x^*)$ would improve the objective, so that direction must be \emph{blocked}: it must point out of the feasible region, into the walls of the binding constraints. Algebraically, $-\nabla f(\x^*)$ must be a nonnegative combination of the outward normals $\nabla g_i(\x^*)$ of the binding constraints.
+\item Slack constraints are irrelevant locally, so they must get coefficient zero in that combination.
+\end{enumerate}
+Writing $\lambda_i \geq 0$ for the combination coefficients gives the celebrated conditions of Karush, Kuhn, and Tucker.
+
+\begin{general}{The KKT Conditions}{}
+A point $\x^*$ together with multipliers $\lambda_1, \dots, \lambda_m$ satisfies the \emph{KKT conditions} for Problem~\eqref{eq:nlpml-nlp-standard} if:
+\begin{enumerate}
+\item \textbf{Stationarity:} \quad $\displaystyle \nabla f(\x^*) + \sum_{i=1}^m \lambda_i \nabla g_i(\x^*) = \0$
+\item \textbf{Primal feasibility:} \quad $g_i(\x^*) \leq b_i$ \; for all $i$
+\item \textbf{Dual feasibility:} \quad $\lambda_i \geq 0$ \; for all $i$
+\item \textbf{Complementary slackness:} \quad $\lambda_i \, \big(b_i - g_i(\x^*)\big) = 0$ \; for all $i$.
+\end{enumerate}
+If $f$ and all $g_i$ are \emph{convex}, any point satisfying the KKT conditions is a \emph{global} minimizer. Conversely, at any optimum of a convex problem (under a mild regularity condition satisfied by all the examples in this book, and by every linear program), KKT multipliers exist.
+\end{general}
+
+Condition 4 is exactly the complementary slackness logic of Section~\ref{sec:complementary-slackness}: a constraint with slack ($g_i(\x^*) < b_i$) must have $\lambda_i = 0$, and a constraint with a positive multiplier must be binding. Conditions 2 and 3 are primal and dual feasibility. Condition 1 is the only genuinely new ingredient, and even it should feel familiar: it says the objective gradient is a nonnegative combination of constraint gradients, which is precisely the ``combine the constraints to dominate the objective'' move that built the dual in Chapter~\ref{ch:duality}.
+
+\subsection{The Multipliers are Shadow Prices}
+\label{sec:nlpml-kkt-economics}
+
+The economic reading of $\lambda_i$ carries over from linear programming verbatim (compare Section~\ref{sec:duality-economic}): \emph{$\lambda_i$ is the shadow price of constraint $i$}, the rate at which the optimal objective value improves per unit increase of the right-hand side $b_i$:
+\[
+\lambda_i \;=\; -\frac{d z^*}{d b_i} \quad \text{(minimization)},
+\qquad
+\lambda_i \;=\; \frac{d z^*}{d b_i} \quad \text{(maximization)} .
+\]
+A binding resource constraint has a positive price: one more unit of the resource buys a strictly better optimum. A slack constraint has price zero: more of an un-scarce resource is worthless, which is complementary slackness read as economics. The only change from the LP story is that in a nonlinear problem the shadow price typically \emph{varies} as $b_i$ moves (the derivative is exact only locally), whereas in an LP it stays constant over a whole range of right-hand sides.
+
+\begin{example}{KKT with an Economic Reading: Allocating Machine Hours}{}
+\label{example:nlpml-kkt-factory}
+A workshop makes two products. Producing $x_1$ units of product 1 earns $8x_1 - x_1^2$ dollars, and $x_2$ units of product 2 earns $6x_2 - x_2^2$ dollars; the quadratic terms model saturating demand (each extra unit sells at a slightly lower price). Both products consume one machine-hour per unit, and only $5$ machine-hours are available:
+\[
+\begin{aligned}
+\max \quad & 8x_1 - x_1^2 + 6x_2 - x_2^2 \\
+\st \quad & x_1 + x_2 \leq 5, \qquad x_1, x_2 \geq 0.
+\end{aligned}
+\]
+Find the optimal plan and the shadow price of machine time.
+
+\begin{solution}
+Convert to a minimization by negating the objective: $\min f(\x) = x_1^2 - 8x_1 + x_2^2 - 6x_2$ subject to $g(\x) = x_1 + x_2 \leq 5$ (we will check afterwards that $x_1, x_2 \geq 0$ take care of themselves). The objective is convex (sum of upward parabolas), so KKT identifies the global optimum.
+
+\emph{Step 1: is the constraint binding?} Ignoring it, $\nabla f = \0$ gives $2x_1 - 8 = 0$ and $2x_2 - 6 = 0$, that is $(x_1, x_2) = (4, 3)$: the unconstrained ideal uses $7$ machine-hours, more than the $5$ available. So the machine-hour constraint binds and, by complementary slackness, $\lambda$ may be positive.
+
+\emph{Step 2: stationarity with the binding constraint.} With $\nabla g = (1,1)$,
+\[
+\begin{pmatrix} 2x_1 - 8 \\ 2x_2 - 6 \end{pmatrix}
++ \lambda \begin{pmatrix} 1 \\ 1 \end{pmatrix} = \begin{pmatrix} 0 \\ 0 \end{pmatrix}
+\quad\Longrightarrow\quad
+x_1 = \frac{8 - \lambda}{2}, \qquad x_2 = \frac{6 - \lambda}{2}.
+\]
+
+\emph{Step 3: enforce the binding constraint.} $x_1 + x_2 = 5$ gives $\frac{14 - 2\lambda}{2} = 5$, so $\boxed{\lambda = 2}$, and then $x_1^* = 3$, $x_2^* = 2$. All KKT conditions check out: the point is feasible, $\lambda = 2 \geq 0$, the constraint is tight, and $x_1^*, x_2^* > 0$. The optimal profit is
+\[
+8(3) - 9 + 6(2) - 4 = 15 + 8 = \$23.
+\]
+
+\emph{The economic reading.} The multiplier $\lambda = 2$ is the shadow price of a machine-hour: at the margin, one more hour of machine time is worth \$2 of profit. Note the beautiful internal logic of stationarity here: it says $8 - 2x_1^* = \lambda$ and $6 - 2x_2^* = \lambda$, i.e.\ \emph{the marginal profit of the last unit of each product equals \$2 per machine-hour}. The workshop allocates hours so that both products earn the same marginal return; if they differed, shifting an hour from the lower-margin product to the higher-margin one would increase profit. KKT is marginal-value economics written as algebra.
+
+\emph{Verification with scipy.} Solving numerically:
+\begin{lstlisting}[language=Python]
+from scipy.optimize import minimize
+obj  = lambda x: -(8*x[0] - x[0]**2 + 6*x[1] - x[1]**2)
+cons = [{'type': 'ineq', 'fun': lambda x: 5 - x[0] - x[1]}]
+res  = minimize(obj, [0, 0], constraints=cons,
+                bounds=[(0, None), (0, None)])
+print(res.x, -res.fun)      # [3. 2.]  23.0
+\end{lstlisting}
+And the shadow price predicts sensitivity correctly: re-solving with $6$ machine-hours gives plan $(3.5, 2.5)$ and profit $\$24.50$; with $5.1$ hours, profit $\$23.195$. The instantaneous rate at $b = 5$ is exactly $\lambda = 2$ (an extra tenth of an hour is worth about $\$0.20$), and the average rate over the whole extra hour, $\$1.50$, is lower because the shadow price itself declines (from $2$ at $b=5$ to $1$ at $b=6$) as machine time becomes less scarce. This declining shadow price is the nonlinear twist on the LP story.
+\end{solution}
+\end{example}
+
+\begin{learningcheckpoint}[label={lc:nlpml-kkt-shadow}]
+In Example~\ref{example:nlpml-kkt-factory}, use the shadow price to estimate the optimal profit if capacity rises from $5$ to $5.2$ machine-hours, without re-solving. Then explain in one sentence why your estimate slightly overstates the truth.
+\end{learningcheckpoint}
+
+\subsection{KKT for Linear Programs: Duality Rediscovered}
+\label{sec:nlpml-kkt-lp}
+
+Now apply the KKT conditions to a linear program and watch Chapter~\ref{ch:duality} fall out. Take the LP
+\[
+\max \; \c^\top \x \quad \st \; A\x \leq \b, \; \x \geq \0,
+\]
+written for KKT as $\min\, f(\x) = -\c^\top \x$ with constraints $A\x \leq \b$ (multipliers $\y \in \mathbb{R}^m$) and $-\x \leq \0$ (multipliers $\mathbf{s} \in \mathbb{R}^n$). The gradients are constant: $\nabla f = -\c$, and the constraint gradients are the rows of $A$ and the negative unit vectors. The four KKT conditions become:
+\begin{enumerate}
+\item \textbf{Stationarity:} $-\c + A^\top \y - \mathbf{s} = \0$, i.e.\ $A^\top \y \geq \c$ with $\mathbf{s} = A^\top\y - \c$ the dual slacks;
+\item \textbf{Primal feasibility:} $A\x \leq \b$, $\x \geq \0$;
+\item \textbf{Dual feasibility:} $\y \geq \0$ (and $\mathbf{s} \geq \0$, already used in 1);
+\item \textbf{Complementary slackness:} $y_i (b_i - a_i^\top \x) = 0$ for every constraint and $s_j x_j = 0$ for every variable.
+\end{enumerate}
+Compare with Chapter~\ref{ch:duality}: these are, word for word, \emph{primal feasibility, dual feasibility of $\y$ for the dual LP of Section~\ref{sec:duality-strong}, and the complementary slackness conditions of Section~\ref{sec:complementary-slackness}}. Nothing more, nothing less. The KKT multipliers $\y$ \emph{are} the dual variables, the stationarity condition \emph{is} dual feasibility, and the strong duality theorem (Theorem~\ref{thm:strong-duality}) is the statement that for LPs the KKT conditions are attainable exactly at optima. Everything you learned about duality was a special case of KKT all along; equivalently, KKT is duality grown up to handle curvature.
+
+Two practical consequences. First, your intuition transfers: reading LP sensitivity reports and reading NLP multiplier reports are the same skill. Second, solvers exploit it: modern NLP algorithms are, at heart, methods for solving the KKT system, just as the simplex method is, at heart, a search for a basis satisfying complementary slackness.
+
+\section{Machine Learning as Nonlinear Optimization}
+\label{sec:nlpml-ml}
+
+Here is the payoff. \emph{Training} a machine learning model means choosing its parameters, and every mainstream training procedure chooses them by solving an optimization problem:
+\[
+\min_{\text{parameters}} \;\; \underbrace{\frac{1}{N}\sum_{k=1}^{N} \operatorname{loss}\big(\text{model's prediction on data point } k,\; \text{true answer } k\big)}_{\text{average ``training error''}} .
+\]
+This template is called \emph{empirical risk minimization} (ERM). Different models plug different prediction functions and losses into it; all of them hand the result to a nonlinear optimizer, usually a variant of gradient descent. We now work through the three classical members of the family, each on a small dataset designed for this book.
+
+\subsection{Least-Squares Regression}
+\label{sec:nlpml-leastsquares}
+
+A bike-rental shop suspects that daily rentals depend on hours of sunshine. Eight days of records:
+
+\begin{center}
+\begin{tabular}{l cccccccc}
+\toprule
+Sunshine hours $u_k$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
+Rentals $v_k$ & 8 & 8 & 10 & 14 & 16 & 16 & 18 & 22 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+We posit a line, $\;\widehat{v} = \beta_0 + \beta_1 u$, and pick the parameters $\beta_0, \beta_1$ to make the predictions fit the data as well as possible. ``As well as possible'' must be made precise, and the classical choice is to minimize the \emph{sum of squared errors}. Training the model is then the unconstrained NLP
+\[
+\min_{\beta_0, \beta_1} \;\; L(\beta_0, \beta_1) = \sum_{k=1}^{8} \big(\beta_0 + \beta_1 u_k - v_k\big)^2 .
+\]
+The loss $L$ is a convex quadratic in $(\beta_0, \beta_1)$ (a sum of squares of linear expressions), so Theorem~\ref{thm:nlpml-first-order} applies: set both partial derivatives to zero and solve.
+\[
+\frac{\partial L}{\partial \beta_0} = 2\sum_k (\beta_0 + \beta_1 u_k - v_k) = 0,
+\qquad
+\frac{\partial L}{\partial \beta_1} = 2\sum_k u_k(\beta_0 + \beta_1 u_k - v_k) = 0 .
+\]
+With our data, $\sum u_k = 36$, $\sum v_k = 112$, $\sum u_k^2 = 204$, and $\sum u_k v_k = 546$, so the two equations are
+\[
+8\beta_0 + 36\beta_1 = 112,
+\qquad
+36\beta_0 + 204\beta_1 = 546 .
+\]
+Solving this $2\times 2$ linear system gives $\beta_1 = 2$ and $\beta_0 = 5$: the fitted line is
+\[
+\widehat{v} = 5 + 2u \qquad \text{(5 baseline rentals, plus 2 per sunny hour)},
+\]
+with total squared error $L(5,2) = 8$. A \texttt{numpy} least-squares call (\texttt{np.linalg.lstsq}) returns exactly $(\beta_0, \beta_1) = (5.0,\, 2.0)$.
+
+This is the one machine learning model with a complete pencil-and-paper solution: the gradient equations (the \emph{normal equations}) are linear. It is also the perfect testbed for gradient descent, because we know the answer. Running gradient descent on the mean loss $L/8$ from $(\beta_0, \beta_1) = (0,0)$ with $\alpha = 0.02$ (verified numerically):
+
+\begin{center}
+\begin{tabular}{c c c c}
+\toprule
+iteration & $\beta_0$ & $\beta_1$ & mean squared error \\
+\midrule
+0 & 0 & 0 & 218.0 \\
+10 & 0.845 & 2.739 & 4.56 \\
+200 & 4.094 & 2.161 & 1.17 \\
+2000 & 5.000 & 2.000 & 1.00 \\
+\bottomrule
+\end{tabular}
+\par\captionof{table}{Gradient descent training of the regression model: the parameters converge to the closed-form optimum $(5, 2)$, and the mean squared error converges to its minimum $8/8 = 1$. Note how quickly the slope $\beta_1$ becomes roughly right and how slowly the intercept creeps to $5$; badly scaled directions are a real phenomenon that Book~2's methods address.}\label{tab:nlpml-ls-gd}% tab-num-auto
+\end{center}
+
+Why do practitioners ever use the slow iterative method when a formula exists? Because the formula requires solving a linear system in \emph{all} parameters at once, which is hopeless when parameters number in the millions; gradient steps stay cheap. Regression is where the two approaches can be compared honestly, and it marks the fork in the road.
+
+\subsection{Logistic Regression: Predicting Yes or No}
+\label{sec:nlpml-logistic}
+
+Now suppose the outcome is binary. A maintenance shop records, for eight machines, how many years each has been in service and whether it needed a major repair this year:
+
+\begin{center}
+\begin{tabular}{l cccccccc}
+\toprule
+Age in years $u_k$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
+Major repair? $v_k$ & 0 & 0 & 0 & 1 & 0 & 1 & 1 & 1 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+A line fitted to zeros and ones predicts absurdities like ``$-0.3$'' or ``$1.4$''. \emph{Logistic regression} instead predicts a \emph{probability}, by passing a linear score through the S-shaped \emph{sigmoid} function $\sigma(z) = 1/(1 + e^{-z})$, which maps any score into $(0,1)$:
+\[
+\widehat{p}(u) \;=\; \sigma(\beta_0 + \beta_1 u) \;=\; \frac{1}{1 + e^{-(\beta_0 + \beta_1 u)}} \;=\; \Pr(\text{repair} \mid \text{age } u).
+\]
+The training principle: choose $(\beta_0, \beta_1)$ making the observed outcomes as probable as possible, i.e.\ maximize the likelihood $\prod_k \widehat p(u_k)^{v_k} (1 - \widehat p(u_k))^{1 - v_k}$. Taking $-\log$ (which converts products to sums and maximization to minimization) gives the ERM problem
+\[
+\min_{\beta_0, \beta_1} \;\; \sum_{k=1}^{8} \Big[ \log\!\big(1 + e^{\beta_0 + \beta_1 u_k}\big) - v_k\,(\beta_0 + \beta_1 u_k) \Big],
+\]
+the \emph{logistic loss}. Unlike least squares, setting the gradient to zero yields \emph{transcendental} equations with no closed-form solution; this is the normal situation in machine learning, and it is why numerical optimization is not optional. Fortunately the loss is convex (this can be checked with second derivatives), so any critical point a solver finds is the global optimum.
+
+\begin{lstlisting}[language=Python]
+import numpy as np
+from scipy.optimize import minimize
+u = np.arange(1, 9);  v = np.array([0,0,0,1,0,1,1,1])
+def nll(beta):
+    z = beta[0] + beta[1]*u
+    return np.sum(np.log(1 + np.exp(z)) - v*z)
+res = minimize(nll, [0, 0])
+print(res.x)          # [-5.770  1.282]
+\end{lstlisting}
+
+The trained model is $\widehat p(u) = \sigma(-5.770 + 1.282\,u)$, and it rewards interpretation:
+\begin{itemize}
+\item \textbf{Decision boundary.} The model says ``repair more likely than not'' when $\widehat p > 0.5$, i.e.\ when $-5.770 + 1.282u > 0$, i.e.\ when $u > 4.5$ years. That the boundary lands exactly midway through the data (which is symmetric about age $4.5$) is reassuring.
+\item \textbf{Calibrated probabilities.} The model does not just classify; it quantifies. It assigns a $3.9\%$ repair probability to a 2-year-old machine and $96.1\%$ to a 7-year-old one, and it hedges near the boundary ($34.5\%$ at age 4, $65.5\%$ at age 5), exactly where the data are genuinely mixed (the age-4 machine failed while the age-5 machine did not).
+\item \textbf{The slope has meaning.} Each additional year adds $1.282$ to the log-odds of a repair, multiplying the odds by $e^{1.282} \approx 3.6$.
+\end{itemize}
+Everything here scales up. With $n$ features instead of one, $u$ becomes a vector and $\beta_1$ becomes a vector of weights; the loss keeps the same form, stays convex, and is minimized the same way. Logistic regression with millions of features, trained by gradient methods, is still one of the most deployed classifiers in industry.
+
+\subsection{Support Vector Machines: Classification as a QP}
+\label{sec:nlpml-svm}
+
+Our last model returns to \emph{constrained} optimization and gives the KKT conditions a starring role. The data are again labeled points, now in the plane, with labels $v_k \in \{+1, -1\}$: eight customers described by two features (say, monthly visits $u_1$ and average basket size $u_2$), labeled by whether they responded to a promotion:
+\[
+\text{class } +1: \; (4,3),\, (5,4),\, (6,3),\, (5,6)
+\qquad
+\text{class } -1: \; (3,2),\, (1,3),\, (2,1),\, (1,1).
+\]
+The classes can be separated by a line, in fact by many lines. Which one should we use? The \emph{support vector machine} (SVM) answer: the line that separates the classes with the largest buffer zone, the \emph{maximum-margin} line, on the grounds that a fat margin leaves the most room for future points to fall on the correct side.
+
+A line is $w_1 z_1 + w_2 z_2 + b = 0$. Requiring every $+1$ point to satisfy $w_1 z_1 + w_2 z_2 + b \geq 1$ and every $-1$ point to satisfy $\leq -1$ creates a buffer zone $\{ -1 < w_1z_1 + w_2z_2 + b < 1 \}$ empty of data, whose geometric width is $2/\|\mathbf{w}\|$. Maximizing the width is minimizing $\|\mathbf{w}\|$, so (squaring for smoothness) training an SVM is the quadratic program
+
+\medskip
+\modelhead{Variables}
+\begin{itemize}
+\item $w_1, w_2, b$: coefficients of the separating line
+\end{itemize}
+\modelhead{Model}
+\[
+\begin{aligned}
+\min \quad & \tfrac{1}{2}\big(w_1^2 + w_2^2\big) \\
+\st \quad & v_k \,\big( w_1 u_{k1} + w_2 u_{k2} + b \big) \;\geq\; 1 \qquad k = 1, \dots, 8.
+\end{aligned}
+\]
+A convex quadratic objective with linear constraints: exactly the problem class the KKT conditions were built for. Solving our instance numerically (\texttt{scipy.optimize.minimize} with the eight constraints) returns
+\[
+\mathbf{w}^* = (1,\, 1), \qquad b^* = -6,
+\]
+so the decision line is $z_1 + z_2 = 6$, with margin width $2/\|\mathbf{w}^*\| = \sqrt{2}$.
+
+\begin{center}
+\begin{tikzpicture}[scale=0.82]
+  \draw[->] (-0.4,0) -- (7.6,0) node[below] {\small $z_1$};
+  \draw[->] (0,-0.4) -- (0,7.0) node[left] {\small $z_2$};
+  % margin band between z1+z2=5 and z1+z2=7
+  \fill[blue!8] (0,5) -- (5,0) -- (7,0) -- (0,7) -- cycle;
+  % lines z1+z2 = 5, 6, 7
+  \draw[thick, blue!70!black] (0,6) -- (6,0) node[pos=0.08, above right] {\scriptsize $z_1{+}z_2 = 6$};
+  \draw[dashed, blue!60] (0,5) -- (5,0);
+  \draw[dashed, blue!60] (0.4,6.6) -- (7,0) node[pos=0.93, above right] {\scriptsize $z_1{+}z_2 = 7$};
+  \node[blue!60, below left] at (1.7,3.6) {\scriptsize $z_1{+}z_2 = 5$};
+  % margin arrow
+  \draw[<->, black!70] (2.5,2.5) -- (3.5,3.5) node[midway, above, sloped] {\scriptsize margin $\sqrt{2}$};
+  % class +1 (filled squares)
+  \foreach \a/\bb in {5/4, 6/3, 5/6} {
+    \node[rectangle, fill=green!55!black, inner sep=2.2pt] at (\a,\bb) {};
+  }
+  \node[rectangle, fill=green!55!black, inner sep=2.2pt] (sv1) at (4,3) {};
+  \draw[green!40!black, thick] (4,3) circle (7pt);
+  % class -1 (filled circles)
+  \foreach \a/\bb in {1/3, 2/1, 1/1} {
+    \filldraw[red!70!black] (\a,\bb) circle (2.4pt);
+  }
+  \filldraw[red!70!black] (3,2) circle (2.4pt);
+  \draw[red!50!black, thick] (3,2) circle (7pt);
+  \node[green!40!black] at (6.15,5.35) {\scriptsize class $+1$};
+  \node[red!60!black] at (1.15,2.2) {\scriptsize class $-1$};
+  \node[black!70] at (5.15,2.35) {\scriptsize support vector};
+  \draw[black!60, ->] (4.65,2.55) -- (4.25,2.85);
+  \node[black!70] at (2.2,0.45) {\scriptsize support vector};
+  \draw[black!60, ->] (2.6,0.7) -- (2.92,1.75);
+\end{tikzpicture}
+\par\captionof{figure}{The maximum-margin classifier for the promotion data. The solid line $z_1 + z_2 = 6$ separates the classes; the dashed lines mark the margin boundaries $z_1 + z_2 = 5$ and $z_1 + z_2 = 7$. Only the two circled \emph{support vectors}, $(4,3)$ and $(3,2)$, touch the margin; by complementary slackness they are the only points with positive KKT multipliers, and they alone determine the line.}\label{fig:nlpml-svm-margin}% fig-num-auto
+\end{center}
+
+\paragraph{KKT reads the solution for us.} Attach a multiplier $\alpha_k \geq 0$ to each data point's constraint. Stationarity for this QP says
+\[
+\mathbf{w}^* = \sum_{k=1}^{8} \alpha_k v_k \begin{pmatrix} u_{k1} \\ u_{k2} \end{pmatrix},
+\qquad
+\sum_{k=1}^{8} \alpha_k v_k = 0,
+\]
+and complementary slackness says $\alpha_k = 0$ for every point strictly outside the margin. Checking our data against the line: the functional margins $v_k(u_{k1} + u_{k2} - 6)$ are $1, 3, 3, 5$ for the $+$ points and $1, 2, 3, 4$ for the $-$ points. Only $(4,3)$ and $(3,2)$ achieve margin exactly $1$; all other constraints are slack, so their multipliers vanish. The numerical solution of the dual QP confirms it:
+\[
+\alpha_{(4,3)} = 1, \qquad \alpha_{(3,2)} = 1, \qquad \text{all other } \alpha_k = 0,
+\]
+and indeed $\mathbf{w}^* = 1\cdot(+1)\binom{4}{3} + 1\cdot(-1)\binom{3}{2} = \binom{1}{1}$, as stationarity demands. The points with positive multipliers are called \emph{support vectors}: they literally hold up the separating line, the way binding constraints hold up an LP optimum. Delete any non-support point from the dataset and the trained classifier does not change at all; nudge a support vector and the line tilts. Complementary slackness, the same condition that told us unused flour has a zero shadow price in Chapter~\ref{ch:duality}, here tells us which customers actually define the boundary between responders and non-responders. When data are not perfectly separable, the model adds a budget of constraint violations with linear penalties, remaining a QP; that ``soft-margin'' extension is the industrial-strength version.
+
+\subsection{The Same Story at Scale: Neural Networks and Beyond}
+\label{sec:nlpml-atscale}
+
+It is worth being honest about what changes, and what does not, between this chapter and frontier machine learning.
+
+\textbf{What does not change.} A neural network is a prediction function built by composing many stages of ``linear map, then simple nonlinearity'', with every coefficient a trainable parameter. Training it is empirical risk minimization, the same template as our three models: choose parameters to minimize an average loss over data. A large language model is trained this way too; its loss is essentially the logistic loss of Section~\ref{sec:nlpml-logistic}, applied to predicting the next token of text, summed over trillions of tokens. Conceptually, the distance from Table~\ref{tab:nlpml-ls-gd} to a frontier model is a difference of size, not of kind.
+
+\textbf{What changes is scale, and one honest concession.} Modern models have millions to hundreds of billions of parameters, and datasets too large to touch in full at every step. Two consequences:
+\begin{itemize}
+\item \emph{Stochastic gradient descent (SGD).} Computing the exact gradient means averaging over the entire dataset. Instead, each step samples a small random \emph{batch} of data and uses the batch's gradient, a cheap, noisy estimate of the true one. The iteration is otherwise exactly gradient descent, jitter included; run long enough with a decaying step size, the noise averages out. Refinements with momentum and per-coordinate step sizes (the \emph{Adam} optimizer) are the default in practice.
+\item \emph{Nonconvexity, accepted.} Neural network losses are decidedly nonconvex, so Theorem~\ref{thm:nlpml-local-global} offers no guarantee, and none is available: SGD finds only critical points. The empirical surprise of the last decade is that in very high dimension this works anyway; the local optima that SGD reaches are consistently good ones. Explaining why is an active research frontier, and the practitioner's stance is pragmatic: run the descent, monitor the loss, and judge the model by held-out performance rather than by a certificate of optimality.
+\end{itemize}
+Optimization ideas you now own run through all of it: convexity as the boundary of the guaranteed world, gradients as the engine, step sizes as the knob, KKT multipliers whenever constraints appear (they return in fairness-constrained learning and in the SVM's modern kernelized descendants). Book~2 of this series develops the algorithmic side properly: line searches, Newton and quasi-Newton methods, conjugate gradients, and convergence theory.
+
+\section{Summary}
+\label{sec:nlpml-summary}
+
+\begin{itemize}
+\item A program is \emph{nonlinear} when its objective or constraints curve; economies of scale, portfolio variance, and distances are natural examples that no LP can express.
+\item \emph{Convexity} is the dividing line: for convex problems every local optimum is global (Theorem~\ref{thm:nlpml-local-global}), so derivative-following algorithms are trustworthy.
+\item Unconstrained optima satisfy $\nabla f = \0$; \emph{gradient descent} finds them numerically, with the step size trading off overshoot against crawl.
+\item The \emph{KKT conditions}, stationarity, primal feasibility, dual feasibility, and complementary slackness, characterize constrained optima of convex problems, and the multipliers are \emph{shadow prices}. Applied to an LP, KKT reduces exactly to the optimality conditions of Chapter~\ref{ch:duality}.
+\item Machine learning trains models by \emph{empirical risk minimization}: least squares (closed form or gradient descent), logistic regression (convex, solver required), and SVMs (a QP whose KKT multipliers mark the support vectors) are the canonical cases, and modern deep learning is the same framework at massive, nonconvex scale, driven by stochastic gradient descent.
+\end{itemize}
+
+\section{Exercises}
+
+\exgroup{Warm-ups}
+
+\begin{ex}{Linear, Nonlinear, Convex?}{}
+\label{ex:nlpml-classify}
+\stars{1} For each function, state whether it is linear; if nonlinear, state whether it is convex, concave, or neither. (Use the catalogue in Section~\ref{sec:nlpml-convexity}; no proofs needed.)
+\begin{enumerate}
+\item $f(x_1, x_2) = 4x_1 - 7x_2$
+\item $f(x_1, x_2) = x_1^2 + 4x_2^2 - x_1 + 2$
+\item $f(x) = 30\sqrt{x}$ \;on $x \geq 0$
+\item $f(x_1, x_2) = x_1 x_2$
+\item $f(x) = |x| + e^{x}$
+\end{enumerate}
+For which of the five would you trust gradient descent to find a global \emph{minimum}?
+\exrefs{\S\ref{sec:nlpml-convexity}, Definition~\ref{def:nlpml-convex}}
+\end{ex}
+
+\begin{ex}{Finding a Critical Point}{}
+\label{ex:nlpml-critical}
+\stars{1} Let $f(x_1, x_2) = x_1^2 + 3x_2^2 - 4x_1 - 6x_2 + 2$.
+\begin{enumerate}
+\item Compute both partial derivatives and find the unique critical point.
+\item Evaluate $f$ there. Explain, using convexity, why this point is the global minimizer.
+\end{enumerate}
+\exrefs{Theorem~\ref{thm:nlpml-first-order}, Example~\ref{example:nlpml-unconstrained-quadratic}}
+\end{ex}
+
+\begin{ex}{One Step Downhill}{}
+\label{ex:nlpml-gdstep}
+\stars{1} For the function of Exercise~\ref{ex:nlpml-critical}, start gradient descent at $\x^{(0)} = (0,0)$ with step size $\alpha = 0.1$.
+\begin{enumerate}
+\item Compute $\nabla f(0,0)$ and the next iterate $\x^{(1)}$.
+\item Verify that the objective decreased: compare $f(\x^{(0)})$ and $f(\x^{(1)})$.
+\item In which coordinate did the step make more progress toward the minimizer from part (a) of Exercise~\ref{ex:nlpml-critical}, and why does the gradient favor that coordinate?
+\end{enumerate}
+\exrefs{\S\ref{sec:nlpml-gd}}
+\end{ex}
+
+\exgroup{Core problems}
+
+\begin{ex}{Minimum-Risk Portfolio}{}
+\label{ex:nlpml-portfolio}
+\stars{2} Two assets have return variances $\sigma_1^2 = 4$ and $\sigma_2^2 = 10$ and covariance $\sigma_{12} = 2$. The minimum-risk fully-invested portfolio solves
+\[
+\min \; 4w_1^2 + 4w_1 w_2 + 10 w_2^2 \quad \st \; w_1 + w_2 = 1 .
+\]
+\begin{enumerate}
+\item Substitute $w_2 = 1 - w_1$ to obtain a one-variable problem, and solve it by setting the derivative to zero.
+\item Report the optimal weights and the minimum variance.
+\item The riskier asset still receives a positive weight. Explain in one or two sentences what this says about diversification.
+\end{enumerate}
+\exrefs{\S\ref{sec:nlpml-portfolio-example}, Theorem~\ref{thm:nlpml-first-order}}
+\end{ex}
+
+\begin{ex}{KKT with One Constraint}{}
+\label{ex:nlpml-kkt-quadratic}
+\stars{2} A landscaping firm wants its two crews to work $x_1$ and $x_2$ hours as close as possible to their ideal loads of $5$ and $3$ hours, measured by $f(x_1,x_2) = (x_1 - 5)^2 + (x_2 - 3)^2$, but shares one truck for at most $6$ crew-hours in total:
+\[
+\min \; (x_1 - 5)^2 + (x_2 - 3)^2 \quad \st \; x_1 + x_2 \leq 6 .
+\]
+\begin{enumerate}
+\item Check that the unconstrained minimizer violates the constraint, so the constraint binds.
+\item Write the stationarity condition with multiplier $\lambda$ and solve the KKT system.
+\item Verify all four KKT conditions at your solution.
+\item Interpret $\lambda$ as a shadow price: estimate the change in the optimal objective if the truck allowed $6.5$ crew-hours, and state whether the true improvement is more or less than the estimate.
+\end{enumerate}
+\exrefs{\S\ref{sec:nlpml-kkt}, Example~\ref{example:nlpml-kkt-factory}}
+\end{ex}
+
+\begin{ex}{Least Squares by Hand}{}
+\label{ex:nlpml-leastsquares}
+\stars{2} A caf\'e records its number of espresso machines in service ($u$) and drinks served per minute ($v$) over five configurations: $(1,4)$, $(2,8)$, $(3,9)$, $(4,12)$, $(5,12)$.
+\begin{enumerate}
+\item Set up the least-squares NLP for a line $\widehat v = \beta_0 + \beta_1 u$, write the two normal equations, and solve them by hand.
+\item Compute the sum of squared errors of your fitted line.
+\item Use the line to predict throughput with $6$ machines, and give one reason to distrust that prediction.
+\end{enumerate}
+\exrefs{\S\ref{sec:nlpml-leastsquares}}
+\end{ex}
+
+\begin{ex}{Train a Logistic Model with scipy}{}
+\label{ex:nlpml-logistic}
+\stars{2} A parts supplier tracks whether shipments arrive late ($v = 1$) as a function of the distance band $u \in \{1, \dots, 8\}$ (hundreds of km): data $(u_k, v_k)$ for $k = 1,\dots,8$ with
+\[
+v = (0,\, 1,\, 0,\, 0,\, 1,\, 1,\, 1,\, 1) \text{ for } u = (1, 2, \dots, 8).
+\]
+\begin{enumerate}
+\item Adapt the code of Section~\ref{sec:nlpml-logistic} to fit $\widehat p(u) = \sigma(\beta_0 + \beta_1 u)$ to these data. Report $(\beta_0, \beta_1)$ to three decimals.
+\item Compute the decision boundary $-\beta_0/\beta_1$ and the predicted late-probabilities at $u = 2$ and $u = 7$.
+\item The observation $(2, 1)$ is on the ``wrong'' side of the trend. Describe how you can see its influence in the fitted probabilities.
+\end{enumerate}
+\exrefs{\S\ref{sec:nlpml-logistic}}
+\end{ex}
+
+\exgroup{Concepts and connections}
+
+\begin{ex}{KKT Meets the Bakery}{}
+\label{ex:nlpml-kkt-lp}
+\stars{2} Consider the bakery LP of Chapter~\ref{ch:duality}: $\max\, 3x_1 + 2x_2$ subject to $x_1 + x_2 \leq 4$, $2x_1 + x_2 \leq 5$, $x_1, x_2 \geq 0$, with optimal solution $(x_1^*, x_2^*) = (1, 3)$.
+\begin{enumerate}
+\item Rewrite the LP as a minimization in the standard form~\eqref{eq:nlpml-nlp-standard} and write all four KKT conditions, using multipliers $y_1, y_2$ for the resource constraints and $s_1, s_2$ for the sign constraints.
+\item Using complementary slackness and the fact that $x_1^*, x_2^* > 0$, solve the stationarity equations for $y_1, y_2$.
+\item Confirm your multipliers match the optimal dual solution found in Chapter~\ref{ch:duality}, and state which KKT condition corresponds to which piece of LP optimality (primal feasibility, dual feasibility, complementary slackness).
+\end{enumerate}
+\exrefs{\S\ref{sec:nlpml-kkt-lp}, \S\ref{sec:duality-strong}, \S\ref{sec:complementary-slackness}}
+\end{ex}
+
+\begin{ex}{Why Stochastic Gradients?}{}
+\label{ex:nlpml-sgd}
+\stars{2} A language model is trained on $N = 10^{12}$ tokens with $10^{9}$ parameters, using a loss of the form $\frac{1}{N}\sum_{k=1}^N \ell_k(\text{parameters})$.
+\begin{enumerate}
+\item Explain why computing one exact gradient of this loss is prohibitively expensive, and how stochastic gradient descent's batch trick addresses it.
+\item Least-squares regression has a closed-form solution; explain why no analogous formula rescues the language model (name at least two obstacles from this chapter).
+\item The loss is nonconvex. State precisely which guarantee from this chapter is lost, and what practitioners monitor instead of an optimality certificate.
+\end{enumerate}
+\exrefs{\S\ref{sec:nlpml-atscale}, Theorem~\ref{thm:nlpml-local-global}}
+\end{ex}
+
+\exgroup{Challenge problems}
+
+\begin{ex}{A Support Vector Machine from Scratch}{}
+\label{ex:nlpml-svm}
+\stars{3} Six customers, two features, separable labels:
+\[
+\text{class } +1: \; (5,1),\, (5,4),\, (6,2)
+\qquad
+\text{class } -1: \; (2,1),\, (2,3),\, (1,4).
+\]
+\begin{enumerate}
+\item Plot the points and guess the maximum-margin line by eye. (Look at which feature separates the classes.)
+\item Set up the hard-margin QP of Section~\ref{sec:nlpml-svm} and solve it with \texttt{scipy.optimize.minimize} (SLSQP). Report $\mathbf{w}^*$, $b^*$, the decision line, and the margin width $2/\|\mathbf{w}^*\|$.
+\item Identify the support vectors from the functional margins, and verify the complementary slackness logic: every non-support point's constraint is slack.
+\item One feature received weight (essentially) zero. Give the machine-learning interpretation of a zero weight in $\mathbf{w}^*$.
+\end{enumerate}
+\exrefs{\S\ref{sec:nlpml-svm}, \S\ref{sec:nlpml-kkt}}
+\end{ex}
+
+\subsubsection*{Selected Solutions}
+
+\begin{solution}(Exercise~\ref{ex:nlpml-critical})
+(a) $\partial f/\partial x_1 = 2x_1 - 4$ and $\partial f/\partial x_2 = 6x_2 - 6$. Setting both to zero gives the unique critical point $(x_1, x_2) = (2, 1)$.
+(b) $f(2,1) = 4 + 3 - 8 - 6 + 2 = -5$. The function is a sum of the convex pieces $x_1^2$, $3x_2^2$, and linear terms, hence convex; by Theorem~\ref{thm:nlpml-first-order} its only critical point is the global minimizer, so the minimum value is $-5$. (Numerical check: \texttt{scipy.optimize.minimize} returns $(2.000, 1.000)$, $-5.000$.)
+\end{solution}
+
+\begin{solution}(Exercise~\ref{ex:nlpml-kkt-quadratic})
+(a) The unconstrained minimizer is the ideal load $(5,3)$, with $5 + 3 = 8 > 6$: infeasible, so the truck constraint binds at the optimum.
+(b) Stationarity: $\big(2(x_1 - 5),\, 2(x_2 - 3)\big) + \lambda(1,1) = (0,0)$, so $x_1 = 5 - \lambda/2$ and $x_2 = 3 - \lambda/2$. Binding constraint: $x_1 + x_2 = 6$ gives $8 - \lambda = 6$, so $\lambda = 2$ and $(x_1^*, x_2^*) = (4, 2)$.
+(c) Primal feasibility: $4 + 2 = 6 \leq 6$. Dual feasibility: $\lambda = 2 \geq 0$. Complementary slackness: the constraint is tight, so $\lambda(6 - x_1 - x_2) = 0$. Stationarity was solved in (b). The objective is convex, so $(4,2)$ is the global optimum, with value $(4-5)^2 + (2-3)^2 = 2$.
+(d) Shadow price $\lambda = 2$: relaxing the right-hand side by $0.5$ should improve (reduce) the objective by about $2 \times 0.5 = 1$, from $2$ to roughly $1$. The true improvement is smaller in magnitude than the linear estimate suggests at that distance: re-solving with $b = 6.5$ gives $(4.25, 2.25)$ with objective $1.125$ (scipy confirms both solves), an improvement of $0.875 < 1$, because the shadow price itself shrinks as the constraint relaxes (at $b = 7$ it is down to $\lambda = 1$).
+\end{solution}
+
+\begin{solution}(Exercise~\ref{ex:nlpml-leastsquares})
+(a) With $\sum u_k = 15$, $\sum v_k = 45$, $\sum u_k^2 = 55$, $\sum u_k v_k = 155$, the normal equations are
+\[
+5\beta_0 + 15\beta_1 = 45, \qquad 15\beta_0 + 55\beta_1 = 155 .
+\]
+The first gives $\beta_0 = 9 - 3\beta_1$; substituting, $135 - 45\beta_1 + 55\beta_1 = 155$, so $\beta_1 = 2$ and $\beta_0 = 3$: the fitted line is $\widehat v = 3 + 2u$ (verified with \texttt{numpy.linalg.lstsq}).
+(b) Residuals at $u = 1, \dots, 5$: $4-5 = -1$, $8-7 = 1$, $9-9 = 0$, $12-11 = 1$, $12-13 = -1$; the sum of squared errors is $1 + 1 + 0 + 1 + 1 = 4$.
+(c) Prediction at $u = 6$: $\widehat v = 3 + 12 = 15$ drinks per minute. Distrust it because $u = 6$ lies outside the observed range (extrapolation), and the data already hint at saturation, since the last observed configuration gained no throughput over the trend ($v$ went $12 \to 12$ from $u = 4$ to $5$); a concave model, as in Section~\ref{sec:nlpml-scale-example}, may fit the physics of a crowded caf\'e better than a line.
+\end{solution}
+
+% ---------------------------------------------------------------------------
+% Full solutions for all exercises: solutions-manual/ch17.tex
+% ---------------------------------------------------------------------------

@@ -1,0 +1,112 @@
+% ============================================================================
+% Chapter 16: How Solvers Solve Integer Programs
+% Source: part3-integer-programming/ch16-ip-algorithms-intro/
+%         ip-algorithms-intro.tex, \section{Exercises}
+% 9 exercises in four bands: Warm-ups 16.1-16.3, Core 16.4-16.6,
+% Concepts and connections 16.7-16.8, Challenge 16.9.
+% All numeric optima verified with PuLP 3.3 / CBC (LP relaxations, every
+% branch-and-bound node, both Gomory/Chvatal cuts, and all integer optima).
+% ============================================================================
+
+\section{Chapter 16: How Solvers Solve Integer Programs}
+
+The nine exercises of this chapter are grouped in four bands: Warm-ups (16.1 to 16.3: bounds from a log, the rounding trap, and Chv\'atal cut drills), Core problems (16.4 to 16.6: branch and bound by hand, a Gomory cut from a given tableau, and re-branching the chapter's worked example), Concepts and connections (16.7 and 16.8: the minimization mirror and reading a solver log), and Challenge (16.9: a weak relaxation where branching stalls and one cut finishes).  Every LP relaxation value, every node relaxation in the branch-and-bound trees, every cut, and every integer optimum below was verified with PuLP (CBC).  The book's three Selected Solutions (16.2, 16.4, 16.5) all checked out.  The exercises are original to this book.
+
+\exsol{16.1}{Bounds from the log}{1}
+
+(a) The incumbent is a feasible solution and the best bound caps all open nodes, so $44 \leq z^*_{IP} \leq 47.5$.
+
+(b) Yes: $43.2 < 44$, so the node's LP bound already proves it holds nothing better than the incumbent.  Prune by bound.
+
+(c) No: $46.8 > 44$, so the node might still contain a solution with value in $(44, 46.8]$.  It must be explored (or improved incumbents/bounds must close it later).
+
+(d) With integer objective coefficients every feasible solution has an integer value, so a value that is at most $47.5$ is at most $\lfloor 47.5 \rfloor = 47$.  The sandwich tightens to $44 \leq z^*_{IP} \leq 47$.  (Solvers apply exactly this rounding of bounds.)
+
+\exsol{16.2}{Rounding goes wrong}{1}
+
+(a) Value-per-unit-weight ratios: item 1 gives $6/2 = 3$, item 2 gives $90/60 = 1.5$.  The LP relaxation fills item 1 completely ($x_1 = 1$, weight 2) and fills item 2 with the remaining $58$ units of capacity: $x_2 = 58/60 = 29/30$.  Objective: $6 + 90 \cdot \tfrac{29}{30} = 6 + 87 = 93$.  Verified with PuLP: LP optimum $(1, 0.9667)$, value $93$.
+
+(b) Rounding down gives $(1,0)$, value $6$.
+
+(c) Enumeration: $(0,0) \to 0$; $(1,0) \to 6$; $(0,1) \to 90$ (weight $60 \leq 60$, feasible); $(1,1)$ has weight $62 > 60$, infeasible.  So $x^*_{IP} = (0,1)$, $z^*_{IP} = 90$.
+
+(d) Rounding lost $90 - 6 = 84$, nearly the entire optimal value: the LP kept the wrong item and rounding cannot recover from that.  Matches the book's Selected Solution.
+
+\exsol{16.3}{First Chv\'atal cuts}{1}
+
+(a) Dividing $4x_1 + 6x_2 \leq 21$ by $2$: $2x_1 + 3x_2 \leq 10.5$.  The coefficients are already integers, so only the right-hand side rounds: $2x_1 + 3x_2 \leq 10$.
+
+(b) Multiplying $3x_1 + 7x_2 \leq 20$ by $\tfrac13$: $x_1 + \tfrac73 x_2 \leq \tfrac{20}{3}$.  Rounding the coefficients down gives $x_1 + 2x_2 \leq \tfrac{20}{3}$, then rounding the right-hand side gives $x_1 + 2x_2 \leq 6$.
+
+(c) Rounding a coefficient down weakens the left-hand side only if the variable it multiplies is nonnegative ($\lfloor a \rfloor x \leq a x$ requires $x \geq 0$); with a negative variable the inequality could flip.  Rounding the right-hand side down is only justified because the left-hand side, having integer coefficients and integer variables, takes integer values: an integer that is at most $d$ is at most $\lfloor d \rfloor$.  Neither step alone is valid without its hypothesis.
+
+\exsol{16.4}{Branch and bound by hand}{2}
+
+(a) The two constraints intersect where $3x_1 + 2x_2 = 12$ and $x_1 + 2x_2 = 6$: subtracting, $2x_1 = 6$, so $x_1 = 3$, $x_2 = 1.5$.  LP value $5(3) + 6(1.5) = 24$.  Verified with PuLP.
+
+(b)--(c) Branch on $x_2$, exploring $x_2 \geq 2$ first (all node LPs verified with PuLP):
+\begin{itemize}
+\item \textbf{Root} ($t=1$): $(3, 1.5)$, $z = 24$, $LB = -\infty$.
+\item \textbf{$x_2 \geq 2$} ($t=2$): LP optimum $(2,2)$, $z = 22$.  Integral: prune as \emph{Integer}, update $LB = 22$.
+\item \textbf{$x_2 \leq 1$} ($t=3$): LP optimum $(10/3, 1)$, $z = 68/3 \approx 22.67 > 22$, fractional in $x_1$: branch on $x_1$.
+\item \textbf{$x_2 \leq 1, x_1 \leq 3$} ($t=4$): LP optimum $(3,1)$, $z = 21 < 22$: prune by \emph{Bound}.  (The node happens to be integral, but the bound rule closes it first; either way it cannot beat the incumbent.)
+\item \textbf{$x_2 \leq 1, x_1 \geq 4$} ($t=5$): LP optimum $(4,0)$, $z = 20 < 22$: prune by \emph{Bound}.
+\end{itemize}
+All nodes closed.  Optimal solution $x^* = (2,2)$ with $z^*_{IP} = 22$; $LB$ was updated exactly once, from $-\infty$ to $22$ at node $t=2$.  Verified with PuLP (integer optimum $(2,2)$, value $22$).  Matches the book's Selected Solution.
+
+\exsol{16.5}{A Gomory cut from the optimal tableau}{2}
+
+(a) $x^*_{LP} = (13/5, 13/5) = (2.6, 2.6)$ with $z^*_{LP} = 26/5 = 5.2$.  (Tableau check: the basis matrix $B = \begin{pmatrix}2&3\\3&2\end{pmatrix}$ has $B^{-1} = \begin{pmatrix}-2/5&3/5\\3/5&-2/5\end{pmatrix}$, giving exactly the displayed slack columns and $B^{-1}(13,13)^\top = (13/5, 13/5)^\top$.)
+
+(b) The $x_1$ row reads $x_1 - \tfrac25 s_1 + \tfrac35 s_2 = \tfrac{13}{5}$.  Fractional parts: $-\tfrac25 \to \tfrac35$, $\tfrac35 \to \tfrac35$, $\tfrac{13}{5} \to \tfrac35$.  Gomory cut: $\tfrac35 s_1 + \tfrac35 s_2 \geq \tfrac35$, i.e.\ $s_1 + s_2 \geq 1$.
+
+(c) Substituting $s_1 = 13 - 2x_1 - 3x_2$ and $s_2 = 13 - 3x_1 - 2x_2$: $26 - 5x_1 - 5x_2 \geq 1$, i.e.\ $x_1 + x_2 \leq 5$.
+
+(d) At $(2.6, 2.6)$: $5.2 > 5$, violated.  Complete enumeration of the integer points of $\{2x_1 + 3x_2 \leq 13,\ 3x_1 + 2x_2 \leq 13,\ x \geq 0\}$ (verified by script) shows $\max(x_1 + x_2) = 5$, so no integer point is cut off; $(2,3)$ and $(3,2)$ attain equality.
+
+(e) With the cut added the LP value is $5$ (verified with PuLP), attained at integer points, so $z^*_{IP} = 5$ with $x^*_{IP} = (2,3)$ or $(3,2)$.  One cut closed the gap; no branching needed.  Matches the book's Selected Solution.
+
+\exsol{16.6}{Branch on the other variable}{2}
+
+(a) $x_2 \geq 4$ together with $-2x_1 + 4x_2 \leq 9$ forces $x_1 \geq (16-9)/2 = 3.5$, while $2x_1 + 2x_2 \leq 11$ with $x_2 \geq 4$ forces $x_1 \leq 1.5$.  Contradiction, so the LP is infeasible (PuLP confirms): prune as \emph{Infeasible}.
+
+(b) Node $x_2 \leq 3$: LP optimum $(2.5, 3)$ with $z = 20$ (verified).  Branch on $x_1$:
+\begin{itemize}
+\item $x_2 \leq 3, x_1 \leq 2$: LP optimum $(2,3)$, $z = 19$.  \emph{Integer}; $LB = 19$.
+\item $x_2 \leq 3, x_1 \geq 3$: LP optimum $(3, 2.5)$, $z = 18.5 < 19$.  Prune by \emph{Bound}.
+\end{itemize}
+All nodes closed: $x^*_{IP} = (2,3)$, $z^*_{IP} = 19$, as in the chapter.
+
+(c) Same optimal solution, and here even the same tree size (five nodes), but the trees are different: the infeasible prune now happens at depth one and the branching order is reversed.  On larger problems different branching choices can change the tree size by orders of magnitude, which is why solvers invest heavily in branching rules (treated in Book 2).
+
+\exsol{16.7}{Everything flips for minimization}{2}
+
+(a) $z^*_{IP} \geq z^*_{LP}$: the relaxation minimizes over a larger feasible set, so it can only do as well or better (smaller).
+
+(b) The incumbent (best feasible integer solution found, value $UB$) is now an \emph{upper} bound on $z^*_{IP}$; each node's LP value is a \emph{lower} bound for that node's subproblem.
+
+(c) Pruning rules for minimization: \emph{Integer}: the node LP optimum is integral; record it and update $UB = \min(UB, z^*)$.  \emph{Infeasible}: unchanged.  \emph{Bound}: prune when $z^*_{LP} \geq UB$, since the node's lower bound already meets or exceeds the incumbent.
+
+(d) An integral LP optimum whose value equals the best (smallest) lower bound over all open nodes is squeezed: $z^*_{IP} \leq UB = z^* = $ best bound $\leq z^*_{IP}$.  The sandwich closes, the gap is zero, and the solution is proven optimal, so the search stops.
+
+\exsol{16.8}{Reading a solver log}{2}
+
+(a) The incumbent column improves when \emph{feasible integer solutions} are found: primal heuristics and nodes pruned as Integer.  The best-bound column improves through \emph{relaxation strengthening and pruning}: cutting planes, presolve at the root, and closing nodes so the maximum LP value over open nodes drops.
+
+(b) The best bound is the maximum LP relaxation value over open nodes.  Processing a node either removes it or replaces it with children whose relaxations are more constrained (values no larger), so the maximum can only stay the same or fall.
+
+(c) At time 12: $(195.7 - 190)/190 = 5.7/190 = 0.03 = 3.0\%$.  Checks out.
+
+(d) False.  The incumbent $193$ first appears at time $20$; the solver may well have found the optimal solution then (and in fact did, since $193$ is optimal).  At time $31$ the solver merely finished \emph{proving} optimality by driving the bound down to $193$.
+
+(e) Between times $20$ and $31$ no better solution was found; instead the tree's open nodes were pruned or bounded until the largest remaining LP value fell from $194.2$ to $193.0$.  Optimality proofs typically end this way: the bound meets a long-held incumbent.
+
+\exsol{16.9}{When branching stalls and one cut finishes the job}{3}
+
+(a) The constraint is $x_1 + x_2 \leq 4.5$ in disguise, so $z^*_{LP} = 4.5$, attained along the entire segment of $x_1 + x_2 = 4.5$ inside the box $[0,4]^2$, e.g.\ at $(0.5, 4)$.  Integer points must have integer sum at most $4.5$, so $z^*_{IP} = 4$ (e.g.\ $(4,0)$ or $(0,4)$ or $(2,2)$).  Both values verified with PuLP.
+
+(b) Verified with PuLP: the child $x_1 \leq 2$ has LP optimum $(0.5, 4)$ with value $4.5$, and the child $x_1 \geq 3$ has LP optimum $(3, 1.5)$ with value $4.5$.  Any subregion that still meets the segment $x_1 + x_2 = 4.5$ contains a point of value $4.5$, so its LP value is again exactly $4.5$.  With $LB = 4$ the strict test $4.5 < 4$ never fires, so neither child is pruned and the tree keeps splitting until accumulated variable bounds finally exclude the segment.
+
+(c) With integer objective data, any integer point in a node with LP value $4.5$ has value at most $\lfloor 4.5 \rfloor = 4$.  Once an incumbent of value $4$ exists, no node with bound $4.5$ can contain anything strictly better, so every open node closes immediately.  Rounding the bound converts the useless comparison $4.5 > 4$ into the decisive $\lfloor 4.5 \rfloor \leq 4$.
+
+(d) Multiplying $4x_1 + 4x_2 \leq 18$ by $\tfrac14$ gives $x_1 + x_2 \leq 4.5$; the coefficients are already integers, so rounding the right-hand side yields the Chv\'atal cut $x_1 + x_2 \leq 4$.  Adding it, the LP relaxation value is exactly $4$, attained at integer points, so the problem is solved at the root with no branching.  Verified with PuLP.

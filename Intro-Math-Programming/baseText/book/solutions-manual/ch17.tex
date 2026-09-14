@@ -1,0 +1,233 @@
+% ============================================================================
+% Chapter 17: Nonlinear Programming and Machine Learning
+% Source: part4-nlp-ml/nlp-and-machine-learning.tex, \section{Exercises}
+% 10 exercises in four bands: Warm-ups 17.1-17.3, Core 17.4-17.7,
+% Concepts and connections 17.8-17.9, Challenge 17.10.
+% All numeric answers verified with numpy 2.2 / scipy 1.15
+% (np.linalg.lstsq, scipy.optimize.minimize with BFGS and SLSQP).
+% ============================================================================
+
+\section{Chapter 17: Nonlinear Programming and Machine Learning}
+
+The ten exercises of this chapter are grouped in four bands: Warm-ups (17.1
+to 17.3: convexity classification, a critical-point drill, and one gradient
+descent step), Core problems (17.4 to 17.7: portfolio variance, a KKT solve
+with a shadow-price reading, least squares by hand, and logistic regression
+with scipy), Concepts and connections (17.8 and 17.9: KKT specialized to an
+LP, and the rationale for stochastic gradients), and one Challenge problem
+(17.10: a hard-margin SVM solved as a QP). Every numerical claim was checked
+with numpy/scipy: the closed-form least-squares fits, all constrained optima
+(SLSQP), the logistic coefficients (BFGS on the negative log-likelihood),
+and the SVM primal and its complementary-slackness structure. The book's
+three Selected Solutions (17.2, 17.5, 17.6) were verified against these
+computations. All datasets are original to this book.
+
+\exsol{17.1}{Linear, Nonlinear, Convex?}{1}
+
+(a) Linear, hence both convex and concave.
+(b) Nonlinear and convex: $x_1^2 + 4x_2^2$ is a positive-weighted sum of
+squares, and linear terms and constants do not affect convexity.
+(c) Nonlinear and concave on $x \geq 0$: $\sqrt{x}$ bends downward (its
+chords lie below the graph), which is what made it the economies-of-scale
+cost in the chapter.
+(d) Neither: restricted to the line $x_2 = x_1$ it is $x_1^2$ (convex);
+restricted to $x_2 = -x_1$ it is $-x_1^2$ (concave). A function convex in
+some directions and concave in others is neither.
+(e) Nonlinear and convex: $|x|$ and $e^x$ are each convex and sums of convex
+functions are convex.
+
+Gradient descent can be trusted to find a global minimum for the convex
+cases (a), (b), and (e); for (a) the infimum is $-\infty$ unless the domain
+is bounded, which is worth flagging in discussion. For (c) the guarantee
+would apply to maximization, and (d) offers no guarantee at all.
+
+\exsol{17.2}{Finding a Critical Point}{1}
+
+(a) $\partial f/\partial x_1 = 2x_1 - 4 = 0$ and
+$\partial f/\partial x_2 = 6x_2 - 6 = 0$ give the unique critical point
+$(2, 1)$.
+(b) $f(2,1) = 4 + 3 - 8 - 6 + 2 = -5$. Since $f$ is a sum of the convex
+pieces $x_1^2$ and $3x_2^2$ plus linear terms, it is convex, and the
+first-order condition is sufficient: $(2,1)$ is the global minimizer with
+value $-5$. Matches the book's Selected Solution; scipy returns
+$(2.000, 1.000)$ with value $-5.000$.
+
+\exsol{17.3}{One Step Downhill}{1}
+
+(a) $\nabla f(0,0) = (-4, -6)$, so
+$\x^{(1)} = (0,0) - 0.1\,(-4,-6) = (0.4,\ 0.6)$.
+(b) $f(0,0) = 2$ and $f(0.4, 0.6) = 0.16 + 1.08 - 1.6 - 3.6 + 2 = -1.96$:
+the objective dropped by $3.96$.
+(c) The step moved $x_2$ to $0.6$, already $60\%$ of the way to $x_2^* = 1$,
+but $x_1$ only to $0.4$, or $20\%$ of the way to $x_1^* = 2$. The gradient
+favors the $x_2$ coordinate because the coefficient $3x_2^2$ makes the bowl
+three times steeper in that direction ($-6$ versus $-4$ at the start,
+despite the shorter distance to cover). Unequal curvatures making gradient
+descent fast in some coordinates and slow in others is exactly the scaling
+issue noted beneath the chapter's gradient-descent training table.
+
+\exsol{17.4}{Minimum-Risk Portfolio}{2}
+
+(a) Substituting $w_2 = 1 - w_1$:
+\[
+V(w_1) = 4w_1^2 + 4w_1(1-w_1) + 10(1-w_1)^2
+       = 10 w_1^2 - 16 w_1 + 10 .
+\]
+Setting $V'(w_1) = 20w_1 - 16 = 0$ gives $w_1 = 0.8$; $V'' = 20 > 0$
+confirms a minimum.
+(b) $(w_1^*, w_2^*) = (0.8,\ 0.2)$ with minimum variance
+$V(0.8) = 10(0.64) - 16(0.8) + 10 = 3.6$. Verified with SLSQP on the
+two-variable constrained form: weights $(0.8, 0.2)$, variance $3.6$.
+(c) Even though asset 2 is much riskier on its own ($\sigma_2^2 = 10$
+versus $4$), holding $20\%$ of it \emph{reduces} total risk below the
+all-asset-1 variance of $4$: because the assets are imperfectly correlated,
+their fluctuations partially offset. That is diversification, and it is
+visible only because variance is quadratic, not linear, in the weights.
+
+\exsol{17.5}{KKT with One Constraint}{2}
+
+(a) The unconstrained minimizer is the ideal load $(5,3)$; since
+$5 + 3 = 8 > 6$, it is infeasible and the truck constraint binds.
+(b) Stationarity: $2(x_1 - 5) + \lambda = 0$ and $2(x_2 - 3) + \lambda = 0$,
+so $x_1 = 5 - \lambda/2$, $x_2 = 3 - \lambda/2$. The binding constraint
+$x_1 + x_2 = 6$ gives $8 - \lambda = 6$, hence $\lambda = 2$ and
+$(x_1^*, x_2^*) = (4, 2)$, objective $(4-5)^2 + (2-3)^2 = 2$.
+(c) Primal feasibility: $4 + 2 = 6 \leq 6$. Dual feasibility:
+$\lambda = 2 \geq 0$. Complementary slackness: the constraint is tight, so
+$\lambda \cdot 0 = 0$. Stationarity holds by construction. The objective is
+convex, so this KKT point is the global optimum. SLSQP confirms:
+$(4.0, 2.0)$ with objective $2.0$.
+(d) The shadow-price estimate for relaxing $6 \to 6.5$ is an improvement of
+$\lambda \times 0.5 = 1$, predicting objective $\approx 1$. The exact
+re-solve gives $(4.25, 2.25)$ with objective $1.125$ (verified with scipy),
+an improvement of only $0.875$: less than the estimate, because the
+multiplier itself shrinks as the constraint relaxes (at $b = 7$ the
+re-solve gives $(4.5, 2.5)$, objective $0.5$, $\lambda = 1$). Matches the
+book's Selected Solution.
+
+\exsol{17.6}{Least Squares by Hand}{2}
+
+(a) The data give $\sum u_k = 15$, $\sum v_k = 45$, $\sum u_k^2 = 55$,
+$\sum u_k v_k = 155$, so the normal equations are
+$5\beta_0 + 15\beta_1 = 45$ and $15\beta_0 + 55\beta_1 = 155$, with
+solution $\beta_1 = 2$, $\beta_0 = 3$: the fitted line is
+$\widehat v = 3 + 2u$. Verified with \texttt{np.linalg.lstsq}
+(returns exactly $(3.0, 2.0)$).
+(b) Fitted values $5, 7, 9, 11, 13$; residuals $-1, 1, 0, 1, -1$; sum of
+squared errors $4$.
+(c) Prediction at $u = 6$: $15$ drinks per minute. Reasons for distrust:
+$u = 6$ is extrapolation beyond the observed range, and the data hint at
+saturation (throughput did not grow from $u = 4$ to $u = 5$), suggesting a
+concave relationship, so a straight line likely overpredicts. Matches the
+book's Selected Solution.
+
+\exsol{17.7}{Train a Logistic Model with scipy}{2}
+
+(a) Minimizing the negative log-likelihood
+$\sum_k [\log(1 + e^{\beta_0 + \beta_1 u_k}) - v_k(\beta_0 + \beta_1 u_k)]$
+with BFGS from $(0,0)$ gives
+\[
+(\beta_0, \beta_1) = (-2.716,\ 0.798),
+\]
+with minimized loss $3.489$.
+(b) Decision boundary $-\beta_0/\beta_1 = 3.41$ (hundreds of km): shipments
+beyond about $340$ km are more likely late than not. Predicted
+probabilities: $\widehat p(2) = 0.246$ and $\widehat p(7) = 0.946$
+(computed values $0.2458$ and $0.9463$).
+(c) The early late shipment at $u = 2$ drags the fitted curve upward on the
+left: the model assigns a substantial $12.8\%$ late probability even at
+$u = 1$ and $24.6\%$ at $u = 2$, and its boundary ($3.41$) sits noticeably
+left of the boundary $4.5$ found in the chapter's machine-repair data,
+whose zeros and ones were more cleanly split. One inconsistent observation
+in eight visibly shifts a two-parameter model; with more data its influence
+would shrink.
+
+\exsol{17.8}{KKT Meets the Bakery}{2}
+
+(a) Minimize $f(\x) = -3x_1 - 2x_2$ subject to $g_1 = x_1 + x_2 \leq 4$,
+$g_2 = 2x_1 + x_2 \leq 5$, $-x_1 \leq 0$, $-x_2 \leq 0$, with multipliers
+$y_1, y_2, s_1, s_2 \geq 0$. The KKT conditions:
+\begin{itemize}
+  \item Stationarity:
+  $\begin{pmatrix} -3 \\ -2 \end{pmatrix}
+   + y_1 \begin{pmatrix} 1 \\ 1 \end{pmatrix}
+   + y_2 \begin{pmatrix} 2 \\ 1 \end{pmatrix}
+   - \begin{pmatrix} s_1 \\ s_2 \end{pmatrix} = \begin{pmatrix} 0 \\ 0 \end{pmatrix}$,
+  i.e.\ $y_1 + 2y_2 - s_1 = 3$ and $y_1 + y_2 - s_2 = 2$;
+  \item Primal feasibility: $x_1 + x_2 \leq 4$, $2x_1 + x_2 \leq 5$,
+  $x_1, x_2 \geq 0$;
+  \item Dual feasibility: $y_1, y_2, s_1, s_2 \geq 0$;
+  \item Complementary slackness: $y_1(4 - x_1 - x_2) = 0$,
+  $y_2(5 - 2x_1 - x_2) = 0$, $s_1 x_1 = 0$, $s_2 x_2 = 0$.
+\end{itemize}
+(b) At $(1,3)$: both resource constraints are tight ($1+3 = 4$,
+$2+3 = 5$), and $x_1, x_2 > 0$ forces $s_1 = s_2 = 0$. Stationarity becomes
+$y_1 + 2y_2 = 3$ and $y_1 + y_2 = 2$, giving $(y_1, y_2) = (1, 1)$, both
+nonnegative as required.
+(c) These are exactly the optimal dual prices of the bakery problem in the
+duality chapter (flour and sugar each worth \$1 at the margin, dual
+objective $4(1) + 5(1) = 9 = z^*$). The dictionary: KKT primal feasibility
+$=$ LP primal feasibility; KKT stationarity plus dual feasibility
+($A^\top \y \geq \c$, $\y \geq 0$, with $\mathbf{s} = A^\top\y - \c$ the
+dual slacks) $=$ LP dual feasibility; KKT complementary slackness $=$ LP
+complementary slackness. Strong duality is the statement that these
+conditions are attainable exactly at LP optima.
+
+\exsol{17.9}{Why Stochastic Gradients?}{2}
+
+(a) One exact gradient requires a forward and backward pass over all
+$N = 10^{12}$ training tokens, since the loss is an average of $10^{12}$
+per-token terms; at any realistic throughput that single step would take
+far longer than the entire training budget. SGD instead samples a batch of,
+say, a few million tokens and uses the batch average gradient, an unbiased
+but noisy estimate whose cost is smaller by five to six orders of
+magnitude; averaged over many steps with a decaying learning rate, the
+noise cancels while the descent direction survives.
+(b) At least three obstacles. First, closed-form least squares exists
+because its gradient equations are \emph{linear} in the parameters; a
+neural network's prediction is a deep composition of nonlinearities, so its
+gradient equations are transcendental with no algebraic solution (already
+true for plain logistic regression in the chapter). Second, even if the
+equations were linear, solving a system in $10^9$ unknowns at once is
+computationally out of reach, which is why the chapter notes gradient
+methods win as soon as parameters number in the millions. Third, the loss
+is nonconvex, so a stationary point found by any formula would carry no
+optimality meaning anyway.
+(c) Lost: the local-implies-global theorem for convex problems, hence any
+certificate that the point found is a global (or even local) minimizer;
+SGD's fixed points are merely critical points. Practitioners monitor the
+training loss curve and, above all, performance on held-out validation
+data, judging the model by what it does rather than by an optimality proof.
+
+\exsol{17.10}{A Support Vector Machine from Scratch}{3}
+
+(a) Plotting shows the classes split cleanly by the first feature: all
+$+1$ points have $z_1 \geq 5$ and all $-1$ points have $z_1 \leq 2$. A
+vertical line near $z_1 = 3.5$ is the natural guess.
+(b) Solving $\min \tfrac12(w_1^2 + w_2^2)$ subject to
+$v_k(w_1 u_{k1} + w_2 u_{k2} + b) \geq 1$ for the six points with SLSQP
+returns
+\[
+\mathbf{w}^* = (2/3,\ 0), \qquad b^* = -7/3
+\]
+(numerically $(0.66667, 0.00000)$ and $-2.33333$), so the decision line is
+$\tfrac23 z_1 - \tfrac73 = 0$, i.e.\ the vertical line $z_1 = 3.5$, with
+margin width $2/\|\mathbf{w}^*\| = 3$.
+(c) Functional margins $v_k(\tfrac23 u_{k1} - \tfrac73)$: for the $+1$
+points $(5,1), (5,4), (6,2)$ they are $1, 1, 5/3$; for the $-1$ points
+$(2,1), (2,3), (1,4)$ they are $1, 1, 5/3$. The four points at margin
+exactly $1$, namely $(5,1), (5,4), (2,1), (2,3)$, are the support vectors;
+the constraints for $(6,2)$ and $(1,4)$ are slack ($5/3 > 1$), so
+complementary slackness forces their multipliers to zero, and deleting
+either of them leaves the classifier unchanged. (With four support vectors
+the dual multipliers are not unique; any choice with
+$\sum_k \alpha_k v_k = 0$ and $\sum_k \alpha_k v_k \mathbf{u}_k =
+(2/3, 0)$, for example $\alpha = 2/9$ on each of $(5,1)$ and $(2,1)$ and
+zero elsewhere, satisfies KKT: $\tfrac29(5,1) - \tfrac29(2,1) =
+(\tfrac23, 0)$.)
+(d) $w_2^* = 0$ means the second feature does not participate in the
+decision at all: the maximum-margin classifier found that feature
+irrelevant for separating the classes. Zero (or near-zero) weights are how
+linear models express feature selection, and encouraging them
+deliberately, via regularization penalties on $\mathbf{w}$, is a standard
+machine-learning modeling choice.
