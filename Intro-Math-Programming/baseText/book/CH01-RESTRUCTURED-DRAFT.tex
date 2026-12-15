@@ -1,0 +1,721 @@
+
+% Copyright 2020 by Robert Hildebrand
+%This work is licensed under a
+%Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0)
+%See http://creativecommons.org/licenses/by-sa/4.0/
+
+%\documentclass[../open-optimization/open-optimization.tex]{subfiles}
+%\begin{document}
+
+%% ============================================================================
+%% DRAFT: restructured Chapter 1 (2026-12-15).  NOT included in the book build.
+%% Built from part1-linear-programming/ch01-introduction/mathematicalProgramming.tex.
+%% New order: everyday optimization -> shirt store (solved) -> why not try every
+%% plan -> what is mathematical programming -> map of problem types -> what you
+%% will be able to do -> optional reference sections (unchanged) -> exercises
+%% (unchanged).  Dropped: the generic paragraphs of "Why Study OR?", the list of
+%% problem types in "What is Mathematical Programming?", and the nine-bullet
+%% sector list in "Applications".  All existing labels are kept.
+%% To try it: point the \input line for mathematicalProgramming.tex in
+%% book1-main.tex at this file.
+%% ============================================================================
+\chapter{Mathematical Programming}
+
+\begin{outcome}
+\begin{itemize}
+\item Meet optimization in everyday life and see what it is worth
+\item Solve a small ordering problem by reasoning, and see why larger problems need a model
+\item See why trying every possible plan fails
+\item Define ``Mathematical Programming''
+\item Read the map of optimization problem types and know which ones this book covers
+\end{itemize}
+\end{outcome}
+
+\section{You Already Use Optimization}
+\label{sec:why-OR}
+
+You already interact with optimization many times a day without noticing.  The route your phone suggests, the price of your plane ticket, the fact that the store had what you wanted in stock, the schedule of your favorite sports league, and which kidney patients get matched with which donors: behind each one is an optimization model of the kind this book teaches.  Even the AI assistants making headlines are trained by optimization; fitting a large language model is a nonlinear programming problem with billions of variables.
+
+Operations Research (OR) is, in the words of the professional society INFORMS, a discipline that applies advanced analytical methods to help make better decisions.  Mathematical programming, the subject of this book, is the part of OR that finds the best decision by writing a problem as a mathematical model and solving it.
+
+\begin{tcolorbox}[colback=green!4!white, colframe=green!45!black,
+  title=\textbf{What is optimization worth?}]
+These are not hypothetical savings.  A few documented examples:
+\begin{itemize}
+\item Finalist projects for the INFORMS Franz Edelman Award, the field's top prize for applied work, have documented cumulative benefits exceeding \$446 billion since 1972~\cite{informs2026edelman}.
+\item UPS's ORION system optimizes delivery routes for tens of thousands of drivers; it cuts roughly 100 million miles of driving per year, worth \$300--400 million annually, and about 100{,}000 metric tons of CO$_2$~\cite{holland2017ups}.
+\item American Airlines' yield-management system, an early large-scale optimization success, generated an estimated \$1.4 billion over three years in the early 1990s~\cite{smith1992yield}.
+\item Netherlands Railways rebuilt its national timetable with optimization, with a projected additional annual profit of about 40 million euros, and won the 2008 Edelman Award for it~\cite{kroon2009dutch}.
+\end{itemize}
+Every one of these is, at its mathematical center, the kind of model you will learn to build in this book.
+\end{tcolorbox}
+
+The models behind these successes come from very different industries, but they are built from the same few ingredients (Figure~\ref{fig:or-sectors}).  A model that schedules nurses and a model that schedules aircraft look nearly identical on paper.  Learn the ingredients once and you can read both.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  hub/.style={draw=blue!60!black, fill=blue!8, ellipse, font=\small\bfseries, inner xsep=2pt, inner ysep=4pt},
+  sec/.style={draw=black!50, rounded corners=6pt, fill=black!3, font=\scriptsize, inner sep=4pt},
+  sp/.style={draw=black!40}]
+  \node[hub] (c) at (0,0) {Optimization};
+  \node[sec] (a) at (-3.4,1.1) {Logistics};
+  \node[sec] (b) at (0,1.7) {Manufacturing};
+  \node[sec] (f) at (3.4,1.1) {Finance};
+  \node[sec] (h) at (-3.4,-1.1) {Healthcare};
+  \node[sec] (e) at (0,-1.7) {Energy};
+  \node[sec] (g) at (3.4,-1.1) {Public sector};
+  \foreach \n in {a,b,f,h,e,g} \draw[sp] (c) -- (\n);
+\end{tikzpicture}
+\caption{The same modeling toolkit shows up across sectors; only the words in the story change.}
+\label{fig:or-sectors}
+\end{figure}
+
+The best way to see the ingredients is to use them, so we start with a small problem that you can solve yourself.
+
+\section{Warm-Up Scenario}
+\label{sec:shirt-warmup}
+
+You have just opened a small clothing store in Roanoke, and for now you sell one thing: shirts.  Your market research says you will sell 5 shirts on Friday, 10 on Saturday, and 7 on Sunday.
+
+Your supplier delivers overnight, so an order placed on Thursday arrives in time for Friday's customers, and so on (Figure~\ref{fig:shirt-timeline}).  The price per shirt depends on the day you order: \$8 on Thursday, \$11 on Friday, when every store in town is restocking for the weekend, and \$9 on Saturday.  You may also order early and keep shirts in the back room, but each shirt that sits there overnight costs you \$2.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  day/.style={draw=black!60, rounded corners=2pt, fill=blue!6, minimum width=1.9cm, minimum height=0.85cm, font=\small},
+  ord/.style={-{Stealth}, thick, draw=orange!80!black},
+  lab/.style={font=\scriptsize, text=black!70}]
+  \node[day] (thu) at (0,0) {Thu};
+  \node[day] (fri) at (2.4,0) {Fri};
+  \node[day] (sat) at (4.8,0) {Sat};
+  \node[day] (sun) at (7.2,0) {Sun};
+  \node[lab, below=1pt of fri] {demand 5};
+  \node[lab, below=1pt of sat] {demand 10};
+  \node[lab, below=1pt of sun] {demand 7};
+  \draw[ord] (thu.north) to[bend left=35] node[lab, above] {order arrives next day} (fri.north);
+  \draw[ord] (fri.north) to[bend left=35] (sat.north);
+  \draw[ord] (sat.north) to[bend left=35] (sun.north);
+\end{tikzpicture}
+\caption{Orders placed one day arrive the next, so ordering decisions and demands are linked across the weekend.}
+\label{fig:shirt-timeline}
+\end{figure}
+
+\textbf{What would you do?}  Before reading on, decide how many shirts you would order on Thursday, Friday, and Saturday, and write your plan down.
+
+Two plans come to mind quickly.
+
+\emph{Order as you go.}  Each day, order exactly what you will sell tomorrow: 5 shirts, then 10, then 7.  Nothing is ever stored, and the bill is $5(8) + 10(11) + 7(9) = 213$ dollars.
+
+\emph{Order everything up front.}  Thursday has the lowest price, so order all 22 shirts then.  The shirts cost only $22(8) = 176$ dollars.  But 17 of them sit in the back room on Friday night and 7 on Saturday night, which adds $2(17 + 7) = 48$ dollars of storage.  The total is 224 dollars, more than you would pay with no plan at all.
+
+Neither plan is the best one.  The best plan orders 15 shirts on Thursday, none on Friday, and 7 on Saturday, and costs 203 dollars (Table~\ref{tab:shirt-plans}).
+
+\medskip
+\noindent
+\begin{center}
+\begin{tabular}{lcccccc}
+    \hline
+        Plan & Thu & Fri & Sat & Shirts (\$) & Storage (\$) & Total (\$) \\ \hline
+        Order as you go & 5 & 10 & 7 & 213 & 0 & 213 \\ \hline
+        Order everything up front & 22 & 0 & 0 & 176 & 48 & 224 \\ \hline
+        Best plan & 15 & 0 & 7 & 183 & 20 & 203 \\ \hline
+    \end{tabular}
+\par\captionof{table}{Three ordering plans for the shirt store: shirts ordered each day and the resulting costs, in dollars.}\label{tab:shirt-plans}
+
+\end{center}
+
+To see why the best plan wins, follow one shirt at a time.  A shirt sold on Saturday can be bought on Friday for \$11, or bought on Thursday for \$8 and stored one night for \$2, which is \$10 in all.  Thursday wins.  A shirt sold on Sunday can be bought on Saturday for \$9, while buying it on Thursday and storing it for two nights costs \$12.  Saturday wins.  The best plan buys early exactly when the lower price outweighs the cost of storage.
+
+\textbf{From a story to a model}
+
+You just solved this problem by reasoning about one shirt at a time.  That works for three days and one product.  It does not work for a year of days, forty products, a budget, and a delivery truck with limited space.  For problems of that size, we describe the situation precisely enough that a computer can search for the best plan.  The description has three parts:
+
+\begin{itemize}
+    \item \textbf{Decisions}: how many shirts to order each day, and how many to hold in stock each night.  These unknown quantities are called \emph{decision variables}.
+    \item \textbf{Goal}: make the total cost of shirts and storage as small as possible.  This is the \emph{objective}.
+    \item \textbf{Rules}: every customer must find a shirt, and tomorrow's stock is today's stock plus the delivery minus the sales.  These are the \emph{constraints}.
+\end{itemize}
+
+Decision variables, an objective, and constraints together form an \emph{optimization model}.  The next chapter shows how to write one down, and Exercises~\ref{ex:shirt-friday-balance} and~\ref{ex:shirt-full-lp} at the end of this chapter start the job for the shirt store.
+
+\textbf{Then the world changes}
+
+A week later, your landlord tells you that the back room holds at most 8 shirts overnight.  The best plan stored 10 shirts on Friday night, so it is no longer allowed.  You do not have to start over.  You add one rule to the model, ``at most 8 shirts in stock each night,'' and solve again.  The new best plan orders 13 shirts on Thursday, 2 on Friday, and 7 on Saturday, and costs 205 dollars.  The smaller room costs you two dollars.
+
+This cycle is how optimization is used in practice: build a model, solve it, learn something new about the real situation, refine the model, and solve again.  A growing business supplies plenty of new information.  Prices change from week to week.  You add pants and socks.  You open a second store and must decide which store receives which delivery.  You hire staff and need a schedule.  Each change adds variables and constraints, but the three parts of the model stay the same.
+
+One change is different in kind: in reality, you cannot be sure that exactly 10 customers will come on Saturday.  Models with uncertain data are an important subject of their own.  In this book, we focus on \emph{deterministic} models, where all data is known and fixed.  They are the foundation on which models with uncertainty are built.
+
+\section{Why Not Just Try Every Plan?}
+\label{sec:why-not-try-all}
+
+The shirt store had only a handful of sensible plans, so we could compare them by hand.  Most real problems are not like that.
+
+Picture a delivery driver who starts the day with a truck full of packages.  With 5 stops, there are 120 possible orders in which to visit them, and you could list every one on a sheet of paper.  With 10 stops there are more than 3.6 million orders.  With 25 stops there are about $1.5 \times 10^{25}$.  A computer that checked a billion routes every second would need about 490 million years to get through them all (Table~\ref{tab:route-counts}).
+
+\medskip
+\noindent
+\begin{center}
+\begin{tabular}{rll}
+    \hline
+        Stops & Possible visiting orders & Time to check them all \\ \hline
+        5 & 120 & an instant \\ \hline
+        10 & 3.6 million & a fraction of a second \\ \hline
+        15 & 1.3 trillion & 22 minutes \\ \hline
+        20 & 2.4 quintillion & 77 years \\ \hline
+        25 & $1.5 \times 10^{25}$ & 490 million years \\ \hline
+    \end{tabular}
+\par\captionof{table}{The number of orders in which a driver can visit a set of stops, and the time needed to check every order at one billion orders per second.}\label{tab:route-counts}
+
+\end{center}
+
+A faster computer does not rescue this approach: each added stop multiplies the work, so even a machine a million times faster gains only a few more stops.  Yet problems of this kind are solved every day.  UPS's ORION system plans routes for tens of thousands of drivers and saves roughly 100 million miles of driving per year~\cite{holland2017ups}.
+
+Methods like the ones in this book do not check every plan faster.  They use the structure of the problem to rule out enormous sets of bad plans without ever listing them.  Often they also deliver a guarantee: a proof that no plan can be more than, say, one percent better than the plan they found.  How that is possible is the story of this book.
+
+\section{What is Mathematical Programming?}
+\label{sec:what-is-MP}
+
+Mathematical Programming is a core area within Operations Research that focuses on the formulation and solution of optimization problems. It involves creating mathematical models that represent the decision-making process of a system, where the goal is to find the best possible outcome under given constraints. The term ``programming'' in this context refers to planning or scheduling, not computer programming.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  stage/.style={draw=blue!60!black, rounded corners=3pt, fill=blue!5, text width=3.4cm, align=center, font=\small, inner sep=5pt},
+  arr/.style={-{Stealth}, thick, draw=black!70}]
+  \node[stage] (p) at (0,0) {\textbf{Real decision problem}\\ \scriptsize what to make, ship, schedule};
+  \node[stage, below=0.45cm of p] (m) {\textbf{Mathematical model}\\ $\max\; \c^\top\x$ s.t. $A\x \le \b$};
+  \node[stage, below=0.45cm of m] (sv) {\textbf{Solver}};
+  \node[stage, below=0.45cm of sv, fill=green!6, draw=green!50!black] (d) {\textbf{Decision + guarantee}\\ \scriptsize a plan, and how good it is};
+  \draw[arr] (p) -- (m);
+  \draw[arr] (m) -- (sv);
+  \draw[arr] (sv) -- (d);
+\end{tikzpicture}
+\caption{The mathematical programming workflow.}
+\label{fig:mp-pipeline}
+\end{figure}
+At the heart of Mathematical Programming is the objective function: a mathematical expression that defines the criterion to be optimized, such as minimizing costs or maximizing profits. The decision variables represent the choices available, and the constraints reflect the limitations or requirements of the problem, such as resource capacities or regulatory conditions.
+
+These are the same three parts you met in the shirt store: decisions, a goal, and rules.  Once a problem is written this way, a piece of software called a \emph{solver} searches for the best decision, as in Figure~\ref{fig:mp-pipeline}.
+
+\section{A Map of Optimization Problems}
+\label{sec:types-of-optimization}
+
+Optimization models come in a few main types.  Two questions sort them: are the relationships in the model linear, and must any of the decisions be whole numbers?  Figure~\ref{fig:tree-diagram-types} shows the result.
+
+\begin{center}
+\altincludegraphics[width=\linewidth]{Figures/tree-diagram-types}{Tree diagram classifying optimization models. The root 'Optimization Models' splits into Linear and Nonlinear branches, which each split by variable type (continuous vs integer) into four leaves: LP (polynomial time), MILP (NP-hard), NLP (varies), and MINLP (NP-hard).}\par\captionof{figure}{Tree diagram classifying optimization models.}\label{fig:tree-diagram-types}% fig-num-auto
+
+\end{center}
+
+\begin{description}
+\item[Linear programming (LP).]  Every cost and every limit is proportional to the decisions, and the decisions may take any value, including fractions: how many gallons of each fuel to blend, or how many dollars to place in each fund.  Linear programs can be solved efficiently even when they have millions of variables.  Part~I of this book is about them.
+\item[Integer programming (IP and MILP).]  Some decisions must be whole numbers or yes-or-no choices: which warehouses to open, which driver takes which route, which patient is matched with which donor.  These problems can be much harder to solve.  Part~\ref{part:IntroIntegerProgramming} shows how to model them and how solvers attack them.
+\item[Nonlinear programming (NLP).]  Some relationships curve instead of following a straight line: doubling a price does not halve the demand, and the error of a prediction does not grow in proportion to a model's parameters.  Training a machine learning model is a nonlinear program.  Part~\ref{part:NLPML} introduces these models.
+\item[Mixed-integer nonlinear programming (MINLP).]  Whole-number decisions and curved relationships appear together.  These are the hardest models on the map, and they are treated in Book~2.
+\end{description}
+
+Every model on this map assumes that its data is known exactly.  Section~\ref{sec:intro-uncertainty} says a little about what changes when it is not.
+
+\begin{tcolorbox}[colback=blue!4!white, colframe=blue!55!black,
+  title=\textbf{Case studies in this book}]
+Throughout the book, case-study boxes tell the stories of real deployed
+optimization models, each with the published model and its citation:
+\begin{itemize}
+\item Preference-based housing assignment in Uruguayan cooperatives (assignment MIP), page~\pageref{case:housing-uruguay}.
+\item The UN World Food Programme's food baskets (diet LP + network MILP), page~\pageref{case:wfp}.
+\item Amazon's fulfillment-network regionalization (network design MIP), page~\pageref{case:amazon-regionalization}.
+\item Wildfire airtanker basing in Ontario (coverage location IP), page~\pageref{case:wildfire-airtankers}.
+\item Kidney exchange in the US and UK national programs (cycle-selection IP), page~\pageref{case:kidney-exchange}.
+\item Walmart's truck load planning (packing IP; 2023 Edelman Award), page~\pageref{case:walmart-loads}.
+\end{itemize}
+Each box states what kind of model was used, what was assumed, and where to
+read the original paper.
+\end{tcolorbox}
+
+\section{What You Will Be Able to Do}
+\label{sec:what-you-will-do}
+
+By the end of this book, you will be able to:
+
+\begin{itemize}
+    \item turn a problem described in words into a linear or integer program;
+    \item solve that program in Excel and in Python, and read what the solver reports;
+    \item explain what the solver is doing, including the simplex method, branch and bound, and cutting planes;
+    \item answer ``what if'' questions with sensitivity analysis and duality, such as what one more hour of machine time is worth;
+    \item use graph algorithms for problems on networks;
+    \item recognize a nonlinear model and explain how optimization trains a machine learning model.
+\end{itemize}
+
+You can go straight to the next chapter from here.  The remaining sections of this chapter are reference material.
+
+\begin{warn}
+\textbf{Sections~\ref{sec:intro-LP} through~\ref{sec:intro-MINLP} are optional reference material.}  They state each problem class formally, using matrix notation and complexity classes that are developed later in the book.  Skim them now to see the names, and return to them after you have worked through Part~I, when the notation will be familiar.
+
+Do not be concerned about the precise definitions of the complexity classes yet.  For now, read \polynomial\ as ``can be solved efficiently, even for large problems,'' and read the other labels as ``can be much harder to solve.''
+\end{warn}
+
+Along with each problem class, we will associate a complexity class for the general version of the problem.  Complexity classes are discussed in a later portion of the book.  Although we will often state that input data for a problem comes from $\R$ (as a real number), when we discuss complexity of such a problem, we actually mean that the data is rational, i.e., from $\Q$ (rational numbers that are encoded in the computer typically), and is given in binary encoding.
+
+\section{Linear Programming (LP)}
+\label{sec:intro-LP}
+
+\noindent\emph{Optional reference.  Skim this section now and return to it after Part~I.}
+
+Some linear programming background, theory, and examples will be provided in Part~I of this book.
+\begin{general}{Linear Programming (LP)}{\polynomial}
+\label{general:LP}
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{linear programming} problem is
+\begin{equation}
+\label{eq:LP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \x \geq 0
+\end{split}
+\end{equation}
+\end{general}
+
+Linear programming can come in several forms, whether we are maximizing or minimizing, or if the constraints are $\leq, =$ or $\geq$.   One form commonly used is \emph{Standard Form} given as 
+\begin{general}{Linear Programming (LP) Standard Form}{\polynomial}
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{linear programming} problem in \emph{standard form} is
+\begin{equation}
+\label{eq:standardLP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x = \b\\
+& \x \geq 0
+\end{split}
+\end{equation}
+\end{general}
+
+\begin{figure}
+\includetikz[scale = 0.9]{Figures/LP-figure}
+\caption{Linear programming constraints and objective.}
+\end{figure}
+%\refincludefigurestatic[Linear programming constraints and objective.][scale = 0.2][h]{wiki/File/linear-programming.png}
+% Removed: TikZ version (LP-figure) is used above. Wiki image (CC0, Ylloh 2012) no longer needed.
+
+\section{Mixed-Integer Linear Programming (MILP)}
+\label{sec:intro-MILP}
+
+\noindent\emph{Optional reference.  Skim this section now and return to it after Part~\ref{part:IntroIntegerProgramming}.}
+
+Mixed-integer linear programming will be introduced in \autoref{sec:IP-formulations}, with additional topics covered in Book~2.
+Recall that the notation $\Z$ means the set of integers and the set $\R$ means the set of real numbers.  The first problem of interest here is a \emph{binary integer program} (BIP) where all $n$ variables are binary (either 0 or 1).
+
+\begin{general}{Binary Integer programming (BIP)}{\npcomplete}
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{binary integer programming} problem is
+\begin{equation}
+\label{eq:BIP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \x \in \{0,1\}^n
+\end{split}
+\end{equation}
+\end{general}
+A slightly more general class is the class of \emph{Integer Linear Programs} (ILP).  Often this is referred to as \emph{Integer Program} (IP), although this term could leave open the possibility of non-linear parts.
+
+%\refincludefigurestatic[Comparing the LP relaxation to the IP solutions.][scale = 0.3][h]{wiki/File/integer-programming.png}
+% Removed: TikZ version (integer-programming) is used below. Wiki image (CC BY-SA 4.0, Fanosta 2019) no longer needed.
+
+\begin{figure}
+\includetikz{Figures/integer-programming}
+\caption{Comparing the LP relaxation to the IP solutions}
+\end{figure}
+
+\begin{general}{Integer Linear Programming (ILP)}{\npcomplete}
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{integer linear programming} problem is
+\begin{equation}
+\label{eq:ILP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \x \in \Z^n
+\end{split}
+\end{equation}
+\end{general}
+
+An even more general class is \emph{Mixed-Integer Linear Programming (MILP)}.  This is where we have $n$ integer variables $x_1, \dots, x_n \in \Z$ and $d$ continuous variables $x_{n+1}, \dots, x_{n+d} \in \R$.  Succinctly, we can write this as $\x \in \Z^n \times \R^d$, where $\times$ stands for the \emph{cross-product} between two spaces.   
+
+Below, the matrix $A$ now has $n+d$ columns, that is, $A \in \R^{m \times (n+d)}$.  Also note that we have not explicitly enforced non-negativity on the variables.  If there are non-negativity restrictions, this can be assumed to be a part of the inequality description $A\x \leq \b$.
+\begin{general}{Mixed-Integer Linear Programming (MILP)}{\npcomplete}
+Given a matrix $A \in \R^{m\times (n+d)}$, vector $\b \in \R^m$ and vector $\c \in \R^{n+d}$, the \emph{mixed-integer linear programming} problem is
+\begin{equation}
+\label{eq:MILP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \x \in \Z^n \times \R^d
+\end{split}
+\end{equation}
+\end{general}
+
+\section{Non-Linear Programming (NLP)}
+\label{sec:intro-NLP}
+
+\noindent\emph{Optional reference.  Skim this section now and return to it after Part~\ref{part:NLPML}.}
+
+\begin{general}{NLP}{\nphard}
+Given a function $f(\x)\colon \R^d \to \R$ and other functions $f_i(\x)\colon \R^d \to \R$ for $i=1, \dots, m$,  the \emph{nonlinear programming} problem is
+\begin{equation}
+\label{eq:NLP}
+\begin{split}
+\min \quad & f(\x)\\
+\st  \quad & f_i(\x) \leq 0  \quad  \text{ for } i=1, \dots, m\\
+& \x \in \R^d
+\end{split}
+\end{equation}
+\end{general}
+
+Nonlinear programming can be separated into convex programming and non-convex programming.  These two are very different beasts and it is important to distinguish between the two.
+\subsection{Convex Programming}
+Here the functions are all \textbf{convex!}
+\begin{general}{Convex Programming}{\polynomial\ \  (typically)}
+Given a convex function $f(\x)\colon \R^d \to \R$ and convex functions $f_i(\x)\colon \R^d \to \R$ for $i=1, \dots, m$,  the \emph{convex programming} problem is
+\begin{equation}
+\label{eq:convex-programming}
+\begin{split}
+\min \quad & f(\x)\\
+\st  \quad & f_i(\x) \leq 0  \quad  \text{ for } i=1, \dots, m\\
+& \x \in \R^d
+\end{split}
+\end{equation}
+\end{general}
+
+Observe that convex programming is a generalization of linear programming.  This can be seen by letting $f(\x) = \c^\top \x$ and $f_i(\x) = A_i \x - b_i$.  
+
+\subsection{Non-Convex Non-linear Programming}
+
+When the function $f$ or functions $f_i$ are non-convex, this becomes a non-convex nonlinear programming problem.  There are a few complexity issues with this.
+
+\paragraph{IP as NLP}
+Interestingly, quadratic constraints can be used to create a feasible region with discrete solutions.  For example 
+$$
+x(1-x) = 0
+$$
+has exactly two solutions: $x = 0, x=1$.  
+Thus, quadratic constraints can be used to model binary constraints.
+\begin{general}{Binary Integer programming (BIP) as a NLP}{\nphard}
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{binary integer programming} problem is
+\begin{equation}
+\label{eq:BIP-NLP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \hcancel[1.5pt]{\x \in \{0,1\}^n}\\
+& x_i(1-x_i) = 0 \quad \text{ for } i=1, \dots, n
+\end{split}
+\end{equation}
+\end{general}
+
+Alternatively, consider the transformation where $x_i \in \{-1,1\}$.
+$$
+\begin{aligned}
+\min & \c^\top \x \\
+\text { s.t. } & A \x \leq \b \\
+& \x \in \{-1,1\}^n
+\end{aligned}
+$$
+This can be reformulated with a single nonconvex constraint as
+$$
+\begin{array}{cl}
+\min & \c^\top \x \\
+\text { s.t. } & A \x \leq \b \\
+& -1 \leq x_j \leq 1, \quad 1 \leq j \leq n, \\
+& \|\x\|^2\geq n .
+\end{array}
+$$
+
+\subsection{Machine Learning}
+
+Machine learning is, at its mathematical center, learning functions from data.  Instead of a person writing down the rule, we choose a family of functions $f(x;\theta)$ with tunable parameters $\theta$ and let an optimization algorithm pick the parameters that fit the data best.  The learned function might categorize data (is this email spam? does this scan show a tumor?), predict a number (tomorrow's demand, a house price), or group similar things together without labels (customer segments, related news articles).
+
+This is why machine learning belongs in an optimization book: training a model \emph{is} solving an optimization problem, usually a continuous and often nonconvex one.  The same recipe runs everywhere:
+\begin{itemize}
+\item \textbf{Spam filtering and fraud detection}: classify a message or transaction as legitimate or not.
+\item \textbf{Demand forecasting}: predict next month's sales from history, weather, and promotions.
+\item \textbf{Image recognition}: label the content of a photo, from unlocking your phone to reading medical scans.
+\item \textbf{Recommendations}: predict which movie, song, or product a user will like next.
+\item \textbf{Large language models}: systems like ChatGPT and Claude are trained by minimizing a loss function over billions of parameters, using nonlinear programming techniques (variants of gradient descent) run at enormous scale.  The mathematics of training the most talked-about technology of the decade is the mathematics of this book's nonlinear programming chapters.
+\end{itemize}
+Below are the two most common mathematical shapes these problems take.  We will see both in greater detail later in the book.
+
+\subsubsection*{Loss Function Minimization}
+
+In supervised learning, this objective is typically a loss function \( L \) that quantifies the discrepancy between the predictions of a model and the true data labels. The aim is to adjust the parameters \( \theta \) of the model to minimize this loss. Mathematically, this can be represented as:
+\begin{equation}
+\min_{\theta} L(\theta) = \min_{\theta} \frac{1}{N} \sum_{i=1}^{N} l(y_i, f(x_i; \theta))
+\end{equation}
+where \( N \) is the number of data points, \( l \) is a per-data-point loss (e.g., squared error for regression or cross-entropy for classification), \( y_i \) is the true label for the i-th data point, and \( f(x_i; \theta) \) is the model's prediction for the i-th data point with parameters \( \theta \).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.05]
+  % axes
+  \draw[->, thick] (0,0) -- (4.6,0) node[right] {\small $x$};
+  \draw[->, thick] (0,0) -- (0,4.4) node[above] {\small $y$};
+  % fitted line y = 0.75x + 0.7
+  \draw[blue!70!black, very thick] (0.1,0.775) -- (4.4,4.0) node[pos=0.85, above left, font=\scriptsize, text=blue!70!black] {$f(x;\theta)$};
+  % data points and residuals
+  \foreach \x/\y in {0.5/1.2, 1.0/1.8, 1.5/1.6, 2.0/2.5, 2.5/2.7, 3.0/3.4, 3.5/3.2, 4.0/4.1}{
+    \pgfmathsetmacro\fy{0.75*\x + 0.7}
+    \draw[red!70, thin] (\x,\y) -- (\x,\fy);
+    \fill[black] (\x,\y) circle (1.9pt);
+  }
+  \node[font=\scriptsize, text=red!70!black, align=left] at (3.6,1.0) {red segments:\\ per-point losses $l(y_i, f(x_i;\theta))$};
+\end{tikzpicture}
+\caption{Supervised learning as loss minimization: the parameters $\theta$ slide and tilt the curve $f(x;\theta)$ until the total mismatch with the data (the red residuals) is as small as possible.}
+\label{fig:ml-loss}
+\end{figure}
+
+\subsubsection*{Clustering Formulation}
+
+Clustering, on the other hand, learns structure with no labels at all: group the data so that points in the same group are similar and points in different groups are not.  A retailer might cluster customers into segments for targeted offers; a biologist might cluster genes by expression pattern.  One popular method is the k-means clustering algorithm. The objective of k-means is to partition the data into \( k \) clusters by minimizing the within-cluster sum of squares (WCSS). The mathematical formulation can be given as:
+\begin{equation}
+\min_{\mathbf{c}_1, \ldots, \mathbf{c}_k} \sum_{j=1}^{k} \sum_{\x_i \in C_j} \left\| \x_i - \mathbf{c}_j \right\|^2
+\end{equation}
+where \( C_j \) represents the j-th cluster and \( \mathbf{c}_j \) is the centroid of that cluster.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  \draw[->, thick] (0,0) -- (5.6,0);
+  \draw[->, thick] (0,0) -- (0,3.9);
+  % cluster A (blue) around (1,1)
+  \foreach \x/\y in {0.7/0.9, 1.2/1.3, 0.9/1.5, 1.4/0.8, 1.1/1.1}
+    \fill[blue!70] (\x,\y) circle (2pt);
+  \node[blue!70, font=\Large] at (1.06,1.12) {$\times$};
+  % cluster B (orange) around (3,2.9)
+  \foreach \x/\y in {2.8/2.6, 3.2/3.1, 3.4/2.7, 2.9/3.2, 3.1/2.9}
+    \fill[orange!85!black] (\x,\y) circle (2pt);
+  \node[orange!85!black, font=\Large] at (3.08,2.9) {$\times$};
+  % cluster C (green) around (4.5,1.05)
+  \foreach \x/\y in {4.2/0.8, 4.6/1.3, 4.8/0.9, 4.4/1.2, 4.5/1.0}
+    \fill[green!55!black] (\x,\y) circle (2pt);
+  \node[green!55!black, font=\Large] at (4.5,1.04) {$\times$};
+  \node[font=\scriptsize, text=black!60] at (2.8,0.4) {$\times$ = cluster centroid $\mathbf{c}_j$};
+\end{tikzpicture}
+\caption{Clustering: with no labels given, the optimization chooses centroids (and the assignment of points to them) to make each group as tight as possible.}
+\label{fig:ml-clustering}
+\end{figure}
+
+This encapsulation presents a glimpse into how ML problems are framed mathematically. In practice, numerous algorithms, constraints, and regularizations add complexity to these basic formulations.
+
+\section{Mixed-Integer Non-Linear Programming (MINLP)}
+\label{sec:intro-MINLP}
+
+\noindent\emph{Optional reference.  Skim this section now; these models are developed in Book~2.}
+
+
+\begin{general}{MINLP}{\nphard}
+Mixed Integer Nonlinear Programming (MINLP) combines elements of integer programming and nonlinear programming. In MINLP, some or all of the decision variables are constrained to be integers, and the objective function or constraints are nonlinear. A general MINLP problem can be formulated as:
+\begin{equation}
+\label{eq:minlp}
+\begin{split}
+\min \quad & f(\x, \y)\\
+\st  \quad & g_i(\x, \y) \leq 0  \quad  \text{ for } i=1, \dots, m\\
+           & h_j(\x, \y) = 0    \quad  \text{ for } j=1, \dots, p\\
+           & \x \in \R^n, \y \in \Z^k
+\end{split}
+\end{equation}
+where $f$ is the objective function, $g_i$ and $h_j$ are constraint functions, $\x$ is a vector of continuous variables, and $\y$ is a vector of integer variables.
+\end{general}
+
+MINLP is particularly challenging due to the nonlinearity in the objective and/or constraints and the discrete nature of some decision variables. It finds applications in various fields such as industry for process optimization, computational geometry, and machine learning for hyperparameter tuning.
+
+\subsection{Convex MINLP}
+In the convex case, both the objective function and the constraints are convex functions. This subclass is easier to solve compared to its non-convex counterpart.
+\begin{general}{Convex MINLP}{\nphard, but \polynomial\ in fixed dimension\  (typically)}
+For a convex MINLP, the problem is defined as:
+\begin{equation}
+\label{eq:convex-minlp}
+\begin{split}
+\min \quad & f(\x, \y) \quad \text{(convex)}\\
+\st  \quad & g_i(\x, \y) \leq 0  \quad  \text{(convex constraints)}\\
+           & \x \in \R^n, \y \in \Z^k
+\end{split}
+\end{equation}
+\end{general}
+Convex MINLPs, while still challenging, are typically more tractable due to the properties of convexity, which allow for more efficient solution methods.
+
+\subsection{Non-Convex MINLP}
+Non-convex MINLPs are significantly harder due to the presence of non-convex functions, which can lead to multiple local minima.
+\begin{general}{Non-Convex MINLP}{\nphard (in fact, undecidable)}
+The non-convex MINLP problem is formulated as:
+\begin{equation}
+\label{eq:nonconvex-minlp}
+\begin{split}
+\min \quad & f(\x, \y) \quad
+\text{(non-convex)}\\
+\st \quad & g_i(\x, \y) \leq 0 \quad \text{(possibly non-convex constraints)}\\
+& \x \in \R^n, \y \in \Z^k
+\end{split}
+\end{equation}
+\end{general}
+Non-convex MINLPs pose significant computational challenges due to the possibility of multiple local optima and the inherent complexity of integer constraints. These problems are common in real-world applications where decisions are discrete, and the system behavior is non-linear and complex.
+
+\subsection*{Complexity and Applications}
+MINLP problems are known for their computational complexity, primarily due to the combination of non-linearity and integrality. The non-convex variants, in particular, are \nphard, making them some of the most challenging problems in optimization.
+
+In practice, MINLP models find extensive applications across various domains. In industry, they are used for complex decision-making processes like supply chain optimization and production planning. In computational geometry, MINLP techniques help in solving problems like optimal packing or layout design. In machine learning, MINLPs are used for tasks like feature selection and hyperparameter optimization where discrete choices and nonlinear relationships are involved.
+
+The versatility of MINLP models, combined with their inherent complexity, makes them an important area of study in optimization.
+
+A comprehensive list of optimization software organized by problem type (including free solvers, commercial solvers with academic licenses, and modeling interfaces) is provided in Appendix~\ref{app:software}.
+
+\section{Optimization Under Uncertainty}
+\label{sec:intro-uncertainty}
+
+Optimization problems often involve uncertainty in their parameters, whether due to measurement errors, variability in input data, or unpredictable future events. Addressing uncertainty is crucial for developing solutions that are effective in real-world settings. Two primary approaches to optimization under uncertainty are stochastic optimization and robust optimization.
+
+\subsection{Stochastic Optimization}
+
+Stochastic optimization deals with problems where some parameters are uncertain but can be described probabilistically. In this framework, the optimization process incorporates the expected values, variances, or other statistical characteristics of uncertain parameters. Solutions are often evaluated based on their performance over a distribution of possible scenarios. 
+
+For example, in supply chain management, uncertain demand can be modeled using probability distributions. A company may aim to minimize costs while ensuring a high service level under varying demand conditions. Similarly, in finance, portfolio optimization often accounts for uncertain future returns by maximizing expected returns while managing risk.
+
+\subsection{Robust Optimization}
+
+Robust optimization, on the other hand, focuses on creating solutions that perform well across the worst-case realizations of uncertainty. Rather than assuming a specific probability distribution, robust optimization works with uncertainty sets, which define the range of possible values that uncertain parameters can take. The goal is to find solutions that are feasible and effective for all possible scenarios within the uncertainty set.
+
+Applications of robust optimization include power grid operations, where uncertainties in demand and renewable energy generation need to be managed, and scheduling problems, such as airline crew scheduling, where disruptions must be minimized under varying operational conditions.
+
+\subsection{Applications}
+
+Optimization under uncertainty has a wide array of applications across industries:
+\begin{itemize}
+    \item \textbf{Healthcare:} Designing vaccination strategies to minimize the spread of diseases while accounting for uncertain infection rates and patient behaviors.
+    \item \textbf{Transportation:} Managing traffic flow or public transit schedules under uncertain demand and travel times.
+    \item \textbf{Energy:} Planning renewable energy investments and operations under uncertain weather conditions and energy prices.
+    \item \textbf{Manufacturing:} Ensuring production schedules are resilient to supply chain disruptions and variability in raw material quality.
+\end{itemize}
+
+Addressing the complexity of uncertain data typically makes these problems much harder than their deterministic counterparts. While these methods are powerful and applicable to a wide range of real-world scenarios, we will not focus on optimization under uncertainty in this textbook.
+
+\section{Exercises}
+
+\exgroup{Warm-ups}
+
+\begin{ex}{Classify It: Production Plan}{}
+\stars{1} A juice company decides how many liters of apple juice $x_1$ and orange juice $x_2$ to produce.  Each liter of apple juice earns \$2 and each liter of orange juice earns \$3.  Pressing capacity gives $x_1 + 2x_2 \leq 800$, bottling capacity gives $x_1 + x_2 \leq 600$, and both quantities are non-negative.  The company maximizes earnings.  Classify this model as LP, ILP/BIP, MILP, NLP, or MINLP.  Point to the two features of the model (type of functions, type of variables) that justify your answer.
+\exrefs{\S\ref{sec:intro-LP}, Problem~\eqref{eq:LP}}
+\end{ex}
+
+\begin{ex}{Classify It: Choosing Projects}{}
+\label{ex:classify-projects}
+\stars{1} A city can fund any subset of five park projects.  Project $i$ costs $a_i$ dollars and benefits $c_i$ residents, and the budget is $b$ dollars.  Let $x_i = 1$ if project $i$ is funded and $x_i = 0$ otherwise, and consider
+\[
+\max \Big\{ \sum_{i=1}^5 c_i x_i \;:\; \sum_{i=1}^5 a_i x_i \leq b, \; x_i \in \{0,1\} \Big\}.
+\]
+Classify this model as LP, ILP/BIP, MILP, NLP, or MINLP, and justify your answer.  What changes about the classification if the city can also fund a fraction of a project?
+\exrefs{\S\ref{sec:intro-MILP}, Problem~\eqref{eq:BIP}}
+\end{ex}
+
+\begin{ex}{Classify It: Fitting a Line}{}
+\stars{1} Given data points $(t_1,y_1), \dots, (t_N,y_N)$, we choose slope $m$ and intercept $q$ to minimize
+\[
+\sum_{i=1}^N \big(y_i - (mt_i + q)\big)^2 ,
+\]
+with $m, q \in \R$ unrestricted.  Classify this model as LP, ILP/BIP, MILP, NLP, or MINLP, and justify your answer.  Is the objective function linear in the decision variables $m$ and $q$?
+\exrefs{\S\ref{sec:intro-NLP}, Problem~\eqref{eq:NLP}, \S\ref{sec:intro-LP}}
+\end{ex}
+
+\begin{ex}{Classify It: Warehouses with Congestion}{}
+\stars{1} A retailer decides which of $k$ candidate warehouses to open ($y_j \in \{0,1\}$) and how much product $x_j \geq 0$ to route through each open warehouse.  Handling cost at warehouse $j$ grows quadratically with volume, so the objective includes terms $x_j^2$, and product can flow through warehouse $j$ only if $y_j = 1$.  Classify this model as LP, ILP/BIP, MILP, NLP, or MINLP, and justify your answer by naming which ingredient rules out each simpler class.
+\exrefs{\S\ref{sec:intro-MINLP}, Problem~\eqref{eq:minlp}}
+\end{ex}
+
+\exgroup{Core problems}
+
+\begin{ex}{Shirt Store: Variables and One Constraint}{}
+\label{ex:shirt-friday-balance}
+\stars{2} Return to the shirt store of Section~\ref{sec:shirt-warmup}: demand is 5 shirts Friday, 10 Saturday, and 7 Sunday, orders arrive one day after they are placed, and the store starts Thursday with no shirts.
+\begin{enumerate}
+\item Define decision variables for the shirts ordered on Thursday, Friday, and Saturday, and for the inventory held at the end of Friday and Saturday.
+\item Using your variables, write one linear equation that relates Thursday's order, Friday's demand, and Friday's ending inventory.
+\item Which constraint in your model prevents the store from running out of shirts on Friday?
+\end{enumerate}
+\exrefs{\S\ref{sec:shirt-warmup}, Figure~\ref{fig:shirt-timeline}}
+\end{ex}
+
+\begin{ex}{Spot the Pieces: Food Truck}{}
+\stars{2} A food truck owner must decide how many tacos and how many burritos to prepare tomorrow.  Each taco uses 0.1 kg of meat and each burrito uses 0.25 kg, and only 30 kg of meat will be available.  Prep labor is limited to 10 hours.  Tacos earn \$2 profit and burritos \$3.50.  Without writing the full model, identify in words: the decision variables, the objective function, and each constraint.  State the units of every quantity you name.
+\exrefs{\S\ref{sec:what-is-MP}, Figure~\ref{fig:mp-pipeline}}
+\end{ex}
+
+\begin{ex}{Spot the Pieces: Tutoring Center}{}
+\stars{2} A tutoring center schedules tutors for next week.  It may hire each of 12 tutors for a whole number of one-hour sessions, at most 8 sessions per tutor.  The center needs at least 40 total sessions covered, and its weekly budget is \$900; tutor $i$ charges $p_i$ dollars per session.  The center wants maximum total sessions within budget.  Identify the decision variables, objective, and constraints in words.  Then explain which model class from Section~\ref{sec:types-of-optimization} fits this problem and why it is not simply an LP.
+\exrefs{\S\ref{sec:what-is-MP}, \S\ref{sec:types-of-optimization}}
+\end{ex}
+
+\exgroup{Concepts and connections}
+
+\begin{ex}{Half a Bus}{}
+\stars{2} A school district's model says the optimal fleet is 12.5 buses.  A shirt store's model says the optimal order is 2361.4 shirts.
+\begin{enumerate}
+\item In which of the two cases is rounding the LP answer to a nearby integer likely acceptable, and why?
+\item Explain what the divisibility issue means for choosing between the LP and MILP problem classes, and what price we pay (in computational difficulty) for insisting on integer variables.
+\end{enumerate}
+\exrefs{\S\ref{sec:types-of-optimization}, \S\ref{sec:intro-MILP}}
+\end{ex}
+
+\begin{ex}{Why ``Programming''?}{}
+\label{ex:programming-term}
+\stars{2} The word ``programming'' in mathematical programming predates modern software.  Explain in one or two sentences what the term refers to in this subject, and why ``linear programming'' does not mean writing computer code in a linear fashion.
+\exrefs{\S\ref{sec:what-is-MP}}
+\end{ex}
+
+\begin{ex}{Reading a Success Story}{}
+\stars{2} Pick one of the documented successes in the box ``What is optimization worth?'' in Section~\ref{sec:why-OR} (UPS ORION, American Airlines yield management, or the Netherlands Railways timetable).  For your chosen system, describe: (a) what the decision variables likely were, (b) what objective was likely optimized, and (c) one constraint the model must have respected.  You do not need to be exactly right; the goal is to translate a news-style claim into model components.
+\exrefs{\S\ref{sec:why-OR}, \S\ref{sec:what-is-MP}}
+\end{ex}
+
+\exgroup{Challenge problems}
+
+\begin{ex}{Shirt Store: The Full Model}{}
+\label{ex:shirt-full-lp}
+\stars{3} Formulate the shirt-ordering problem of Section~\ref{sec:shirt-warmup} as a linear program, using the following data (the prices and storage cost differ from the ones in that section).  Demand is 5 shirts Friday, 10 Saturday, and 7 Sunday.  Orders placed Thursday, Friday, and Saturday arrive the next day and cost \$8, \$9, and \$10 per shirt respectively.  Every shirt still in the store at the end of Friday or Saturday incurs a \$0.50 holding cost for that night.  The store starts with no inventory, all demand must be met on time, and leftover shirts after Sunday are allowed but earn nothing.
+\begin{enumerate}
+\item Write the LP: decision variables, objective, inventory-balance equations for Friday, Saturday, and Sunday, and non-negativity.
+\item Solve it (software or by reasoning about the costs) and report the optimal ordering plan and total cost.
+\item The variables should really be integers.  Does that matter here?  Explain.
+\end{enumerate}
+\exrefs{\S\ref{sec:shirt-warmup}, \S\ref{sec:intro-LP}, Figure~\ref{fig:shirt-timeline}}
+\end{ex}
+
+\subsubsection*{Selected Solutions}
+
+\begin{solution}(Exercise~\ref{ex:classify-projects})
+This is a binary integer program (BIP): the objective and the budget constraint are linear, and every variable is restricted to $\{0,1\}$.  If fractions of projects may be funded, replace $x_i \in \{0,1\}$ with $0 \leq x_i \leq 1$; all constraints are then linear over continuous variables and the model becomes an LP.
+\end{solution}
+
+\begin{solution}(Exercise~\ref{ex:shirt-friday-balance})
+Let $x_T, x_F, x_S$ be the shirts ordered on Thursday, Friday, and Saturday, and let $s_F, s_S$ be the inventory at the end of Friday and Saturday.  Thursday's order is all the store has on Friday, so Friday's balance is
+\[
+x_T = 5 + s_F .
+\]
+The constraint $s_F \geq 0$ (together with this balance equation) is what forbids a Friday stockout: it forces $x_T \geq 5$.
+\end{solution}
+
+\begin{solution}(Exercise~\ref{ex:programming-term})
+Here ``programming'' means planning or scheduling: a ``program'' was a plan of activities, as in a military logistics program or a concert program.  Linear programming is the construction of an optimal plan using linear relationships, and the term was coined before computer programming was common.
+\end{solution}
+
+\begin{solution}(Exercise~\ref{ex:shirt-full-lp})
+Let $x_T, x_F, x_S \geq 0$ be the orders placed Thursday, Friday, Saturday, and $s_F, s_S, s_{Sun} \geq 0$ the end-of-day inventories.  The LP is
+\begin{align*}
+\min \quad & 8x_T + 9x_F + 10x_S + 0.5s_F + 0.5s_S\\
+\st \quad & x_T = 5 + s_F && \text{(Friday)}\\
+& s_F + x_F = 10 + s_S && \text{(Saturday)}\\
+& s_S + x_S = 7 + s_{Sun} && \text{(Sunday)}\\
+& x_T, x_F, x_S, s_F, s_S, s_{Sun} \geq 0.
+\end{align*}
+Covering a Saturday shirt by ordering Thursday costs $8 + 0.5 = 8.50$, cheaper than the \$9 Friday order; covering a Sunday shirt from Thursday costs $8 + 0.5 + 0.5 = 9$, cheaper than \$9.50 (order Friday, hold one night) and \$10 (order Saturday).  So the optimal plan orders everything on Thursday: $x_T = 22$, $x_F = x_S = 0$, with $s_F = 17$, $s_S = 7$, $s_{Sun} = 0$ and total cost $22 \cdot 8 + 0.5(17 + 7) = \$188$.  Integrality is not a concern in this instance: the demands are integers and the optimal LP solution is already integer, so the LP and integer models agree.
+\end{solution}
+
+%
+%
+%\end{document}
