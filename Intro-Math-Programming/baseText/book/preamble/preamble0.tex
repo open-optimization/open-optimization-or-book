@@ -20,8 +20,17 @@
     % proper Figure object with a Caption API and a way to capture that
     % in the conversion process - todo).
     \usepackage{caption}
-   \DeclareCaptionLabelFormat{nolabel}{}
-    \captionsetup{labelformat=nolabel}
+    % NOTE (2026-12-15): the nbconvert default \captionsetup{labelformat=nolabel} was removed here.
+    % It suppressed the printed "Figure x.y:" / "Table x.y:" labels on every caption in the book.
+    % Keep a \captionof caption on the same page as the figure or table right above it.
+    \AtBeginDocument{%
+      \let\bookcaptionof\captionof
+      \renewcommand{\captionof}{\ifvmode\nopagebreak\fi\bookcaptionof}}
+    % The contents-file write inside \captionof re-allows a break, so block it there too.
+    \makeatletter
+    \renewcommand*\caption@aboveskip{\ifvmode\nobreak\fi\vskip\abovecaptionskip}
+    \AtBeginCaption{\ifvmode\nobreak\fi}
+    \makeatother
 
     \usepackage{adjustbox} % Used to constrain images to a maximum size 
     \usepackage[table]{xcolor} % Allow colors to be defined

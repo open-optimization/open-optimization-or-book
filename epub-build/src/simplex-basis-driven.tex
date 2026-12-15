@@ -302,7 +302,7 @@ x_1 + x_2' + x_3^+ - x_3^- - s_1 = 2.
 
 \textbf{Step 4: Example solution in standard form.}
 
-Consider a solution of the canonical form
+Consider a solution of the standard form
 \[
 x_1 = 1, \quad x_2' = 0, \quad x_3^+ = 1, \quad x_3^- = 0, \quad s_1 = 0.
 \]
@@ -402,7 +402,7 @@ This gives the solution:
 \[
 (x_1, x_2, s_1, s_2) = (0, 0, 4, 5),
 \]
-which is a basic feasible solution. It is feasible because all variables are nonnegative, and basic because we set two variables (equal to the number of constraints) to nonzero values.
+which is a basic feasible solution. It is feasible because all variables are nonnegative, and basic because the two nonbasic variables $x_1$ and $x_2$ are set to zero, which leaves exactly two variables (one per constraint) whose values are then determined uniquely by the constraints.
 
 \smallskip
 
@@ -597,7 +597,7 @@ Use the simplex method (or a pivoting method) to move to a basic feasible soluti
 Since \( A \) has full rank over the feasible region, the basis matrix \( A_B \) will be invertible.  
 By reordering variables (i.e., choosing a new basis where \( A_B = I_m \)), we can express the LP in canonical form.
 
-If no feasible solution exists, then Phase I must be used to find one (or certify infeasibility).
+If no feasible solution is known, then Phase~I must be used to find one (or certify infeasibility).
 \end{proof}
 
 \section{Pivoting and the Simplex Algorithm}
@@ -653,12 +653,12 @@ The simplex algorithm searches for optimal points by moving between adjacent ver
 
 To improve the solution, we:
 \begin{enumerate}
-    \item Select an entering variable with a negative reduced cost.
+    \item Select an entering variable: a nonbasic variable whose coefficient in the objective row of the dictionary is positive, so that increasing it improves $z$.
     \item Determine the leaving variable using the minimum ratio test.
     \item Perform a pivot operation to update the basis.
 \end{enumerate}
 
-This process continues until no negative reduced costs remain, indicating an optimal solution.
+This process continues until no nonbasic variable has a positive coefficient in the objective row, indicating an optimal solution. (In the tableau form of Chapter~\ref{ch:simplex-tableau} the same coefficients are stored with the opposite sign, so there one looks for negative entries.)
 
 \subsection{Transforming the LP to Standard Form}
 
@@ -1386,7 +1386,7 @@ We dive a little deeper into what the ratio test is here:
         \[
         \frac{b_i}{a_{i,e}}
         \]
-        \item The \emph{leaving variable} corresponds to the row that gives the \emph{smallest positive ratio}. This ensures that the increase in \( x_e \) does not cause any basic variable to become negative.
+        \item The \emph{leaving variable} corresponds to the row that gives the \emph{smallest ratio}. (A ratio of zero counts: at a degenerate vertex some $b_i = 0$ and the minimum ratio is $0$.) This ensures that the increase in \( x_e \) does not cause any basic variable to become negative.
     \end{itemize}
 
     \textbf{Special Cases:}
@@ -1675,8 +1675,8 @@ With a feasible basis in hand, we run the simplex method as usual. Letting $x$ e
 \]
 
 \noindent The structure of this feasible dictionary is worth pausing on.
-\begin{remark}{Artificial Variable Can Be Removed: Feasible Start for Phase II}{}
-This is the second artificial dictionary from \textbf{Phase I} of the two-phase simplex method. Our goal was to eliminate the artificial variable \(a_1\) while finding a feasible solution to the original problem.
+\begin{remark}{Artificial Variable Can Be Removed: Feasible Start for the Original Problem}{}
+This is the second dictionary of the Big-M method. Our goal was to drive the artificial variable \(a_1\) out of the basis while finding a feasible solution to the original problem.
 
 Consider this dictionary:
 \begin{itemize}
@@ -1685,7 +1685,7 @@ Consider this dictionary:
     \item All basic variables (\(x, s_2, s_3\)) have nonnegative values when \(a_1 = 0\), and all coefficients of \(a_1\) can simply be deleted.
 \end{itemize}
 
-\textbf{Conclusion:} We now have a basic feasible solution to the original problem (with no artificial variables present), so we can begin \textbf{Phase II of the simplex method} using this dictionary as the starting point.
+\textbf{Conclusion:} We now have a basic feasible solution to the original problem (with no artificial variables present), so we can continue with ordinary simplex pivots from this dictionary. Once the \(a_1\) column is deleted, the \(-M\) penalty no longer plays any role and the objective row is that of the original problem.
 
 \vspace{1cm}
 
@@ -1723,10 +1723,10 @@ Now $a_1$ is nonbasic, so the basis is feasible for the \emph{original} problem.
 
 \begin{algocard}{Algorithm: Big-M Method}
 \textbf{Input.} A linear program in standard form (maximize), possibly with an infeasible initial basic solution.
-\algostep{algenter}{\ding{43}}{Add artificial variables}{For each constraint with a negative right-hand side, multiply the constraint by $-1$ so the RHS becomes positive. For each constraint without an obvious feasible basic variable, add an artificial variable $a_i \ge 0$.}
+\algostep{algenter}{\ding{43}}{Add artificial variables}{Write every constraint as an equation with a slack variable. For each row whose slack variable would be negative at the origin (so the all-slack basis is infeasible), add an artificial variable $a_i \ge 0$ to that row.}
 \algostep{algleave}{\ding{47}}{Penalize the artificials}{Add a penalty term $-M a_i$ (with $M$ a very large constant) for each artificial variable to the objective. Form the initial dictionary (including slack/surplus and artificial variables) using this modified objective, with the artificials in the starting basis.}
 \algostep{algpivot}{\ding{114}}{Drive the artificials out}{While an artificial variable is in the basis (or the basic solution is infeasible), perform a simplex pivot, using the modified objective, that moves at least one artificial variable out of the basis.}
-\algostep{algenter}{\ding{43}}{Restore and continue}{Once all artificial variables are zero, remove their columns and continue the standard simplex iterations using the \emph{original} objective function.}
+\algostep{algenter}{\ding{43}}{Restore and continue}{Once all artificial variables are nonbasic (and hence zero), delete their columns. The $-M$ terms disappear with them, so the remaining iterations are ordinary simplex pivots on the original objective.}
 \algostep{algopt}{\ding{52}}{Output}{The optimal solution to the original problem, or a declaration of infeasibility if any artificial variable remains positive.}
 \end{algocard}
 
@@ -1798,13 +1798,13 @@ Because \(a_1 > 0\) in the optimal dictionary, this indicates that the original 
 \noindent In summary, the contradictory constraints (requiring \(2x+y\) to be both at least 22 and at most 16) force the artificial variable \(a_1\) to remain positive. Thus, the Big‑M method confirms that the problem is infeasible.
 
 \begin{remark}{Final Artificial Dictionary Indicates Infeasibility}{}
-This is the final dictionary at the end of \textbf{Phase I} of the two-phase simplex method, where the goal was to eliminate the artificial variable \(a_1\) and reach a feasible solution to the original problem.
+This is the final (optimal) dictionary of the Big-M problem, where the goal was to drive the artificial variable \(a_1\) to zero and reach a feasible solution to the original problem.
 
 To interpret this:
 \begin{itemize}
     \item The artificial variable \(a_1\) is still in the basis.
     \item Its value is expressed as \(a_1 = 6 + s_1 + s_2\), and since all variables on the right-hand side are constrained to be nonnegative, we have \(a_1 \ge 6\).
-    \item Therefore, we cannot make \(a_1 = 0\), which is required to reach feasibility in Phase I.
+    \item Therefore, we cannot make \(a_1 = 0\), which is required for feasibility in the original problem.
 \end{itemize}
 
 Thus, there is no feasible solution to the original problem.  \\
@@ -2137,7 +2137,7 @@ From the example above, following the same sequence, we arrive at this dictionar
 \end{aligned}
 \]
 
-\noindent Bland's rule breaks the tie differently from before: the method moves to a genuinely new basis and the objective strictly increases to $z=0.20$. The cycle is broken, and the simplex method now makes progress toward optimality.
+\noindent Bland's rule makes a different choice from before (it enters $x_1$, the lowest-indexed candidate, where the largest-coefficient rule chose $s_1$): the method moves to a genuinely new basis and the objective strictly increases to $z=0.20$. The cycle is broken, and the simplex method now makes progress toward optimality.
 
 \section{Simplex and Unbounded LPs}
 
@@ -2202,7 +2202,7 @@ This linear program is unbounded. Once \( s_1 \) enters the basis, there is no c
 
 \begin{pioneerspotlight}{George Dantzig}
 George Dantzig, known for spearheading linear programming with the simplex algorithm, was born in Portland, Oregon on November 8, 1914.\footnote{Gass, S.\,I.\ (2008). \emph{Memorial Tributes}, Vol.~12, pp.~100--106. National Academies Press.}
-George received his Bachelor of Arts in Mathematics and Physics from the University of Maryland, College Park. After marrying his wife, Anne Shmuner, he completed his Master of Arts in Mathematics at the University of Michigan in 1938. Before graduating with his Master's degree, he began working at the United States Bureau of Labor Statistics as a junior statistician. George took interest in statistics through the work of Jerzy Neyman, which led him to earn a Ph.D.\ in Statistics with Neyman's guidance from the University of California, Berkeley in 1946. Before his dissertation, he began working with the Army Air Force Combat Analysis Branch of Statistical Control at the Pentagon, then transferred to the Department of the Air Force as a mathematical advisor. After his work at the Pentagon, he became a professor in operations research at the University of California, Berkeley, and Stanford. He went on to receive the National Medal of Science in 1975. He was also a member of the National Academy of Engineering, the National Academy of Sciences, and the American Association of Arts and Sciences.\footnote{UC Berkeley Engineering (2018). ``George Dantzig: Operations research phenom.'' \url{https://engineering.berkeley.edu/george-dantzig-operations-research-phenom/}}
+George received his Bachelor of Arts in Mathematics and Physics from the University of Maryland, College Park. After marrying his wife, Anne Shmuner, he completed his Master of Arts in Mathematics at the University of Michigan in 1937. He then worked at the United States Bureau of Labor Statistics as a junior statistician. George took interest in statistics through the work of Jerzy Neyman, which led him to earn a Ph.D.\ in Statistics with Neyman's guidance from the University of California, Berkeley in 1946. Before his dissertation, he began working with the Army Air Force Combat Analysis Branch of Statistical Control at the Pentagon, then transferred to the Department of the Air Force as a mathematical advisor. After his work at the Pentagon, he became a professor in operations research at the University of California, Berkeley, and Stanford. He went on to receive the National Medal of Science in 1975. He was also a member of the National Academy of Engineering, the National Academy of Sciences, and the American Academy of Arts and Sciences.\footnote{UC Berkeley Engineering (2018). ``George Dantzig: Operations research phenom.'' \url{https://engineering.berkeley.edu/george-dantzig-operations-research-phenom/}}
 
 While in school at the University of California, Berkeley, George became widely known for solving two of the ``unsolved'' statistics problems, which he mistakenly thought were homework. In 1947, Dantzig proposed the simplex algorithm, which started the field of linear programming.\footnote{Cottle, R., Johnson, E., and Wets, R.\ (2007). ``George B.\ Dantzig (1914--2005).'' \emph{Notices of the AMS}, pp.~344--357. \url{https://www.ams.org/journals/notices/200703/fea-cottle.pdf}}
 Geometrically, the simplex method consists of traveling along the edges of a polyhedron from vertex to vertex. The feasible region of a linear program is always convex, and if the program has an optimal solution and its feasible region has a vertex, then some optimal solution occurs at a vertex. The linear program should be in the following standard form:
@@ -2210,11 +2210,11 @@ Geometrically, the simplex method consists of traveling along the edges of a pol
 \max \; \mathbf{c}^\top \mathbf{x} \quad \text{subject to} \quad A \mathbf{x} = \mathbf{b}, \quad \mathbf{x} \geq \mathbf{0}.
 \]
 
-The corresponding vertices of the feasible region are the basic feasible solutions. If a system is nondegenerate, the process of simplex pivoting can occur, where the previous solution is used to pivot towards a better feasible basis.
+The corresponding vertices of the feasible region are the basic feasible solutions. The simplex method pivots from one basic feasible solution to an adjacent one with a better (or, at a degenerate vertex, equal) objective value, until no improving pivot remains.
 
 After Dantzig's development of the simplex algorithm, he presented a talk geared toward the application of his linear programming model in the digital world, including games and computers. His algorithm was implemented in the animal feed industry and computing machines for the Air Force. It was also used to solve Stigler's ``diet problem,'' a simple question with modern technology, but a long computation process in 1947. Dantzig's procedure has been utilized in countless industries, such as communications, railroads, petroleum, airlines, and the economy. His utilization of linear algebra theory and the creation of pivoting will continue to be used when solving complex linear problems.
 
-Dantzig also studied network flow problems, which led to the duality theorem in the 1950s. The dual theorem utilizes the costs as integers to create a pair that highlights integer basic solutions, which was used in the application of the ``fleet assignment model.'' With a great understanding of real-world problems, Dantzig developed the recourse stochastic program, which accounted for uncertain constraints and utilized statistical tests to determine the likelihood of an optimal solution. Dantzig was responsible for the solution to countless military problems through his development of linear programming in the late-1940s.
+Duality entered the picture almost immediately: in an October 1947 meeting, John von Neumann sketched for Dantzig the connection between linear programming and the theory of games, from which the duality theorem grew. In the 1950s Dantzig also studied transportation and network flow problems, where integer data lead to integer basic solutions; this line of work underlies applications such as the ``fleet assignment model.'' With a great understanding of real-world problems, Dantzig developed the recourse stochastic program, which accounted for uncertain constraints and utilized statistical tests to determine the likelihood of an optimal solution. Dantzig was responsible for the solution to countless military problems through his development of linear programming in the late-1940s.
 
 \noindent{\centering\small \textbf{This spotlight was contributed by Irma Adams}\par}
 \end{pioneerspotlight}
@@ -2760,7 +2760,7 @@ The basic variable $s_2$ has value $0$, so the dictionary is degenerate.  (It is
 & x, y, s_1, s_2 \geq 0.
 \end{aligned}
 \]
-Again a basic variable ($s_1$) equals zero, so this dictionary is degenerate as well.  The reduced cost of $y$ is exactly $0$: increasing $y$ does not change $z$, which signals that the optimum is not unique along that direction of the boundary (any point of the edge from $(4,0)$ toward the constraint $x + y = 4$ with $2x + y = 8$ held tight gives $z = 8$ only at $(4,0)$ itself here, since increasing $y$ is blocked at once by $s_1$; the zero reduced cost still flags the possibility of alternative optimal bases).
+Again a basic variable ($s_1$) equals zero, so this dictionary is degenerate as well.  The reduced cost of $y$ is exactly $0$. In a nondegenerate dictionary that would signal alternative optimal solutions, but here it does not: increasing $y$ is blocked at once by the row of $s_1$, whose value is already $0$, so no other point is reached and $(4,0)$ is the unique optimal solution (the line $2x + y = 8$ touches the feasible region only there). At a degenerate vertex, a zero reduced cost may indicate only an alternative optimal \emph{basis}, not an alternative optimal \emph{solution}.
 
 \textbf{(d)} If two rows tie at the minimum ratio, the entering variable stops at a value where \emph{both} corresponding basic variables hit zero simultaneously.  Only one of them leaves the basis; the other remains basic at value zero, so the new dictionary necessarily has a basic variable equal to zero, which is the definition of degeneracy.  Any linear program in which two constraint boundaries pass through the same point of the entering edge works as a construction, for example $\max\ x + y$ subject to $x \leq 3$, $x + 2y \leq 3$, $x, y \geq 0$: entering $x$ gives ratios $3/1 = 3$ and $3/1 = 3$, a tie.
 \end{solution}

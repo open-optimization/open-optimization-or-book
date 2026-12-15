@@ -42,6 +42,8 @@ sed -i 's|\\includegraphics\[width=0.85\\linewidth\]{figs/simplex-basis-driven-t
 sed -i 's|\\includegraphics\[width=0.11in\]{figs/simplex-basis-driven-tikz1[1-4].png}|% [tikzmark overlay omitted in EPUB]|' src/simplex-basis-driven.tex
 # strip \colorbox in math, natural-size small figures, checkpoint-answer refs
 python3 tools/fix-src-epub.py
+# Ch. 12 guides pulled in with \subimport (NumPy and Matplotlib)
+python3 tools/import-guides.py
 # per-figure credit lines for third-party images (from the metadata bibs)
 python3 tools/gen-credits.py
 

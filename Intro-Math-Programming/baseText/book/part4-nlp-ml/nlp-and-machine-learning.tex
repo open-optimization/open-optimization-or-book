@@ -65,8 +65,8 @@ for instance $C(x) = 30\sqrt{x}$. Total cost still rises with $x$, but each addi
     plot ({\t}, {1.2*sqrt(\t)});
   \node[blue!70!black, above] at (6.4,3.25) {\small $C(x) = 30\sqrt{x}$};
   % linear comparison
-  \draw[thick, dashed, red!70!black] (0,0) -- (8.2, 3.444);
-  \node[red!70!black, below right] at (7.35,2.9) {\small linear cost $12.6\,x$};
+  \draw[thick, dashed, red!70!black] (0,0) -- (8.2, 3.479);
+  \node[red!70!black, below right] at (7.35,2.9) {\small linear cost $10.6\,x$};
   % annotate: first unit vs later unit
   \draw[black!60] (1,0) -- (1,1.2);
   \draw[black!60] (4,0) -- (4,2.4);
@@ -123,7 +123,7 @@ These three examples set the agenda. We need to understand (1) which nonlinear p
 \section{Convex and Nonconvex Problems}
 \label{sec:nlpml-convexity}
 
-Try the following experiment with the two functions in Figure~\ref{fig:nlpml-convex-vs-nonconvex}. Drop a marble anywhere on the left curve and let it roll downhill: wherever it starts, it settles at the single lowest point. Do the same on the right curve: depending on where you drop it, the marble may settle in the shallow dip on the left, never discovering the deeper valley on the right. Algorithms that follow the local slope, and essentially all practical NLP algorithms do, behave exactly like this marble. The property that separates the two pictures is \emph{convexity}.
+Try the following experiment with the two functions in Figure~\ref{fig:nlpml-convex-vs-nonconvex}. Drop a marble anywhere on the left curve and let it roll downhill: wherever it starts, it settles at the single lowest point. Do the same on the right curve: depending on where you drop it, the marble may settle in the shallow dip on the right, never discovering the deeper valley on the left. Algorithms that follow the local slope, and essentially all practical NLP algorithms do, behave exactly like this marble. The property that separates the two pictures is \emph{convexity}.
 
 \begin{center}
 \begin{tikzpicture}[scale=1.0]
@@ -131,32 +131,32 @@ Try the following experiment with the two functions in Figure~\ref{fig:nlpml-con
     \draw[->] (-2.3,0) -- (2.5,0) node[below] {\small $x$};
     \draw[->] (-2.3,-0.2) -- (-2.3,3.3);
     \draw[thick, blue!70!black, domain=-1.9:2.1, smooth, variable=\t]
-      plot ({\t}, {0.55*(\t-0.1)*(\t-0.1)+0.35});
+      plot ({\t}, {0.55*(\t-0.1)*(\t-0.1)+0.75});
     % chord
-    \filldraw[black] (-1.5,1.758) circle (1.6pt);
-    \filldraw[black] (1.8,1.939) circle (1.6pt);
-    \draw[red!70!black, thick] (-1.5,1.758) -- (1.8,1.939);
-    \filldraw[blue!70!black] (0.1,0.35) circle (1.8pt);
-    \node[below] at (0.1,0.3) {\scriptsize global min};
+    \filldraw[black] (-1.5,2.158) circle (1.6pt);
+    \filldraw[black] (1.8,2.339) circle (1.6pt);
+    \draw[red!70!black, thick] (-1.5,2.158) -- (1.8,2.339);
+    \filldraw[blue!70!black] (0.1,0.75) circle (1.8pt);
+    \node[below] at (0.1,0.7) {\scriptsize global min};
     \node at (0.1,3.0) {\small \textbf{convex}};
-    \node[red!70!black] at (0.3,2.35) {\scriptsize chord lies above};
+    \node[red!70!black] at (0.3,2.62) {\scriptsize chord lies above};
   \end{scope}
   \begin{scope}[xshift=6.4cm]
     \draw[->] (-2.3,0) -- (2.5,0) node[below] {\small $x$};
     \draw[->] (-2.3,-0.2) -- (-2.3,3.3);
-    % 0.3 t^4 - t^2 + 0.3 t, shifted up 1.6, minima near t=-1.4 (deep-ish) and t=1.14
+    % f(t) = 0.3 t^4 - t^2 + 0.3 t + 2.0: global min at t = -1.36 (value 0.77), local min at t = 1.21 (value 1.54)
     \draw[thick, blue!70!black, domain=-1.83:1.9, smooth, variable=\t]
-      plot ({\t}, {0.3*\t*\t*\t*\t - \t*\t + 0.3*\t + 1.6});
-    \filldraw[blue!70!black] (-1.41,0.77) circle (1.8pt);
-    \filldraw[blue!70!black] (1.16,0.90) circle (1.8pt);
-    \node[below] at (-1.41,0.72) {\scriptsize global min};
-    \node[below] at (1.3,0.85) {\scriptsize local min};
-    % chord dipping below
-    \filldraw[black] (-1.83,1.56) circle (1.6pt);
-    \filldraw[black] (0.05,1.61) circle (1.6pt);
-    \draw[red!70!black, thick] (-1.83,1.56) -- (0.05,1.61);
+      plot ({\t}, {0.3*\t*\t*\t*\t - \t*\t + 0.3*\t + 2.0});
+    \filldraw[blue!70!black] (-1.36,0.77) circle (1.8pt);
+    \filldraw[blue!70!black] (1.21,1.54) circle (1.8pt);
+    \node[below] at (-1.36,0.72) {\scriptsize global min};
+    \node[below] at (1.5,1.49) {\scriptsize local min};
+    % chord dipping below the graph: endpoints (-1, f(-1)) = (-1, 1.0) and (1, f(1)) = (1, 1.6)
+    \filldraw[black] (-1.0,1.0) circle (1.6pt);
+    \filldraw[black] (1.0,1.6) circle (1.6pt);
+    \draw[red!70!black, thick] (-1.0,1.0) -- (1.0,1.6);
     \node at (0.1,3.0) {\small \textbf{nonconvex}};
-    \node[red!70!black] at (-0.75,2.15) {\scriptsize chord dips below};
+    \node[red!70!black] at (0.45,0.85) {\scriptsize chord dips below};
   \end{scope}
 \end{tikzpicture}
 \par\captionof{figure}{Left: a convex function. Every chord (segment joining two points on the graph) lies on or above the graph, the function is bowl-shaped, and the only local minimum is the global minimum. Right: a nonconvex function. Some chords cut below the graph, and a downhill search that starts near the right-hand dip gets stuck at a local minimum that is not global.}\label{fig:nlpml-convex-vs-nonconvex}% fig-num-auto
@@ -292,7 +292,7 @@ $k$ & $x_1^{(k)}$ & $x_2^{(k)}$ & $f(\x^{(k)})$ \\
   \filldraw[red!75!black] (0,0) circle (1.4pt) node[below left] {\scriptsize $\x^{(0)}$};
   \filldraw[black] (2,1) circle (1.6pt) node[below right] {\scriptsize $\x^* = (2,1)$};
 \end{tikzpicture}
-\par\captionof{figure}{Gradient descent with $\alpha = 0.25$ on the contour map of $f(x_1,x_2) = x_1^2 - x_1x_2 + x_2^2 - 3x_1$. Each step moves perpendicular to the current contour line (the steepest downhill direction) and the path spirals into the minimizer $\x^* = (2,1)$.}\label{fig:nlpml-gd-contour}% fig-num-auto
+\par\captionof{figure}{Gradient descent with $\alpha = 0.25$ on the contour map of $f(x_1,x_2) = x_1^2 - x_1x_2 + x_2^2 - 3x_1$. Each step moves perpendicular to the current contour line (the steepest downhill direction) and the path curves steadily into the minimizer $\x^* = (2,1)$.}\label{fig:nlpml-gd-contour}% fig-num-auto
 \end{center}
 
 \paragraph{Choosing the step size.} The step size $\alpha$ is the one knob, and it matters:
@@ -417,7 +417,7 @@ written for KKT as $\min\, f(\x) = -\c^\top \x$ with constraints $A\x \leq \b$ (
 \end{enumerate}
 Compare with Chapter~\ref{ch:duality}: these are, word for word, \emph{primal feasibility, dual feasibility of $\y$ for the dual LP of Section~\ref{sec:duality-strong}, and the complementary slackness conditions of Section~\ref{sec:complementary-slackness}}. Nothing more, nothing less. The KKT multipliers $\y$ \emph{are} the dual variables, the stationarity condition \emph{is} dual feasibility, and the strong duality theorem (Theorem~\ref{thm:strong-duality}) is the statement that for LPs the KKT conditions are attainable exactly at optima. Everything you learned about duality was a special case of KKT all along; equivalently, KKT is duality grown up to handle curvature.
 
-Two practical consequences. First, your intuition transfers: reading LP sensitivity reports and reading NLP multiplier reports are the same skill. Second, solvers exploit it: modern NLP algorithms are, at heart, methods for solving the KKT system, just as the simplex method is, at heart, a search for a basis satisfying complementary slackness.
+Two practical consequences. First, your intuition transfers: reading LP sensitivity reports and reading NLP multiplier reports are the same skill. Second, solvers exploit it: modern NLP algorithms are, at heart, methods for solving the KKT system, just as the simplex method is, at heart, a search for a basis satisfying the same conditions: it keeps primal feasibility and complementary slackness at every pivot and stops when dual feasibility holds as well.
 
 \section{Machine Learning as Nonlinear Optimization}
 \label{sec:nlpml-ml}
@@ -440,6 +440,7 @@ Sunshine hours $u_k$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
 Rentals $v_k$ & 8 & 8 & 10 & 14 & 16 & 16 & 18 & 22 \\
 \bottomrule
 \end{tabular}
+\par\captionof{table}{Hours of sunshine and bike rentals on eight days.}\label{tab:nlpml-bike-data}% tab-num-auto
 \end{center}
 
 We posit a line, $\;\widehat{v} = \beta_0 + \beta_1 u$, and pick the parameters $\beta_0, \beta_1$ to make the predictions fit the data as well as possible. ``As well as possible'' must be made precise, and the classical choice is to minimize the \emph{sum of squared errors}. Training the model is then the unconstrained NLP
@@ -452,11 +453,11 @@ The loss $L$ is a convex quadratic in $(\beta_0, \beta_1)$ (a sum of squares of 
 \qquad
 \frac{\partial L}{\partial \beta_1} = 2\sum_k u_k(\beta_0 + \beta_1 u_k - v_k) = 0 .
 \]
-With our data, $\sum u_k = 36$, $\sum v_k = 112$, $\sum u_k^2 = 204$, and $\sum u_k v_k = 546$, so the two equations are
+With our data, $\sum u_k = 36$, $\sum v_k = 112$, $\sum u_k^2 = 204$, and $\sum u_k v_k = 588$, so the two equations are
 \[
 8\beta_0 + 36\beta_1 = 112,
 \qquad
-36\beta_0 + 204\beta_1 = 546 .
+36\beta_0 + 204\beta_1 = 588 .
 \]
 Solving this $2\times 2$ linear system gives $\beta_1 = 2$ and $\beta_0 = 5$: the fitted line is
 \[
@@ -494,6 +495,7 @@ Age in years $u_k$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
 Major repair? $v_k$ & 0 & 0 & 0 & 1 & 0 & 1 & 1 & 1 \\
 \bottomrule
 \end{tabular}
+\par\captionof{table}{Age of eight machines and whether each needed a major repair this year.}\label{tab:nlpml-repair-data}% tab-num-auto
 \end{center}
 
 A line fitted to zeros and ones predicts absurdities like ``$-0.3$'' or ``$1.4$''. \emph{Logistic regression} instead predicts a \emph{probability}, by passing a linear score through the S-shaped \emph{sigmoid} function $\sigma(z) = 1/(1 + e^{-z})$, which maps any score into $(0,1)$:

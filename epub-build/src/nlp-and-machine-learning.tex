@@ -106,7 +106,7 @@ These three examples set the agenda. We need to understand (1) which nonlinear p
 \section{Convex and Nonconvex Problems}
 \label{sec:nlpml-convexity}
 
-Try the following experiment with the two functions in Figure~\ref{fig:nlpml-convex-vs-nonconvex}. Drop a marble anywhere on the left curve and let it roll downhill: wherever it starts, it settles at the single lowest point. Do the same on the right curve: depending on where you drop it, the marble may settle in the shallow dip on the left, never discovering the deeper valley on the right. Algorithms that follow the local slope, and essentially all practical NLP algorithms do, behave exactly like this marble. The property that separates the two pictures is \emph{convexity}.
+Try the following experiment with the two functions in Figure~\ref{fig:nlpml-convex-vs-nonconvex}. Drop a marble anywhere on the left curve and let it roll downhill: wherever it starts, it settles at the single lowest point. Do the same on the right curve: depending on where you drop it, the marble may settle in the shallow dip on the right, never discovering the deeper valley on the left. Algorithms that follow the local slope, and essentially all practical NLP algorithms do, behave exactly like this marble. The property that separates the two pictures is \emph{convexity}.
 
 \begin{center}
 \includegraphics[width=4.64in]{figs/nlp-and-machine-learning-tikz02.png}
@@ -222,7 +222,7 @@ $k$ & $x_1^{(k)}$ & $x_2^{(k)}$ & $f(\x^{(k)})$ \\
 
 \begin{center}
 \includegraphics[width=3.05in]{figs/nlp-and-machine-learning-tikz03.png}
-\par\captionof{figure}{Gradient descent with $\alpha = 0.25$ on the contour map of $f(x_1,x_2) = x_1^2 - x_1x_2 + x_2^2 - 3x_1$. Each step moves perpendicular to the current contour line (the steepest downhill direction) and the path spirals into the minimizer $\x^* = (2,1)$.}\label{fig:nlpml-gd-contour}% fig-num-auto
+\par\captionof{figure}{Gradient descent with $\alpha = 0.25$ on the contour map of $f(x_1,x_2) = x_1^2 - x_1x_2 + x_2^2 - 3x_1$. Each step moves perpendicular to the current contour line (the steepest downhill direction) and the path curves steadily into the minimizer $\x^* = (2,1)$.}\label{fig:nlpml-gd-contour}% fig-num-auto
 \end{center}
 
 \paragraph{Choosing the step size.} The step size $\alpha$ is the one knob, and it matters:
@@ -347,7 +347,7 @@ written for KKT as $\min\, f(\x) = -\c^\top \x$ with constraints $A\x \leq \b$ (
 \end{enumerate}
 Compare with Chapter~\ref{ch:duality}: these are, word for word, \emph{primal feasibility, dual feasibility of $\y$ for the dual LP of Section~\ref{sec:duality-strong}, and the complementary slackness conditions of Section~\ref{sec:complementary-slackness}}. Nothing more, nothing less. The KKT multipliers $\y$ \emph{are} the dual variables, the stationarity condition \emph{is} dual feasibility, and the strong duality theorem (Theorem~\ref{thm:strong-duality}) is the statement that for LPs the KKT conditions are attainable exactly at optima. Everything you learned about duality was a special case of KKT all along; equivalently, KKT is duality grown up to handle curvature.
 
-Two practical consequences. First, your intuition transfers: reading LP sensitivity reports and reading NLP multiplier reports are the same skill. Second, solvers exploit it: modern NLP algorithms are, at heart, methods for solving the KKT system, just as the simplex method is, at heart, a search for a basis satisfying complementary slackness.
+Two practical consequences. First, your intuition transfers: reading LP sensitivity reports and reading NLP multiplier reports are the same skill. Second, solvers exploit it: modern NLP algorithms are, at heart, methods for solving the KKT system, just as the simplex method is, at heart, a search for a basis satisfying the same conditions: it keeps primal feasibility and complementary slackness at every pivot and stops when dual feasibility holds as well.
 
 \section{Machine Learning as Nonlinear Optimization}
 \label{sec:nlpml-ml}
@@ -370,6 +370,7 @@ Sunshine hours $u_k$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
 Rentals $v_k$ & 8 & 8 & 10 & 14 & 16 & 16 & 18 & 22 \\
 \bottomrule
 \end{tabular}
+\par\captionof{table}{Hours of sunshine and bike rentals on eight days.}\label{tab:nlpml-bike-data}% tab-num-auto
 \end{center}
 
 We posit a line, $\;\widehat{v} = \beta_0 + \beta_1 u$, and pick the parameters $\beta_0, \beta_1$ to make the predictions fit the data as well as possible. ``As well as possible'' must be made precise, and the classical choice is to minimize the \emph{sum of squared errors}. Training the model is then the unconstrained NLP
@@ -382,11 +383,11 @@ The loss $L$ is a convex quadratic in $(\beta_0, \beta_1)$ (a sum of squares of 
 \qquad
 \frac{\partial L}{\partial \beta_1} = 2\sum_k u_k(\beta_0 + \beta_1 u_k - v_k) = 0 .
 \]
-With our data, $\sum u_k = 36$, $\sum v_k = 112$, $\sum u_k^2 = 204$, and $\sum u_k v_k = 546$, so the two equations are
+With our data, $\sum u_k = 36$, $\sum v_k = 112$, $\sum u_k^2 = 204$, and $\sum u_k v_k = 588$, so the two equations are
 \[
 8\beta_0 + 36\beta_1 = 112,
 \qquad
-36\beta_0 + 204\beta_1 = 546 .
+36\beta_0 + 204\beta_1 = 588 .
 \]
 Solving this $2\times 2$ linear system gives $\beta_1 = 2$ and $\beta_0 = 5$: the fitted line is
 \[
@@ -424,6 +425,7 @@ Age in years $u_k$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 \\
 Major repair? $v_k$ & 0 & 0 & 0 & 1 & 0 & 1 & 1 & 1 \\
 \bottomrule
 \end{tabular}
+\par\captionof{table}{Age of eight machines and whether each needed a major repair this year.}\label{tab:nlpml-repair-data}% tab-num-auto
 \end{center}
 
 A line fitted to zeros and ones predicts absurdities like ``$-0.3$'' or ``$1.4$''. \emph{Logistic regression} instead predicts a \emph{probability}, by passing a linear score through the S-shaped \emph{sigmoid} function $\sigma(z) = 1/(1 + e^{-z})$, which maps any score into $(0,1)$:

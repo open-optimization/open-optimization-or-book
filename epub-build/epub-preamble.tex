@@ -51,8 +51,22 @@
 \providecommand{\altincludegraphics}[3][]{\includegraphics[#1]{#2}}
 
 % ---- generic titled block used by all boxed environments ----
-\newcounter{epubex}[chapter]
-\renewcommand{\theepubex}{\thechapter.\arabic{epubex}}
+% Counters mirror the print edition so numbers agree in every format:
+%   definition, theorem, example, remark: one each (LyryxLinAlgStyle.sty)
+%   exo: example*code environments and general boxes (preamble-optimization.tex)
+%   bookex: exercises (packages-and-commands.tex)
+\newcounter{definition}[chapter]
+\newcounter{theorem}[chapter]
+\newcounter{example}[chapter]
+\newcounter{remark}[chapter]
+\newcounter{exo}[chapter]
+\newcounter{bookex}[chapter]
+\renewcommand{\thedefinition}{\thechapter.\arabic{definition}}
+\renewcommand{\thetheorem}{\thechapter.\arabic{theorem}}
+\renewcommand{\theexample}{\thechapter.\arabic{example}}
+\renewcommand{\theremark}{\thechapter.\arabic{remark}}
+\renewcommand{\theexo}{\thechapter.\arabic{exo}}
+\renewcommand{\thebookex}{\thechapter.\arabic{bookex}}
 \NewDocumentCommand{\epubblockhead}{m g}{%
   \par\medskip\noindent
   \textbf{#1\IfValueT{#2}{\if\relax\detokenize{#2}\relax\else: #2\fi}}\par\nopagebreak\smallskip
@@ -63,36 +77,45 @@
 \NewDocumentEnvironment{resource}{}
   {\epubblockhead{Resources}}{\par\medskip}
 \NewDocumentEnvironment{ex}{g g}
-  {\refstepcounter{epubex}\epubblockhead{Exercise \theepubex}{#1}}{\par\medskip}
+  {\refstepcounter{bookex}\epubblockhead{Exercise \thebookex}{#1}}{\par\medskip}
 \NewDocumentEnvironment{example}{g g}
-  {\refstepcounter{epubex}\epubblockhead{Example \theepubex}{#1}}{\par\medskip}
+  {\refstepcounter{example}\epubblockhead{Example \theexample}{#1}}{\par\medskip}
 \NewDocumentEnvironment{examplewithcode}{g g}
-  {\refstepcounter{epubex}\epubblockhead{Example \theepubex}{#1}%
+  {\refstepcounter{exo}\epubblockhead{Example \theexo}{#1}%
    \IfValueT{#2}{#2\par}}{\par\medskip}
 \NewDocumentEnvironment{examplewithallcode}{g g g g}
-  {\refstepcounter{epubex}\epubblockhead{Example \theepubex}{#1}%
+  {\refstepcounter{exo}\epubblockhead{Example \theexo}{#1}%
    \IfValueT{#2}{\href{#2}{[Excel]}\ }%
    \IfValueT{#3}{\href{#3}{[PuLP]}\ }%
    \IfValueT{#4}{\href{#4}{[Gurobipy]}}\par}{\par\medskip}
 \NewDocumentEnvironment{examplewithoutcode}{g g}
-  {\refstepcounter{epubex}\epubblockhead{Example \theepubex}{#1}}{\par\medskip}
+  {\refstepcounter{exo}\epubblockhead{Example \theexo}{#1}}{\par\medskip}
 \NewDocumentEnvironment{solution}{g}
   {\epubblockhead{Solution}{#1}\itshape}{\par\medskip}
 \NewDocumentEnvironment{definition}{g g}
-  {\refstepcounter{epubex}\epubblockhead{Definition \theepubex}{#1}}{\par\medskip}
+  {\refstepcounter{definition}\epubblockhead{Definition \thedefinition}{#1}}{\par\medskip}
 \NewDocumentEnvironment{theorem}{g g}
-  {\refstepcounter{epubex}\epubblockhead{Theorem \theepubex}{#1}}{\par\medskip}
+  {\refstepcounter{theorem}\epubblockhead{Theorem \thetheorem}{#1}}{\par\medskip}
+\NewDocumentEnvironment{remark}{g g}
+  {\refstepcounter{remark}\epubblockhead{Remark \theremark}{#1}}{\par\medskip}
 \NewDocumentEnvironment{general}{g g}
-  {\epubblockhead{\IfValueTF{#1}{#1}{Note}}\IfValueT{#2}{#2\par}}{\par\medskip}
+  {\refstepcounter{exo}\epubblockhead{\IfValueTF{#1}{#1}{Note}}\IfValueT{#2}{#2\par}}{\par\medskip}
 \NewDocumentEnvironment{learningcheckpoint}{O{}}
   {\epubblockhead{Learning Checkpoint}}{\par\medskip}
 \NewDocumentEnvironment{casestudybox}{g}
   {\epubblockhead{Case Study}{#1}}{\par\medskip}
 
 % ---- algorithm as a plain block (contents are enumerate lists) ----
+\AtBeginDocument{\let\epubrealcaption\caption\let\epubrealcaptionof\captionof}
+\newcounter{algorithm}
 \NewDocumentEnvironment{algorithm}{O{}}
   {\par\medskip\noindent
-   \renewcommand{\caption}[2][]{\textbf{Algorithm: ##2}\par\smallskip}%
+   \renewcommand{\caption}[2][]{\refstepcounter{algorithm}%
+     \textbf{Algorithm \thealgorithm: ##2}\par\smallskip}%
    \renewcommand{\captionsetup}[2][]{}%
+   % figures inside an algorithm box keep their real, numbered caption
+   \renewcommand{\captionof}[2]{\let\epubalgcaption\caption
+     \let\caption\epubrealcaption\epubrealcaptionof{##1}{##2}%
+     \let\caption\epubalgcaption}%
    \ignorespaces}
   {\par\medskip}

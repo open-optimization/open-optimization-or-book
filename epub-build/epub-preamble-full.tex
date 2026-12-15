@@ -49,7 +49,6 @@
 \newtheorem{lemma}{Lemma}[chapter]
 \newtheorem{proposition}{Proposition}[chapter]
 \newtheorem{corollary}{Corollary}[chapter]
-\newtheorem*{remark}{Remark}
 
 % ---- math macros from the book preamble ----
 \renewcommand{\c}{\mathbf{c}}          % the book redefines \c !
@@ -306,4 +305,17 @@
 
 % Cedilla for names (print preamble saves the real accent as \origcedilla
 % before \c becomes a bold vector; here we just emit the character).
-\def\origcedilla#1{ç}
+% (not a literal c-cedilla: that expands to \c, the bold vector)
+\def\origcedilla#1{\symbol{231}}
+
+% ---- make \ref numbers agree with the print edition ----
+\setcounter{secnumdepth}{3}
+\makeatletter
+% subfigure labels are read before the parent caption steps the figure counter
+\renewcommand{\p@subfigure}{\thechapter.\the\numexpr\value{figure}+1\relax}
+% tex4ht looks up a counter named "appendix" for appendix chapter labels
+\providecommand{\theappendix}{\thechapter}
+\providecommand{\p@appendix}{}
+% paragraphs are unnumbered in print, so a label there gives the enclosing section
+\renewcommand{\p@paragraph}[1]{\ifnum\value{subsubsection}>0 \thesubsubsection\else\thesubsection\fi}
+\makeatother

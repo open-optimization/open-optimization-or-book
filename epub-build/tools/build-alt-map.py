@@ -103,6 +103,11 @@ for img in glob.glob(str(BUILD / "figs-conv/*")):
             alt_map["figs-conv/" + base] = BIBS[cand]
             break
 
+# manual alt text for converted images that have no metadata entry
+for k, v in manual.items():
+    if k.startswith("figs-conv/"):
+        alt_map.setdefault(k, v)
+
 json.dump(alt_map, open(BUILD / "alt-map.json", "w"), indent=1)
 print(f"mapped: {len(alt_map)}, missing: {len(missing)}")
 for m in missing:

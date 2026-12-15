@@ -6,6 +6,52 @@ import re, sys, zipfile, shutil, tempfile, os
 
 AMP = re.compile(rb'&(?!(?:[a-zA-Z][a-zA-Z0-9]*|#[0-9]+|#x[0-9a-fA-F]+);)')
 
+# Newer make4ht DOM filters (TeX Live 2025) serialize some files with
+# single-quoted attributes; add-alt-text.py and gen-figure-spreadsheet.py
+# match double quotes only, so normalize every tag here.
+TAG = re.compile(rb"<[A-Za-z][^<>\"']*(?:(?:\"[^\"]*\"|'[^']*')[^<>\"']*)*>")
+ATTR = re.compile(rb"""(=\s*)(?:"[^"]*"|'([^']*)')""")
+
+def double_quote_attrs(data):
+    def attr(m):
+        if m.group(2) is None:
+            return m.group(0)
+        return m.group(1) + b'"' + m.group(2).replace(b'"', b'&quot;') + b'"'
+    return TAG.sub(lambda m: ATTR.sub(attr, m.group(0)), data)
+
+def repair_links(tmp):
+    """tex4ht sometimes writes href="#x25-423002r15.5.1" while the target is
+    id="x25-423002r9": same unique stem, different suffix. Repoint such links."""
+    docs = {}
+    for root, _, files in os.walk(tmp):
+        for f in files:
+            if f.endswith('.xhtml'):
+                p = os.path.join(root, f)
+                docs[f] = [p, open(p, encoding='utf8').read()]
+    ids = {f: set(re.findall(r'\bid="([^"]+)"', d[1])) for f, d in docs.items()}
+    count = 0
+    for f, (p, text) in docs.items():
+        def fix(m):
+            nonlocal count
+            target, anchor = m.group(1) or f, m.group(2)
+            if target not in ids or anchor in ids[target]:
+                return m.group(0)
+            # an href with no file name may belong to any chapter
+            where = [target] if m.group(1) else list(ids)
+            hits = [(d, i) for d in where for i in ids[d]
+                    if re.match(r'x\d+-\d+', i)
+                    and anchor.startswith(re.match(r'x\d+-\d+', i).group(0))]
+            if len(hits) != 1:
+                print('unresolved link:', f, m.group(0))
+                return m.group(0)
+            count += 1
+            d, i = hits[0]
+            return 'href="%s#%s"' % ('' if d == f else d, i)
+        new = re.sub(r'href="([^"#:]*)#([^"]+)"', fix, text)
+        if new != text:
+            open(p, 'w', encoding='utf8').write(new)
+    print('repaired links:', count)
+
 def main(path):
     tmp = tempfile.mkdtemp()
     with zipfile.ZipFile(path) as z:
@@ -55,9 +101,11 @@ def main(path):
                                              encoding='utf-8')
                 except Exception:
                     pass
+                new = double_quote_attrs(new)
                 if new != data:
                     open(p, 'wb').write(new)
                     fixed += 1
+    repair_links(tmp)
     out = path  # rewrite in place
     with zipfile.ZipFile(out, 'w') as z:
         # mimetype must be first and uncompressed

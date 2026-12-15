@@ -26,7 +26,7 @@ You will learn
 \vizlink{branch-bound}{Branch-and-Bound Tree Explorer}: watch branching, bounding, and pruning happen live on small examples, including the ones in this chapter.
 \end{tryit}
 
-When you hand an integer program to a solver and it answers ``optimal'' a few seconds later, something remarkable has happened.  A problem with $n$ binary variables has $2^n$ candidate solutions; for $n = 100$ that is more candidates than atoms in the observable universe, yet solvers routinely handle models far larger.  They do not check the candidates one by one.  Instead they lean on a single foundational idea, used in two complementary ways: solve an easier \emph{linear} program to get a \emph{bound}, then either split the problem into smaller pieces (\emph{branch and bound}) or tighten the linear program itself (\emph{cutting planes}).  This chapter builds both techniques by hand on small examples, then shows how they fit together inside the software you used in the last chapter.  Understanding these ideas is also the key to reading a solver's output: the mysterious ``gap'' column in a solver log will make complete sense by the end.
+When you hand an integer program to a solver and it answers ``optimal'' a few seconds later, something remarkable has happened.  A problem with $n$ binary variables has $2^n$ candidate solutions; for $n = 300$ that is more candidates than there are atoms in the observable universe, yet solvers routinely handle models far larger.  They do not check the candidates one by one.  Instead they lean on a single foundational idea, used in two complementary ways: solve an easier \emph{linear} program to get a \emph{bound}, then either split the problem into smaller pieces (\emph{branch and bound}) or tighten the linear program itself (\emph{cutting planes}).  This chapter builds both techniques by hand on small examples, then shows how they fit together inside the software you used in the last chapter.  Understanding these ideas is also the key to reading a solver's output: the mysterious ``gap'' column in a solver log will make complete sense by the end.
 
 \section{The LP Relaxation Bounds the Integer Program}
 \label{sec:ipalg-relaxation}
@@ -150,7 +150,7 @@ The whole search is summarized by the branch-and-bound tree in Figure~\ref{fig:i
 \tikzset{
   bbnode/.style = {draw, rectangle, rounded corners=0.1cm, top color=blue!10, bottom color=blue!10, align=left, inner sep=5pt},
 }
-\includegraphics[width=\linewidth]{figs/ip-algorithms-intro-tikz03.png}
+\includegraphics[width=5.13in]{figs/ip-algorithms-intro-tikz03.png}
 \par\captionof{figure}{The branch-and-bound tree for the worked example.  Each node records its LP relaxation optimum and the incumbent value $LB$ at the time it was processed; every leaf is pruned by one of the three rules.}\label{fig:ipalg-tree}% fig-num-auto
 \end{center}
 
@@ -236,6 +236,7 @@ $x_1$ & $1$ & $0$ & $-0.1$ & $0.6$ & $1.5$\\
 $x_2$ & $0$ & $1$ & $0.1$  & $0.4$ & $2.5$\\
 \bottomrule
 \end{tabular}
+\par\captionof{table}{Optimal simplex tableau of the LP relaxation, the starting point for the Gomory cuts.}\label{tab:ipalg-gomory-tableau}% tab-num-auto
 \end{center}
 The LP optimum is $\x^*_{LP} = (1.5,\, 2.5)$ with $z^*_{LP} = -3.5$: fractional, so the bound says only $z^*_{IP} \geq -3.5$.
 
@@ -315,6 +316,7 @@ Time (s) & Incumbent & Best bound & Gap\\
 24 & $122$ & $122.0$ & $0.0\%$\\
 \bottomrule
 \end{tabular}
+\par\captionof{table}{A stylized solver progress log: the incumbent rises, the best bound falls, and the gap closes to zero.}\label{tab:ipalg-log}% tab-num-auto
 \end{center}
 
 Read it row by row: at time $0$ presolve and the root LP (plus cuts) establish the upper bound $135.0$ before any integer solution exists.  Heuristics and integer-pruned nodes push the incumbent up ($112 \to 120 \to 122$), while cuts and pruning pull the best bound down ($135.0 \to 122.0$).  The optimal solution, value $122$, was actually found at $15$ seconds; the final $9$ seconds were spent proving no value-$123$ solution exists.  When practitioners stop a long run early at, say, a $1\%$ gap, they are accepting a solution certified to be within $1\%$ of optimal, which is often all the underlying application needs.
@@ -419,6 +421,7 @@ $x_1$ & $1$ & $0$ & $-\tfrac25$ & $\tfrac35$ & $\tfrac{13}{5}$\\
 $x_2$ & $0$ & $1$ & $\tfrac35$  & $-\tfrac25$ & $\tfrac{13}{5}$\\
 \bottomrule
 \end{tabular}
+\par\captionof{table}{Optimal tableau of the LP relaxation for this exercise.}\label{tab:ipalg-ex-tableau}% tab-num-auto
 \end{center}
 \begin{enumerate}
 \item Read off the LP relaxation optimum and its objective value.
@@ -470,6 +473,7 @@ Time (s) & Incumbent & Best bound & Gap\\
 31 & $193$ & $193.0$ & $0.0\%$\\
 \bottomrule
 \end{tabular}
+\par\captionof{table}{Solver progress log for this exercise.}\label{tab:ipalg-ex-log}% tab-num-auto
 \end{center}
 \begin{enumerate}
 \item Which parts of the algorithm improve the incumbent column, and which improve the best-bound column?

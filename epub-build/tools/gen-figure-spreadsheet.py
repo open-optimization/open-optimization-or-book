@@ -104,8 +104,8 @@ for tag in re.findall(r"<item\b[^>]*>", opf):
 spine = [manifest[i] for i in re.findall(r"<itemref[^>]*idref=['\"]([^'\"]+)['\"]", opf)
          if i in manifest and manifest[i].endswith(".xhtml")]
 
-CAP = re.compile(r'<(figcaption|div) class="caption"\s*>\s*<span class="id">'
-                 r'(Figure|Table|Listing)[\s\xa0]*([A-Z0-9]+\.\d+)[^<]*</span>')
+CAP = re.compile(r'<(figcaption|div) class="caption"\s*>\s*<span class="id">(?:<span[^>]*>)?'
+                 r'(Figure|Table|Listing)[\s\xa0]*([A-Z0-9]+\.\d+)[^<]*(?:</span>)+')
 IMG = re.compile(r'<img[^>]*src="([^"]*)"[^>]*>')
 
 def strip_tags(s):
