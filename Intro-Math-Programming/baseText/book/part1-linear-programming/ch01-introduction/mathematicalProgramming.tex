@@ -11,7 +11,7 @@
 
 \begin{outcome}
 \begin{itemize}
-\item Consider an introductory problem
+\item Solve a small ordering problem by reasoning, and see why larger problems need a model
 \item Identify reasons for studying operations research
 \item Define ``Mathematical Programming''
 \item Learn about different applications of the tools in this book
@@ -21,15 +21,9 @@
 \section{Warm-Up Scenario}
 \label{sec:shirt-warmup}
 
-Imagine you’re starting a new clothing company and decide to sell shirts. You’ve opened a store in Roanoke and, based on market research, you estimate the demand for the upcoming weekend:
+You have just opened a small clothing store in Roanoke, and for now you sell one thing: shirts.  Your market research says you will sell 5 shirts on Friday, 10 on Saturday, and 7 on Sunday.
 
-\begin{itemize}
-    \item \textbf{Friday}: 5 shirts  
-    \item \textbf{Saturday}: 10 shirts  
-    \item \textbf{Sunday}: 7 shirts  
-\end{itemize}
-
-Your supplier can deliver shirts in one day, meaning an order placed on Thursday will arrive on Friday, and so on. As a business owner, you need to decide how many shirts to order and when to place each order to ensure you meet the daily demand without overstocking.  Figure~\ref{fig:shirt-timeline} shows the timing: each order arrives one day after it is placed, so Thursday's order covers Friday's customers.
+Your supplier delivers overnight, so an order placed on Thursday arrives in time for Friday's customers, and so on (Figure~\ref{fig:shirt-timeline}).  The price per shirt depends on the day you order: \$8 on Thursday, \$11 on Friday, when every store in town is restocking for the weekend, and \$9 on Saturday.  You may also order early and keep shirts in the back room, but each shirt that sits there overnight costs you \$2.
 
 \begin{figure}[h]
 \centering
@@ -52,64 +46,51 @@ Your supplier can deliver shirts in one day, meaning an order placed on Thursday
 \label{fig:shirt-timeline}
 \end{figure}
 
-\textbf{Defining the Problem}
+\textbf{What would you do?}  Before reading on, decide how many shirts you would order on Thursday, Friday, and Saturday, and write your plan down.
 
-To tackle this challenge, you’ll need to think strategically about two main factors:
+Two plans come to mind quickly.
 
-\begin{itemize}
-    \item \textbf{Ordering Quantities}: How many shirts to order on each day.
-    \item \textbf{Inventory Levels}: How many shirts to keep in stock at the end of each day.
-\end{itemize}
+\emph{Order as you go.}  Each day, order exactly what you will sell tomorrow: 5 shirts, then 10, then 7.  Nothing is ever stored, and the bill is $5(8) + 10(11) + 7(9) = 213$ dollars.
 
-You can define these decisions using variables:
-\begin{itemize}
-    \item Let the number of shirts you order on a specific day be a decision variable. For example, you could track the number of shirts ordered on Thursday, Friday, and Saturday.
-    \item Define variables to represent the number of shirts you have in stock at the end of each day.
-\end{itemize}
+\emph{Order everything up front.}  Thursday has the lowest price, so order all 22 shirts then.  The shirts cost only $22(8) = 176$ dollars.  But 17 of them sit in the back room on Friday night and 7 on Saturday night, which adds $2(17 + 7) = 48$ dollars of storage.  The total is 224 dollars, more than you would pay with no plan at all.
 
-Your goal is to meet the projected demand while managing costs. Costs could include:
-\begin{itemize}
-    \item The expense of ordering shirts.
-    \item The cost of holding inventory.
-    \item Penalties for running out of stock.
-\end{itemize}
+Neither plan is the best one.  The best plan orders 15 shirts on Thursday, none on Friday, and 7 on Saturday, and costs 203 dollars (Table~\ref{tab:shirt-plans}).
 
-\textbf{Refining the Scenario}
+\medskip
+\noindent
+\begin{center}
+\begin{tabular}{lcccccc}
+    \hline
+        Plan & Thu & Fri & Sat & Shirts (\$) & Storage (\$) & Total (\$) \\ \hline
+        Order as you go & 5 & 10 & 7 & 213 & 0 & 213 \\ \hline
+        Order everything up front & 22 & 0 & 0 & 176 & 48 & 224 \\ \hline
+        Best plan & 15 & 0 & 7 & 183 & 20 & 203 \\ \hline
+    \end{tabular}
+\par\captionof{table}{Three ordering plans for the shirt store: shirts ordered each day and the resulting costs, in dollars.}\label{tab:shirt-plans}
 
-As your business grows, additional complexities may arise. For instance:
-\begin{itemize}
-    \item The cost of ordering shirts might vary by day due to supplier pricing.
-    \item Holding inventory could incur storage costs.
-    \item A budget might limit how much you can spend on orders.
-    \item You might expand your product line to include pants and socks, each with its own demand and costs.
-\end{itemize}
+\end{center}
 
-By clearly defining variables and constraints for these decisions, you can systematically approach the problem and develop an optimal strategy. This step-by-step process of defining the problem, incorporating real-world details, and refining the solution is a fundamental aspect of optimization.
+To see why the best plan wins, follow one shirt at a time.  A shirt sold on Saturday can be bought on Friday for \$11, or bought on Thursday for \$8 and stored one night for \$2, which is \$10 in all.  Thursday wins.  A shirt sold on Sunday can be bought on Saturday for \$9, while buying it on Thursday and storing it for two nights costs \$12.  Saturday wins.  The best plan buys early exactly when the lower price outweighs the cost of storage.
 
-\subsection*{Model Development Cycle}
+\textbf{From a story to a model}
 
-This multi-stage example illustrates the iterative cycle of modeling:
-
-\begin{enumerate}
-    \item \textbf{Initial Problem}: Determine ordering quantities to meet demand.
-    \item \textbf{Modeling}: Formulate an optimization model based on available information.
-    \item \textbf{Solution}: Solve the model to find the optimal ordering plan.
-    \item \textbf{New Information}: Incorporate additional real-world complexities (varying costs, inventory costs, budget constraints, additional products, fixed ordering costs).
-    \item \textbf{Refinement}: Update the model to reflect new information and solve again.
-\end{enumerate}
-
-\subsection*{Further Extensions}
-
-Looking ahead, there are several ways to expand this scenario:
+You just solved this problem by reasoning about one shirt at a time.  That works for three days and one product.  It does not work for a year of days, forty products, a budget, and a delivery truck with limited space.  For problems of that size, we describe the situation precisely enough that a computer can search for the best plan.  The description has three parts:
 
 \begin{itemize}
-    \item \textbf{Expanding to New Stores}: Opening additional stores introduces location-based demand, transportation costs, and coordination of inventory across multiple sites.
-    \item \textbf{Hiring New Staff}: Incorporate labor costs, scheduling constraints, and productivity rates into the model.
-    \item \textbf{Producing Clothing In-House}: Transitioning to manufacturing involves modeling production processes, including purchasing raw materials, machine capacities, and processing times.
-    \item \textbf{Uncertain Demand}: In reality, demand may be uncertain. Advanced models can incorporate stochastic elements or use probabilistic methods to handle randomness.
+    \item \textbf{Decisions}: how many shirts to order each day, and how many to hold in stock each night.  These unknown quantities are called \emph{decision variables}.
+    \item \textbf{Goal}: make the total cost of shirts and storage as small as possible.  This is the \emph{objective}.
+    \item \textbf{Rules}: every customer must find a shirt, and tomorrow's stock is today's stock plus the delivery minus the sales.  These are the \emph{constraints}.
 \end{itemize}
 
-In this book, we will focus on deterministic models where all data is known and fixed. Building a strong foundation with these models will prepare us to tackle more complex problems involving uncertainty and randomness in future studies.
+Decision variables, an objective, and constraints together form an \emph{optimization model}.  The next chapter shows how to write one down, and Exercises~\ref{ex:shirt-friday-balance} and~\ref{ex:shirt-full-lp} at the end of this chapter start the job for the shirt store.
+
+\textbf{Then the world changes}
+
+A week later, your landlord tells you that the back room holds at most 8 shirts overnight.  The best plan stored 10 shirts on Friday night, so it is no longer allowed.  You do not have to start over.  You add one rule to the model, ``at most 8 shirts in stock each night,'' and solve again.  The new best plan orders 13 shirts on Thursday, 2 on Friday, and 7 on Saturday, and costs 205 dollars.  The smaller room costs you two dollars.
+
+This cycle is how optimization is used in practice: build a model, solve it, learn something new about the real situation, refine the model, and solve again.  A growing business supplies plenty of new information.  Prices change from week to week.  You add pants and socks.  You open a second store and must decide which store receives which delivery.  You hire staff and need a schedule.  Each change adds variables and constraints, but the three parts of the model stay the same.
+
+One change is different in kind: in reality, you cannot be sure that exactly 10 customers will come on Saturday.  Models with uncertain data are an important subject of their own.  In this book, we focus on \emph{deterministic} models, where all data is known and fixed.  They are the foundation on which models with uncertainty are built.
 
 \section{Why Study Operations Research?}
 \label{sec:why-OR}
@@ -230,16 +211,18 @@ We will state the main general problem classes to be associated with in these no
 
 \end{center}
 
-Along with each problem class, we will associate a complexity class for the general version of the problem.  Complexity classes are discussed in a later portion of the book.  Although we will often state that input data for a problem comes from $\R$ (as a real number), when we discuss complexity of such a problem, we actually mean that the data is rational, i.e., from $\Q$ (rational numbers that are encoded in the computer typically), and is given in binary encoding.
-
 \begin{warn}
-In the following subsections, we will use advanced notation that may be unfamiliar at this point.  These mathematical notations will be developed throughout the book.
+\textbf{Sections~\ref{sec:intro-LP} through~\ref{sec:intro-MINLP} are optional reference material.}  They state each problem class formally, using matrix notation and complexity classes that are developed later in the book.  You do not need them to continue to the next chapter.  Skim them now to see the names, and return to them after you have worked through Part~I, when the notation will be familiar.
 
-Also, don't be too concerned about the specific definitions of the complexity classes at this point.  For now, you can read that \polynomial\ means it should be relatively easy to solve, while the other classes might be much more difficult to solve.
+Do not be concerned about the precise definitions of the complexity classes yet.  For now, read \polynomial\ as ``can be solved efficiently, even for large problems,'' and read the other labels as ``can be much harder to solve.''
 \end{warn}
+
+Along with each problem class, we will associate a complexity class for the general version of the problem.  Complexity classes are discussed in a later portion of the book.  Although we will often state that input data for a problem comes from $\R$ (as a real number), when we discuss complexity of such a problem, we actually mean that the data is rational, i.e., from $\Q$ (rational numbers that are encoded in the computer typically), and is given in binary encoding.
 
 \section{Linear Programming (LP)}
 \label{sec:intro-LP}
+
+\noindent\emph{Optional reference.  Skim this section now and return to it after Part~I.}
 
 Some linear programming background, theory, and examples will be provided in Part~I of this book.
 \begin{general}{Linear Programming (LP)}{\polynomial}
@@ -257,13 +240,13 @@ Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \
 
 Linear programming can come in several forms, whether we are maximizing or minimizing, or if the constraints are $\leq, =$ or $\geq$.   One form commonly used is \emph{Standard Form} given as 
 \begin{general}{Linear Programming (LP) Standard Form}{\polynomial}
-Given a matrix $A \in \R^{m\times n}$, vector $b \in \R^m$ and vector $c \in \R^n$, the \emph{linear programming} problem in \emph{standard form} is
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{linear programming} problem in \emph{standard form} is
 \begin{equation}
 \label{eq:standardLP}
 \begin{split}
 \max \quad & \c^\top \x\\
-\st  \quad & A\x = b\\
-& x \geq 0
+\st  \quad & A\x = \b\\
+& \x \geq 0
 \end{split}
 \end{equation}
 \end{general}
@@ -277,6 +260,9 @@ Given a matrix $A \in \R^{m\times n}$, vector $b \in \R^m$ and vector $c \in \R^
 
 \section{Mixed-Integer Linear Programming (MILP)}
 \label{sec:intro-MILP}
+
+\noindent\emph{Optional reference.  Skim this section now and return to it after Part~\ref{part:IntroIntegerProgramming}.}
+
 Mixed-integer linear programming will be introduced in \autoref{sec:IP-formulations}, with additional topics covered in Book~2.
 Recall that the notation $\Z$ means the set of integers and the set $\R$ means the set of real numbers.  The first problem of interest here is a \emph{binary integer program} (BIP) where all $n$ variables are binary (either 0 or 1).
 
@@ -286,7 +272,7 @@ Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \
 \label{eq:BIP}
 \begin{split}
 \max \quad & \c^\top \x\\
-\st  \quad & A\x \leq b\\
+\st  \quad & A\x \leq \b\\
 & \x \in \{0,1\}^n
 \end{split}
 \end{equation}
@@ -321,23 +307,26 @@ Given a matrix $A \in \R^{m\times (n+d)}$, vector $\b \in \R^m$ and vector $\c \
 \begin{equation}
 \label{eq:MILP}
 \begin{split}
-\max \quad & c^\top x\\
-\st  \quad & Ax \leq b\\
-& x \in \Z^n \times \R^d
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \x \in \Z^n \times \R^d
 \end{split}
 \end{equation}
 \end{general}
 
 \section{Non-Linear Programming (NLP)}
 \label{sec:intro-NLP}
+
+\noindent\emph{Optional reference.  Skim this section now and return to it after Part~\ref{part:NLPML}.}
+
 \begin{general}{NLP}{\nphard}
-Given a function $f(x)\colon \R^d \to \R$ and other functions $f_i(x)\colon \R^d \to \R$ for $i=1, \dots, m$,  the \emph{nonlinear programming} problem is
+Given a function $f(\x)\colon \R^d \to \R$ and other functions $f_i(\x)\colon \R^d \to \R$ for $i=1, \dots, m$,  the \emph{nonlinear programming} problem is
 \begin{equation}
 \label{eq:NLP}
 \begin{split}
-\min \quad & f(x)\\
-\st  \quad & f_i(x) \leq 0  \quad  \text{ for } i=1, \dots, m\\
-& x \in \R^d
+\min \quad & f(\x)\\
+\st  \quad & f_i(\x) \leq 0  \quad  \text{ for } i=1, \dots, m\\
+& \x \in \R^d
 \end{split}
 \end{equation}
 \end{general}
@@ -346,18 +335,18 @@ Nonlinear programming can be separated into convex programming and non-convex pr
 \subsection{Convex Programming}
 Here the functions are all \textbf{convex!}
 \begin{general}{Convex Programming}{\polynomial\ \  (typically)}
-Given a convex function $f(x)\colon \R^d \to \R$ and convex functions $f_i(x)\colon \R^d \to \R$ for $i=1, \dots, m$,  the \emph{convex programming} problem is
+Given a convex function $f(\x)\colon \R^d \to \R$ and convex functions $f_i(\x)\colon \R^d \to \R$ for $i=1, \dots, m$,  the \emph{convex programming} problem is
 \begin{equation}
 \label{eq:convex-programming}
 \begin{split}
-\min \quad & f(x)\\
-\st  \quad & f_i(x) \leq 0  \quad  \text{ for } i=1, \dots, m\\
-& x \in \R^d
+\min \quad & f(\x)\\
+\st  \quad & f_i(\x) \leq 0  \quad  \text{ for } i=1, \dots, m\\
+& \x \in \R^d
 \end{split}
 \end{equation}
 \end{general}
 
-Observe that convex programming is a generalization of linear programming.  This can be seen by letting $f(x) = c^\top x$ and $f_i(x) = A_i x - b_i$.  
+Observe that convex programming is a generalization of linear programming.  This can be seen by letting $f(\x) = \c^\top \x$ and $f_i(\x) = A_i \x - b_i$.  
 
 \subsection{Non-Convex Non-linear Programming}
 
@@ -371,13 +360,13 @@ $$
 has exactly two solutions: $x = 0, x=1$.  
 Thus, quadratic constraints can be used to model binary constraints.
 \begin{general}{Binary Integer programming (BIP) as a NLP}{\nphard}
-Given a matrix $A \in \R^{m\times n}$, vector $b \in \R^m$ and vector $c \in \R^n$, the \emph{binary integer programming} problem is
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{binary integer programming} problem is
 \begin{equation}
 \label{eq:BIP-NLP}
 \begin{split}
-\max \quad & c^\top x\\
-\st  \quad & Ax \leq b\\
-& \hcancel[1.5pt]{x \in \{0,1\}^n}\\
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \hcancel[1.5pt]{\x \in \{0,1\}^n}\\
 & x_i(1-x_i) = 0 \quad \text{ for } i=1, \dots, n
 \end{split}
 \end{equation}
@@ -386,18 +375,18 @@ Given a matrix $A \in \R^{m\times n}$, vector $b \in \R^m$ and vector $c \in \R^
 Alternatively, consider the transformation where $x_i \in \{-1,1\}$.
 $$
 \begin{aligned}
-\min & c^\top x \\
-\text { s.t. } & A x \leq b \\
-& x \in \{-1,1\}^n
+\min & \c^\top \x \\
+\text { s.t. } & A \x \leq \b \\
+& \x \in \{-1,1\}^n
 \end{aligned}
 $$
 This can be reformulated with a single nonconvex constraint as
 $$
 \begin{array}{cl}
-\min & c^\top x \\
-\text { s.t. } & A x \leq b \\
+\min & \c^\top \x \\
+\text { s.t. } & A \x \leq \b \\
 & -1 \leq x_j \leq 1, \quad 1 \leq j \leq n, \\
-& \|x\|^2\geq n .
+& \|\x\|^2\geq n .
 \end{array}
 $$
 
@@ -447,7 +436,7 @@ where \( N \) is the number of data points, \( l \) is a per-data-point loss (e.
 
 Clustering, on the other hand, learns structure with no labels at all: group the data so that points in the same group are similar and points in different groups are not.  A retailer might cluster customers into segments for targeted offers; a biologist might cluster genes by expression pattern.  One popular method is the k-means clustering algorithm. The objective of k-means is to partition the data into \( k \) clusters by minimizing the within-cluster sum of squares (WCSS). The mathematical formulation can be given as:
 \begin{equation}
-\min_{\mathbf{c}_1, \ldots, \mathbf{c}_k} \sum_{j=1}^{k} \sum_{x_i \in C_j} \left\| x_i - \mathbf{c}_j \right\|^2
+\min_{\mathbf{c}_1, \ldots, \mathbf{c}_k} \sum_{j=1}^{k} \sum_{\x_i \in C_j} \left\| \x_i - \mathbf{c}_j \right\|^2
 \end{equation}
 where \( C_j \) represents the j-th cluster and \( \mathbf{c}_j \) is the centroid of that cluster.
 
@@ -479,18 +468,21 @@ This encapsulation presents a glimpse into how ML problems are framed mathematic
 \section{Mixed-Integer Non-Linear Programming (MINLP)}
 \label{sec:intro-MINLP}
 
+\noindent\emph{Optional reference.  Skim this section now; these models are developed in Book~2.}
+
+
 \begin{general}{MINLP}{\nphard}
 Mixed Integer Nonlinear Programming (MINLP) combines elements of integer programming and nonlinear programming. In MINLP, some or all of the decision variables are constrained to be integers, and the objective function or constraints are nonlinear. A general MINLP problem can be formulated as:
 \begin{equation}
 \label{eq:minlp}
 \begin{split}
-\min \quad & f(x, y)\\
-\st  \quad & g_i(x, y) \leq 0  \quad  \text{ for } i=1, \dots, m\\
-           & h_j(x, y) = 0    \quad  \text{ for } j=1, \dots, p\\
-           & x \in \R^n, y \in \Z^k
+\min \quad & f(\x, \y)\\
+\st  \quad & g_i(\x, \y) \leq 0  \quad  \text{ for } i=1, \dots, m\\
+           & h_j(\x, \y) = 0    \quad  \text{ for } j=1, \dots, p\\
+           & \x \in \R^n, \y \in \Z^k
 \end{split}
 \end{equation}
-where $f$ is the objective function, $g_i$ and $h_j$ are constraint functions, $x$ is a vector of continuous variables, and $y$ is a vector of integer variables.
+where $f$ is the objective function, $g_i$ and $h_j$ are constraint functions, $\x$ is a vector of continuous variables, and $\y$ is a vector of integer variables.
 \end{general}
 
 MINLP is particularly challenging due to the nonlinearity in the objective and/or constraints and the discrete nature of some decision variables. It finds applications in various fields such as industry for process optimization, computational geometry, and machine learning for hyperparameter tuning.
@@ -502,9 +494,9 @@ For a convex MINLP, the problem is defined as:
 \begin{equation}
 \label{eq:convex-minlp}
 \begin{split}
-\min \quad & f(x, y) \quad \text{(convex)}\\
-\st  \quad & g_i(x, y) \leq 0  \quad  \text{(convex constraints)}\\
-           & x \in \R^n, y \in \Z^k
+\min \quad & f(\x, \y) \quad \text{(convex)}\\
+\st  \quad & g_i(\x, \y) \leq 0  \quad  \text{(convex constraints)}\\
+           & \x \in \R^n, \y \in \Z^k
 \end{split}
 \end{equation}
 \end{general}
@@ -517,10 +509,10 @@ The non-convex MINLP problem is formulated as:
 \begin{equation}
 \label{eq:nonconvex-minlp}
 \begin{split}
-\min \quad & f(x, y) \quad
+\min \quad & f(\x, \y) \quad
 \text{(non-convex)}\\
-\st \quad & g_i(x, y) \leq 0 \quad \text{(possibly non-convex constraints)}\\
-& x \in \R^n, y \in \Z^k
+\st \quad & g_i(\x, \y) \leq 0 \quad \text{(possibly non-convex constraints)}\\
+& \x \in \R^n, \y \in \Z^k
 \end{split}
 \end{equation}
 \end{general}
@@ -645,7 +637,7 @@ with $m, q \in \R$ unrestricted.  Classify this model as LP, ILP/BIP, MILP, NLP,
 
 \begin{ex}{Shirt Store: The Full Model}{}
 \label{ex:shirt-full-lp}
-\stars{3} Formulate the complete shirt-ordering problem of Section~\ref{sec:shirt-warmup} as a linear program.  Demand is 5 shirts Friday, 10 Saturday, and 7 Sunday.  Orders placed Thursday, Friday, and Saturday arrive the next day and cost \$8, \$9, and \$10 per shirt respectively.  Every shirt still in the store at the end of Friday or Saturday incurs a \$0.50 holding cost for that night.  The store starts with no inventory, all demand must be met on time, and leftover shirts after Sunday are allowed but earn nothing.
+\stars{3} Formulate the shirt-ordering problem of Section~\ref{sec:shirt-warmup} as a linear program, using the following data (the prices and storage cost differ from the ones in that section).  Demand is 5 shirts Friday, 10 Saturday, and 7 Sunday.  Orders placed Thursday, Friday, and Saturday arrive the next day and cost \$8, \$9, and \$10 per shirt respectively.  Every shirt still in the store at the end of Friday or Saturday incurs a \$0.50 holding cost for that night.  The store starts with no inventory, all demand must be met on time, and leftover shirts after Sunday are allowed but earn nothing.
 \begin{enumerate}
 \item Write the LP: decision variables, objective, inventory-balance equations for Friday, Saturday, and Sunday, and non-negativity.
 \item Solve it (software or by reasoning about the costs) and report the optimal ordering plan and total cost.
