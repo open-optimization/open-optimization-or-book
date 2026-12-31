@@ -1,12 +1,12 @@
 % ============================================================================
 % Solutions Manual, Chapter 2: Modeling: Linear Programming
 % Synced to book/part1-linear-programming/ch02-modeling/modeling-linear-programming.tex
-% 14 exercises. All numeric answers verified with scipy.optimize.linprog and
+% 16 exercises. All numeric answers verified with scipy.optimize.linprog and
 % PuLP/CBC (2026-07-13). Book fix applied to Exercise 2.6 (storage 100 -> 90).
 % ============================================================================
 \section{Chapter 2: Modeling: Linear Programming}
 
-\textbf{Coverage assessment.} The fourteen exercises drill the two skills the chapter teaches: recognizing linearity (2.1, 2.2, 2.11, tied to Definition 2.1 and the Section 2.2 assumptions) and formulating word problems as LPs (2.3 through 2.10 and 2.14, tied to the worked examples of Section 2.3: production mix, diet, work scheduling). The assumptions of Section 2.2.1 get direct treatment in 2.12 (certainty) and 2.13 (all four), and 2.10(c) plants the LP-bound-implies-integer-bound idea that pays off in the integer programming chapters. The ladder flows well: one-star pattern-matching against worked examples, two-star fresh formulations, a three-star twist (a resource you can buy). Gaps: the knapsack, capital allocation, transportation, and assignment subsections (2.3.1 through 2.3.4) have no matching exercises in this chapter, so those model types go unpracticed here; presumably they recur in the integer programming chapters, but one binary knapsack and one small transportation exercise would round this set out. Licensing: the chapter's exercise section carries a footnote attributing adapted exercises to Sekhon and Bloom (LibreTexts, CC BY 4.0), which covers the oven store, two-machine, factory scheduling, and quiz grading problems; the rest appear original. No verbatim matches to closed-license textbooks found.
+\textbf{Coverage assessment.} The exercises drill the two skills the chapter teaches: recognizing linearity (2.1, 2.2, 2.11, tied to Definition 2.1 and the Section 2.2 assumptions) and formulating word problems as LPs (2.3 through 2.10 and 2.14, tied to the worked examples of Section 2.3: production mix, diet, work scheduling). The assumptions of Section 2.2.1 get direct treatment in 2.12 (certainty) and 2.13 (all four), and 2.10(c) plants the LP-bound-implies-integer-bound idea that pays off in the integer programming chapters. The ladder flows well: one-star pattern-matching against worked examples, two-star fresh formulations, a three-star twist (a resource you can buy). Gaps: the knapsack, capital allocation, transportation, and assignment subsections (2.3.1 through 2.3.4) have no matching exercises in this chapter, so those model types go unpracticed here; presumably they recur in the integer programming chapters, but one binary knapsack and one small transportation exercise would round this set out. Licensing: the chapter's exercise section carries a footnote attributing adapted exercises to Sekhon and Bloom (LibreTexts, CC BY 4.0), which covers the oven store, two-machine, factory scheduling, and quiz grading problems; the rest appear original. No verbatim matches to closed-license textbooks found.
 
 \exsol{2.1}{Identify Linear Functions}{1}
 
@@ -188,4 +188,34 @@ Follow-up for (a): essentially no harm. If purchases always exceed 100 units, th
 \end{align*}
 \item The solver gives $x_1 = 0$, $x_2 = 22$, $x_3 = 72$, $r = 30$, with net profit $45(22) + 24(72) - 9(30) = 990 + 1728 - 270 = \$2448$. Both resource constraints bind: machine $4(22) + 72 = 160$ and labor $3(22) + 2(72) = 210 = 180 + 30$.
 \item Product C turns 2 labor hours into \$24, that is, \$12 of profit per labor hour (and it is machine-light, using only 1 machine hour per unit). As long as some product earns more than \$9 per additional labor hour, each rented hour costing \$9 can be converted into strictly more than \$9 of profit, so an optimal plan keeps renting until the agency limit of 30 hours is reached. In dual language: the shadow price of labor exceeds the \$9 rental rate, so the rental upper bound is binding.
+\end{enumerate}
+
+\exsol{2.15}{Shirt Store: Variables and One Constraint}{2}
+
+\begin{enumerate}
+\item Let $x_T, x_F, x_S \geq 0$ be the number of shirts ordered on Thursday, Friday, and Saturday, and let $s_F, s_S \geq 0$ be the inventory on hand at the end of Friday and at the end of Saturday.
+\item Thursday's order is everything the store has available on Friday (the store starts empty and orders arrive one day after placement). Whatever is not sold to Friday's 5 customers is Friday's ending inventory:
+\[
+x_T = 5 + s_F .
+\]
+\item The non-negativity constraint $s_F \geq 0$, combined with the balance equation above, is what prevents a Friday stockout: together they force $x_T \geq 5$, so the store must order at least enough on Thursday to cover Friday's demand. Without $s_F \geq 0$, the model could "borrow" shirts by letting the inventory go negative.
+\end{enumerate}
+
+\exsol{2.16}{Shirt Store: The Full Model}{3}
+
+\begin{enumerate}
+\item Let $x_T, x_F, x_S \geq 0$ be the shirts ordered Thursday, Friday, and Saturday (arriving the next day), and $s_F, s_S, s_{Sun} \geq 0$ the end-of-day inventories. Each day, arriving shirts plus carried inventory must cover that day's demand, with the excess carried forward:
+\begin{align*}
+\min \quad & 8x_T + 9x_F + 10x_S + 0.5\,s_F + 0.5\,s_S\\
+\st \quad & x_T = 5 + s_F && \text{(Friday balance)}\\
+& s_F + x_F = 10 + s_S && \text{(Saturday balance)}\\
+& s_S + x_S = 7 + s_{Sun} && \text{(Sunday balance)}\\
+& x_T,\, x_F,\, x_S,\, s_F,\, s_S,\, s_{Sun} \geq 0.
+\end{align*}
+\item Compare the ways to cover each day's demand. A Saturday shirt ordered Thursday costs $8 + 0.5 = \$8.50$ (one night of holding), cheaper than \$9 ordered Friday. A Sunday shirt ordered Thursday costs $8 + 0.5 + 0.5 = \$9$, cheaper than \$9.50 (ordered Friday, held one night) and \$10 (ordered Saturday). So the optimal plan orders everything Thursday:
+\[
+x_T = 22, \quad x_F = x_S = 0, \quad s_F = 17, \quad s_S = 7, \quad s_{Sun} = 0,
+\]
+with total cost $22 \cdot 8 + 0.5(17 + 7) = \$188$. (Verified with an LP solver: the optimum is exactly 188 at this point.)
+\item Integrality does not matter for this instance. The demands are integers and the optimal LP solution is already integer, so adding the requirement $x, s \in \mathbb{Z}$ would not change the answer. In general, inventory-balance models with integer demands like this one have integer optimal solutions, so the LP is safe here; the divisibility assumption only becomes a real issue when the LP optimum comes out fractional.
 \end{enumerate}

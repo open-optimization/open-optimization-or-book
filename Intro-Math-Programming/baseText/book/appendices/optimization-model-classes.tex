@@ -1,0 +1,398 @@
+\chapter{Optimization Models and Complexity}
+\label{app:model-classes}
+
+Use this appendix after you have practiced formulating linear programs. The definitions use the matrix notation reviewed in Appendix~C. The exercises at the end compare models by the kinds of decisions and functions they contain.
+
+\section{Types of Optimization Problems}
+\label{sec:types-of-optimization}
+Two questions help distinguish the common model classes. Are the objective and constraints linear? Must any decisions take whole-number values? The diagram organizes the answers.
+
+\begin{center}
+\altincludegraphics[width=\linewidth]{Figures/tree-diagram-types}{Tree diagram classifying optimization models. The root 'Optimization Models' splits into Linear and Nonlinear branches, which each split by variable type (continuous vs integer) into four leaves: LP (polynomial time), MILP (NP-hard), NLP (varies), and MINLP (NP-hard).}\par\captionof{figure}{Tree diagram classifying optimization models.}\label{fig:tree-diagram-types}% fig-num-auto
+\BookFigureAlt{Optimization models split into linear and nonlinear branches. Continuous variables give LP and NLP respectively. Integer restrictions give MILP and MINLP. The chart lists LP as polynomial time, MILP and MINLP as NP-hard, and NLP complexity as variable.}%
+
+\end{center}
+
+
+The complexity labels refer to families of problems. A polynomial-time bound measures the number of steps in terms of the length of the encoded input. For complexity statements about linear models we use rational coefficients encoded in binary, even when the decision variables range over the real numbers.
+
+\newpage
+\section{Linear Programming (LP)}
+\label{sec:intro-LP}
+
+Part~I develops the linear programming model and solution methods.
+\begin{general}{Linear Programming (LP)}{\polynomial}
+\label{general:LP}
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{linear programming} problem is
+\begin{equation}
+\label{eq:LP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \x \geq 0
+\end{split}
+\end{equation}
+\end{general}
+
+Linear programming can come in several forms, whether we are maximizing or minimizing, or if the constraints are $\leq, =$ or $\geq$.   One form commonly used is \emph{Standard Form} given as
+\begin{general}{Linear Programming (LP) Standard Form}{\polynomial}
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{linear programming} problem in \emph{standard form} is
+\begin{equation}
+\label{eq:standardLP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x = \b\\
+& \x \geq 0
+\end{split}
+\end{equation}
+\end{general}
+
+\begin{figure}
+\includetikz[scale = 0.9]{Figures/LP-figure}
+\caption{Linear programming constraints and objective.}
+\BookFigureAlt{The shaded hexagon has vertices (0,3), (1.5,5.5), (3,6), (3.75,5.2), (3.9,2.4) and (1.5,1). The objective increases perpendicular to the red line, toward the upper right.}%
+\end{figure}
+%\refincludefigurestatic[Linear programming constraints and objective.][scale = 0.2][h]{wiki/File/linear-programming.png}
+% Removed: TikZ version (LP-figure) is used above. Wiki image (CC0, Ylloh 2012) no longer needed.
+
+\section{Mixed-Integer Linear Programming (MILP)}
+\label{sec:intro-MILP}
+
+Mixed-integer linear programming will be introduced in \autoref{sec:IP-formulations}, with additional topics covered in Book~2.
+Recall that the notation $\Z$ means the set of integers and the set $\R$ means the set of real numbers.  The first problem of interest here is a \emph{binary integer program} (BIP) where all $n$ variables are binary (either 0 or 1).
+
+\begin{general}{Binary Integer programming (BIP)}{\npcomplete}
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{binary integer programming} problem is
+\begin{equation}
+\label{eq:BIP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \x \in \{0,1\}^n
+\end{split}
+\end{equation}
+\end{general}
+A slightly more general class is the class of \emph{Integer Linear Programs} (ILP).  Often this is referred to as \emph{Integer Program} (IP), although this term could leave open the possibility of non-linear parts.
+
+%\refincludefigurestatic[Comparing the LP relaxation to the IP solutions.][scale = 0.3][h]{wiki/File/integer-programming.png}
+% Removed: TikZ version (integer-programming) is used below. Wiki image (CC BY-SA 4.0, Fanosta 2019) no longer needed.
+
+\begin{figure}
+\includetikz{Figures/integer-programming}
+\caption{Comparing the LP relaxation to the IP solutions}
+\BookFigureAlt{Maximizing y over the blue polygon gives a fractional optimum at (1.8,2.8). The highest integer points are (1,2) and (2,2), on the dashed boundary of the integer hull.}%
+\end{figure}
+
+\begin{general}{Integer Linear Programming (ILP)}{\npcomplete}
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{integer linear programming} problem is
+\begin{equation}
+\label{eq:ILP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \x \in \Z^n
+\end{split}
+\end{equation}
+\end{general}
+
+An even more general class is \emph{Mixed-Integer Linear Programming (MILP)}.  This is where we have $n$ integer variables $x_1, \dots, x_n \in \Z$ and $d$ continuous variables $x_{n+1}, \dots, x_{n+d} \in \R$.  Succinctly, we can write this as $\x \in \Z^n \times \R^d$, where $\times$ stands for the \emph{cross-product} between two spaces.
+
+Below, the matrix $A$ now has $n+d$ columns, that is, $A \in \R^{m \times (n+d)}$.  Also note that we have not explicitly enforced non-negativity on the variables.  If there are non-negativity restrictions, this can be assumed to be a part of the inequality description $A\x \leq \b$.
+\begin{general}{Mixed-Integer Linear Programming (MILP)}{\npcomplete}
+Given a matrix $A \in \R^{m\times (n+d)}$, vector $\b \in \R^m$ and vector $\c \in \R^{n+d}$, the \emph{mixed-integer linear programming} problem is
+\begin{equation}
+\label{eq:MILP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \x \in \Z^n \times \R^d
+\end{split}
+\end{equation}
+\end{general}
+
+\section{Non-Linear Programming (NLP)}
+\label{sec:intro-NLP}
+
+\begin{general}{NLP}{\nphard}
+Given a function $f(\x)\colon \R^d \to \R$ and other functions $f_i(\x)\colon \R^d \to \R$ for $i=1, \dots, m$,  the \emph{nonlinear programming} problem is
+\begin{equation}
+\label{eq:NLP}
+\begin{split}
+\min \quad & f(\x)\\
+\st  \quad & f_i(\x) \leq 0  \quad  \text{ for } i=1, \dots, m\\
+& \x \in \R^d
+\end{split}
+\end{equation}
+\end{general}
+
+Nonlinear programming can be separated into convex programming and non-convex programming.  These two are very different beasts and it is important to distinguish between the two.
+\subsection{Convex Programming}
+Here the functions are all \textbf{convex!}
+\begin{general}{Convex Programming}{\polynomial\ \  (typically)}
+Given a convex function $f(\x)\colon \R^d \to \R$ and convex functions $f_i(\x)\colon \R^d \to \R$ for $i=1, \dots, m$,  the \emph{convex programming} problem is
+\begin{equation}
+\label{eq:convex-programming}
+\begin{split}
+\min \quad & f(\x)\\
+\st  \quad & f_i(\x) \leq 0  \quad  \text{ for } i=1, \dots, m\\
+& \x \in \R^d
+\end{split}
+\end{equation}
+\end{general}
+
+Observe that convex programming is a generalization of linear programming.  This can be seen by letting $f(\x) = \c^\top \x$ and $f_i(\x) = A_i \x - b_i$.
+
+\subsection{Non-Convex Non-linear Programming}
+
+When the function $f$ or functions $f_i$ are non-convex, this becomes a non-convex nonlinear programming problem.  There are a few complexity issues with this.
+
+\paragraph{IP as NLP}
+Interestingly, quadratic constraints can be used to create a feasible region with discrete solutions.  For example
+$$
+x(1-x) = 0
+$$
+has exactly two solutions: $x = 0, x=1$.
+Thus, quadratic constraints can be used to model binary constraints.
+\begin{general}{Binary Integer programming (BIP) as a NLP}{\nphard}
+Given a matrix $A \in \R^{m\times n}$, vector $\b \in \R^m$ and vector $\c \in \R^n$, the \emph{binary integer programming} problem is
+\begin{equation}
+\label{eq:BIP-NLP}
+\begin{split}
+\max \quad & \c^\top \x\\
+\st  \quad & A\x \leq \b\\
+& \hcancel[1.5pt]{\x \in \{0,1\}^n}\\
+& x_i(1-x_i) = 0 \quad \text{ for } i=1, \dots, n
+\end{split}
+\end{equation}
+\end{general}
+
+Alternatively, consider the transformation where $x_i \in \{-1,1\}$.
+$$
+\begin{aligned}
+\min & \c^\top \x \\
+\text { s.t. } & A \x \leq \b \\
+& \x \in \{-1,1\}^n
+\end{aligned}
+$$
+This can be reformulated with a single nonconvex constraint as
+$$
+\begin{array}{cl}
+\min & \c^\top \x \\
+\text { s.t. } & A \x \leq \b \\
+& -1 \leq x_j \leq 1, \quad 1 \leq j \leq n, \\
+& \|\x\|^2\geq n .
+\end{array}
+$$
+
+\subsection{Machine Learning}
+
+Machine learning is, at its mathematical center, learning functions from data.  Instead of a person writing down the rule, we choose a family of functions $f(x;\theta)$ with tunable parameters $\theta$ and let an optimization algorithm pick the parameters that fit the data best.  The learned function might categorize data (is this email spam? does this scan show a tumor?), predict a number (tomorrow's demand, a house price), or group similar things together without labels (customer segments, related news articles).
+
+This is why machine learning belongs in an optimization book: training a model \emph{is} solving an optimization problem, usually a continuous and often nonconvex one.  The same recipe runs everywhere:
+\begin{itemize}
+\item \textbf{Spam filtering and fraud detection}: classify a message or transaction as legitimate or not.
+\item \textbf{Demand forecasting}: predict next month's sales from history, weather, and promotions.
+\item \textbf{Image recognition}: label the content of a photo, from unlocking your phone to reading medical scans.
+\item \textbf{Recommendations}: predict which movie, song, or product a user will like next.
+\item \textbf{Large language models}: systems like ChatGPT and Claude are trained by minimizing a loss function over billions of parameters, using nonlinear programming techniques (variants of gradient descent) run at enormous scale.  The mathematics of training the most talked-about technology of the decade is the mathematics of this book's nonlinear programming chapters.
+\end{itemize}
+The next two examples show how fitting a line and grouping observations lead to different optimization models.
+
+\subsubsection*{Loss Function Minimization}
+
+In supervised learning, this objective is typically a loss function \( L \) that quantifies the discrepancy between the predictions of a model and the true data labels. The aim is to adjust the parameters \( \theta \) of the model to minimize this loss. Mathematically, this can be represented as:
+\begin{equation}
+\min_{\theta} L(\theta) = \min_{\theta} \frac{1}{N} \sum_{i=1}^{N} l(y_i, f(x_i; \theta))
+\end{equation}
+where \( N \) is the number of data points, \( l \) is a per-data-point loss (e.g., squared error for regression or cross-entropy for classification), \( y_i \) is the true label for the i-th data point, and \( f(x_i; \theta) \) is the model's prediction for the i-th data point with parameters \( \theta \).
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.05]
+  % axes
+  \draw[->, thick] (0,0) -- (4.6,0) node[right] {\small $x$};
+  \draw[->, thick] (0,0) -- (0,4.4) node[above] {\small $y$};
+  % fitted line y = 0.75x + 0.7
+  \draw[blue!70!black, very thick] (0.1,0.775) -- (4.4,4.0) node[pos=0.85, above left, font=\scriptsize, text=blue!70!black] {$f(x;\theta)$};
+  % data points and residuals
+  \foreach \x/\y in {0.5/1.2, 1.0/1.8, 1.5/1.6, 2.0/2.5, 2.5/2.7, 3.0/3.4, 3.5/3.2, 4.0/4.1}{
+    \pgfmathsetmacro\fy{0.75*\x + 0.7}
+    \draw[red!70, thin] (\x,\y) -- (\x,\fy);
+    \fill[black] (\x,\y) circle (1.9pt);
+  }
+  \node[font=\scriptsize, text=red!70!black, align=left] at (3.6,1.0) {red segments:\\ per-point losses $l(y_i, f(x_i;\theta))$};
+\end{tikzpicture}
+\caption{Supervised learning as loss minimization: the parameters $\theta$ slide and tilt the curve $f(x;\theta)$ until the total mismatch with the data (the red residuals) is as small as possible.}
+\BookFigureAlt{A rising fitted line passes through a scatter of observations. Vertical segments show the deviations between observed and fitted responses at each input.}%
+\label{fig:ml-loss}
+\end{figure}
+
+\subsubsection*{Clustering Formulation}
+
+Clustering, on the other hand, learns structure with no labels at all: group the data so that points in the same group are similar and points in different groups are not.  A retailer might cluster customers into segments for targeted offers; a biologist might cluster genes by expression pattern.  One popular method is the k-means clustering algorithm. The objective of k-means is to partition the data into \( k \) clusters by minimizing the within-cluster sum of squares (WCSS). The mathematical formulation can be given as:
+\begin{equation}
+\min_{\mathbf{c}_1, \ldots, \mathbf{c}_k} \sum_{j=1}^{k} \sum_{\x_i \in C_j} \left\| \x_i - \mathbf{c}_j \right\|^2
+\end{equation}
+where \( C_j \) represents the j-th cluster and \( \mathbf{c}_j \) is the centroid of that cluster.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[scale=1.0]
+  \draw[->, thick] (0,0) -- (5.6,0);
+  \draw[->, thick] (0,0) -- (0,3.9);
+  % cluster A (blue) around (1,1)
+  \foreach \x/\y in {0.7/0.9, 1.2/1.3, 0.9/1.5, 1.4/0.8, 1.1/1.1}
+    \fill[blue!70] (\x,\y) circle (2pt);
+  \node[blue!70, font=\Large] at (1.06,1.12) {$\times$};
+  % cluster B (orange) around (3,2.9)
+  \foreach \x/\y in {2.8/2.6, 3.2/3.1, 3.4/2.7, 2.9/3.2, 3.1/2.9}
+    \fill[orange!85!black] (\x,\y) circle (2pt);
+  \node[orange!85!black, font=\Large] at (3.08,2.9) {$\times$};
+  % cluster C (green) around (4.5,1.05)
+  \foreach \x/\y in {4.2/0.8, 4.6/1.3, 4.8/0.9, 4.4/1.2, 4.5/1.0}
+    \fill[green!55!black] (\x,\y) circle (2pt);
+  \node[green!55!black, font=\Large] at (4.5,1.04) {$\times$};
+  \node[font=\scriptsize, text=black!60] at (2.8,0.4) {$\times$ = cluster centroid $\mathbf{c}_j$};
+\end{tikzpicture}
+\caption{Clustering: with no labels given, the optimization chooses centroids (and the assignment of points to them) to make each group as tight as possible.}
+\BookFigureAlt{Scatter plot of three colored point clusters (blue, orange, green), each with an X marking the cluster centroid c_j.}%
+\label{fig:ml-clustering}
+\end{figure}
+
+This encapsulation presents a glimpse into how ML problems are framed mathematically. In practice, numerous algorithms, constraints, and regularizations add complexity to these basic formulations.
+
+\section{Mixed-Integer Non-Linear Programming (MINLP)}
+\label{sec:intro-MINLP}
+
+
+\begin{general}{MINLP}{\nphard}
+Mixed Integer Nonlinear Programming (MINLP) combines elements of integer programming and nonlinear programming. In MINLP, some or all of the decision variables are constrained to be integers, and the objective function or constraints are nonlinear. A general MINLP problem can be formulated as:
+\begin{equation}
+\label{eq:minlp}
+\begin{split}
+\min \quad & f(\x, \y)\\
+\st  \quad & g_i(\x, \y) \leq 0  \quad  \text{ for } i=1, \dots, m\\
+           & h_j(\x, \y) = 0    \quad  \text{ for } j=1, \dots, p\\
+           & \x \in \R^n, \y \in \Z^k
+\end{split}
+\end{equation}
+where $f$ is the objective function, $g_i$ and $h_j$ are constraint functions, $\x$ is a vector of continuous variables, and $\y$ is a vector of integer variables.
+\end{general}
+
+MINLP is particularly challenging due to the nonlinearity in the objective and/or constraints and the discrete nature of some decision variables. It finds applications in various fields such as industry for process optimization, computational geometry, and machine learning for hyperparameter tuning.
+
+\subsection{Convex MINLP}
+In the convex case, both the objective function and the constraints are convex functions. This subclass is easier to solve compared to its non-convex counterpart.
+\begin{general}{Convex MINLP}{\nphard, but \polynomial\ in fixed dimension\  (typically)}
+For a convex MINLP, the problem is defined as:
+\begin{equation}
+\label{eq:convex-minlp}
+\begin{split}
+\min \quad & f(\x, \y) \quad \text{(convex)}\\
+\st  \quad & g_i(\x, \y) \leq 0  \quad  \text{(convex constraints)}\\
+           & \x \in \R^n, \y \in \Z^k
+\end{split}
+\end{equation}
+\end{general}
+Convex MINLPs, while still challenging, are typically more tractable due to the properties of convexity, which allow for more efficient solution methods.
+
+\subsection{Non-Convex MINLP}
+Non-convex MINLPs are significantly harder due to the presence of non-convex functions, which can lead to multiple local minima.
+\begin{general}{Non-Convex MINLP}{\nphard (in fact, undecidable)}
+The non-convex MINLP problem is formulated as:
+\begin{equation}
+\label{eq:nonconvex-minlp}
+\begin{split}
+\min \quad & f(\x, \y) \quad
+\text{(non-convex)}\\
+\st \quad & g_i(\x, \y) \leq 0 \quad \text{(possibly non-convex constraints)}\\
+& \x \in \R^n, \y \in \Z^k
+\end{split}
+\end{equation}
+\end{general}
+Non-convex MINLPs pose significant computational challenges due to the possibility of multiple local optima and the inherent complexity of integer constraints. These problems are common in real-world applications where decisions are discrete, and the system behavior is non-linear and complex.
+
+\subsection*{Complexity and Applications}
+MINLP problems are known for their computational complexity, primarily due to the combination of non-linearity and integrality. The non-convex variants, in particular, are \nphard, making them some of the most challenging problems in optimization.
+
+In practice, MINLP models find extensive applications across various domains. In industry, they are used for complex decision-making processes like supply chain optimization and production planning. In computational geometry, MINLP techniques help in solving problems like optimal packing or layout design. In machine learning, MINLPs are used for tasks like feature selection and hyperparameter optimization where discrete choices and nonlinear relationships are involved.
+
+The versatility of MINLP models, combined with their inherent complexity, makes them an important area of study in optimization.
+
+A comprehensive list of optimization software organized by problem type (including free solvers, commercial solvers with academic licenses, and modeling interfaces) is provided in Appendix~\ref{app:software}.
+
+\section{Optimization Under Uncertainty}
+
+Optimization problems often involve uncertainty in their parameters, whether due to measurement errors, variability in input data, or unpredictable future events. Addressing uncertainty is crucial for developing solutions that are effective in real-world settings. Two primary approaches to optimization under uncertainty are stochastic optimization and robust optimization.
+
+\subsection{Stochastic Optimization}
+
+Stochastic optimization deals with problems where some parameters are uncertain but can be described probabilistically. In this framework, the optimization process incorporates the expected values, variances, or other statistical characteristics of uncertain parameters. Solutions are often evaluated based on their performance over a distribution of possible scenarios.
+
+For example, in supply chain management, uncertain demand can be modeled using probability distributions. A company may aim to minimize costs while ensuring a high service level under varying demand conditions. Similarly, in finance, portfolio optimization often accounts for uncertain future returns by maximizing expected returns while managing risk.
+
+\subsection{Robust Optimization}
+
+Robust optimization, on the other hand, focuses on creating solutions that perform well across the worst-case realizations of uncertainty. Rather than assuming a specific probability distribution, robust optimization works with uncertainty sets, which define the range of possible values that uncertain parameters can take. The goal is to find solutions that are feasible and effective for all possible scenarios within the uncertainty set.
+
+Applications of robust optimization include power grid operations, where uncertainties in demand and renewable energy generation need to be managed, and scheduling problems, such as airline crew scheduling, where disruptions must be minimized under varying operational conditions.
+
+\subsection{Applications}
+
+Optimization under uncertainty has a wide array of applications across industries:
+\begin{itemize}
+    \item \textbf{Healthcare:} Designing vaccination strategies to minimize the spread of diseases while accounting for uncertain infection rates and patient behaviors.
+    \item \textbf{Transportation:} Managing traffic flow or public transit schedules under uncertain demand and travel times.
+    \item \textbf{Energy:} Planning renewable energy investments and operations under uncertain weather conditions and energy prices.
+    \item \textbf{Manufacturing:} Ensuring production schedules are resilient to supply chain disruptions and variability in raw material quality.
+\end{itemize}
+
+Addressing the complexity of uncertain data typically makes these problems much harder than their deterministic counterparts. While these methods are powerful and applicable to a wide range of real-world scenarios, we will not focus on optimization under uncertainty in this textbook.
+
+\section{Exercises}
+\begin{ex}{Classify It: Production Plan}{}
+\stars{1} A juice company decides how many liters of apple juice $x_1$ and orange juice $x_2$ to produce.  Each liter of apple juice earns \$2 and each liter of orange juice earns \$3.  Pressing capacity gives $x_1 + 2x_2 \leq 800$, bottling capacity gives $x_1 + x_2 \leq 600$, and both quantities are non-negative.  The company maximizes earnings.  Classify this model as LP, ILP/BIP, MILP, NLP, or MINLP.  Point to the two features of the model (type of functions, type of variables) that justify your answer.
+\exrefs{\S\ref{sec:intro-LP}, Problem~\eqref{eq:LP}}
+\end{ex}
+
+\begin{ex}{Classify It: Choosing Projects}{}
+\label{ex:classify-projects}
+\stars{1} A city can fund any subset of five park projects.  Project $i$ costs $a_i$ dollars and benefits $c_i$ residents, and the budget is $b$ dollars.  Let $x_i = 1$ if project $i$ is funded and $x_i = 0$ otherwise, and consider
+\[
+\max \Big\{ \sum_{i=1}^5 c_i x_i \;:\; \sum_{i=1}^5 a_i x_i \leq b, \; x_i \in \{0,1\} \Big\}.
+\]
+Classify this model as LP, ILP/BIP, MILP, NLP, or MINLP, and justify your answer.  What changes about the classification if the city can also fund a fraction of a project?
+\exrefs{\S\ref{sec:intro-MILP}, Problem~\eqref{eq:BIP}}
+\end{ex}
+
+\begin{ex}{Classify It: Fitting a Line}{}
+\stars{1} Given data points $(t_1,y_1), \dots, (t_N,y_N)$, we choose slope $m$ and intercept $q$ to minimize
+\[
+\sum_{i=1}^N \big(y_i - (mt_i + q)\big)^2 ,
+\]
+with $m, q \in \R$ unrestricted.  Classify this model as LP, ILP/BIP, MILP, NLP, or MINLP, and justify your answer.  Is the objective function linear in the decision variables $m$ and $q$?
+\exrefs{\S\ref{sec:intro-NLP}, Problem~\eqref{eq:NLP}, \S\ref{sec:intro-LP}}
+\end{ex}
+
+\begin{ex}{Classify It: Warehouses with Congestion}{}
+\stars{1} A retailer decides which of $k$ candidate warehouses to open ($y_j \in \{0,1\}$) and how much product $x_j \geq 0$ to route through each open warehouse.  Handling cost at warehouse $j$ grows quadratically with volume, so the objective includes terms $x_j^2$, and product can flow through warehouse $j$ only if $y_j = 1$.  Classify this model as LP, ILP/BIP, MILP, NLP, or MINLP, and justify your answer by naming which ingredient rules out each simpler class.
+\exrefs{\S\ref{sec:intro-MINLP}, Problem~\eqref{eq:minlp}}
+\end{ex}
+
+\begin{ex}{Half a Bus}{}\label{ex:bus-rounding}
+\stars{2} A school district's model says the optimal fleet is 12.5 buses.  A shirt store's model says the optimal order is 2361.4 shirts.
+\begin{enumerate}
+\item In which of the two cases is rounding the LP answer to a nearby integer likely acceptable, and why?
+\item Explain what the divisibility issue means for choosing between the LP and MILP problem classes, and what price we pay (in computational difficulty) for insisting on integer variables.
+\end{enumerate}
+\exrefs{\S\ref{sec:types-of-optimization}, \S\ref{sec:intro-MILP}}
+\end{ex}
+
+\subsubsection*{Selected Solutions}
+\begin{solution}(Exercise~\ref{ex:classify-projects})
+This is a binary integer program (BIP): the objective and the budget constraint are linear, and every variable is restricted to $\{0,1\}$.  If fractions of projects may be funded, replace $x_i \in \{0,1\}$ with $0 \leq x_i \leq 1$; all constraints are then linear over continuous variables and the model becomes an LP.
+\end{solution}
+
+\begin{solution}(Exercise~\ref{ex:bus-rounding})
+A fraction of a bus can represent many seats. Rounding down may leave students without a ride. One shirt is a small fraction of a large order, but even there check demand, cost and capacity before accepting a rounded plan. Integer restrictions enforce indivisibility and may require a search over alternatives beyond the LP relaxation.
+\end{solution}

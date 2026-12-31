@@ -141,6 +141,7 @@ Solve the integer program
   \node[black!60,font=\scriptsize,above,rotate=-22] at (2.75,4.15) {$z = 2x_1 + 5x_2$};
 \end{tikzpicture}
 \par\captionof{figure}{The LP relaxation of the example.  Dots are the integer feasible points; the red vertex is the fractional LP optimum.}\label{fig:ipalg-region}% fig-num-auto
+\BookFigureAlt{The shaded LP relaxation contains the feasible integer lattice points. The objective twice x1 plus five times x2 reaches 21 at the fractional vertex near (2.17,3.33).}%
 \end{center}
 
 \textbf{Node $x_1 \leq 2$.}  The LP optimum is $(2,\, 3.25)$ with $z^* = 20.25$.  Still fractional (in $x_2$) and $20.25 > LB = -\infty$, so branch on $x_2$: either $x_2 \leq 3$ or $x_2 \geq 4$.
@@ -181,6 +182,7 @@ All nodes are closed, so the incumbent is optimal: $\x^*_{IP} = (2,3)$ with $z^*
   \end{scope}
 \end{tikzpicture}
 \par\captionof{figure}{Branching on $x_1$ splits the relaxation into two subregions.  The strip $2 < x_1 < 3$ is discarded, but no integer point is lost, and each subregion gets its own LP optimum.}\label{fig:ipalg-split}% fig-num-auto
+\BookFigureAlt{Branching at x1 at most 2 or at least 3 removes the open strip between them, including the original LP optimum. The new optima are (2,3.25) and (3,2.5). All integer points remain.}%
 \end{center}
 
 The whole search is summarized by the branch-and-bound tree in Figure~\ref{fig:ipalg-tree}.  Solvers build exactly such trees, just with thousands or millions of nodes.
@@ -212,6 +214,7 @@ The whole search is summarized by the branch-and-bound tree in Figure~\ref{fig:i
   };
 \end{tikzpicture}
 \par\captionof{figure}{The branch-and-bound tree for the worked example.  Each node records its LP relaxation optimum and the incumbent value $LB$ at the time it was processed; every leaf is pruned by one of the three rules.}\label{fig:ipalg-tree}% fig-num-auto
+\BookFigureAlt{The root bound is 21. The left child has bound 20.25 and splits into the integer incumbent (2,3) of value 19 and an infeasible node. The right child has bound 18.5 and cannot improve the incumbent.}%
 \end{center}
 
 A few practical remarks.  \emph{Which variable to branch on}, and \emph{which open node to process next}, are genuine design decisions: good choices can shrink the tree dramatically, and solvers invest heavily in them (Book~2 studies these \emph{branching rules}).  Also, the earlier a good incumbent appears, the more the bound rule prunes; this is why solvers run \emph{primal heuristics} that hunt for good feasible solutions early.  Finally, note what the tree gives us beyond the answer: at every moment, the largest LP value among open nodes is a valid upper bound on $z^*_{IP}$, so the search always knows how far it could possibly be from optimal.
@@ -372,6 +375,7 @@ Adding this second cut and re-solving, the LP optimum is $(1,\, 2)$ with value $
   \end{scope}
 \end{tikzpicture}
 \par\captionof{figure}{The cutting plane procedure on the worked example.  Each Gomory cut slices off the current fractional LP optimum (open red circle) without removing any integer point; after two cuts the LP optimum is integral and the problem is solved.}\label{fig:ipalg-gomory-panels}% fig-num-auto
+\BookFigureAlt{The relaxation starts at (1.5,2.5) with value minus 3.5. Limiting x2 to 2 gives (0.75,2) with value minus 3.25. Adding minus three times x1 plus five times x2 at most 7 yields the integer optimum (1,2) with value minus 3.}%
 \end{center}
 
 Two honest caveats.  First, pure cutting plane methods can need many cuts, and later cuts tend to be ``thinner'' slices with weaker effect.  Second, each cut adds a row, making the LPs slowly bigger.  This is why modern solvers do not choose between cutting and branching: they do both, as we see next.
@@ -399,6 +403,7 @@ When you call a solver such as CBC, Gurobi, HiGHS, or CPLEX on an integer progra
 \draw[arr] (tree) -- (done);
 \end{tikzpicture}
 \par\captionof{figure}{The pipeline inside a modern integer programming solver.  Heuristics run throughout, feeding incumbents to the tree so the bound rule can prune.}\label{fig:ipalg-pipeline}% fig-num-auto
+\BookFigureAlt{Presolve simplifies the model. The root LP and cuts tighten the bound. Branch and bound explores nodes and uses heuristics. A zero gap between the incumbent and bound proves optimality.}%
 \end{center}
 
 \begin{description}

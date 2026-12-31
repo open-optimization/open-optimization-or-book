@@ -1,0 +1,42 @@
+\section{Appendix H: Optimization Models and Complexity}
+
+\exsol{H.1}{Classify It: Production Plan}{1}
+
+This is a \textbf{linear program (LP)}. The two features that justify the classification are: (i) the type of functions, since the objective $2x_1 + 3x_2$ and the constraint left-hand sides $x_1 + 2x_2$ and $x_1 + x_2$ are all linear functions of the decision variables; and (ii) the type of variables, since $x_1$ and $x_2$ are continuous quantities (liters of juice) restricted only by linear inequalities and non-negativity, with no integrality requirement. Linearity rules out NLP and MINLP; continuity rules out ILP, BIP, and MILP. Written out, the model is
+\begin{align*}
+\max \quad & 2x_1 + 3x_2\\
+\st \quad & x_1 + 2x_2 \leq 800\\
+& x_1 + x_2 \leq 600\\
+& x_1, x_2 \geq 0.
+\end{align*}
+
+\exsol{H.2}{Classify It: Choosing Projects}{1}
+
+This is a \textbf{binary integer program (BIP)}, a special case of ILP: the objective $\sum_i c_i x_i$ and the budget constraint $\sum_i a_i x_i \leq b$ are linear, and every variable is restricted to the discrete set $\{0,1\}$. The binary restriction is what rules out LP.
+
+If the city may fund fractions of projects, replace $x_i \in \{0,1\}$ with $0 \leq x_i \leq 1$. All functions are then linear over continuous variables and the model becomes an \textbf{LP}. (This LP is the linear relaxation of the BIP; its optimal value is always at least as large as the BIP value, since every BIP-feasible point is LP-feasible.)
+
+\exsol{H.3}{Classify It: Fitting a Line}{1}
+
+This is a \textbf{nonlinear program (NLP)}. The decision variables $m$ and $q$ are continuous and unconstrained, so no integer class applies, but the objective
+\[
+\sum_{i=1}^N \big(y_i - (m t_i + q)\big)^2
+\]
+is \emph{not} linear in $m$ and $q$: expanding any one term produces $m^2 t_i^2 + q^2 + 2 m q t_i + \dots$, so the objective is a quadratic function of the decision variables. (The model $f(t) = mt + q$ is linear in $t$, but classification is always with respect to the \emph{decision variables}, here $m$ and $q$.) In fact this is a convex quadratic minimization, the classical least-squares problem, so it sits in the easy convex corner of NLP and even has a closed-form solution.
+
+\exsol{H.4}{Classify It: Warehouses with Congestion}{1}
+
+This is a \textbf{mixed-integer nonlinear program (MINLP)}. Ruling out the simpler classes one ingredient at a time:
+\begin{itemize}
+\item The quadratic handling costs $x_j^2$ in the objective rule out LP, ILP/BIP, and MILP, all of which require linear functions.
+\item The binary open/close variables $y_j \in \{0,1\}$ rule out LP and NLP, which allow only continuous variables.
+\item The model mixes continuous flows $x_j \geq 0$ with binary $y_j$, so it is not a pure integer model.
+\end{itemize}
+Nonlinear functions plus a mix of integer and continuous variables is precisely the definition of MINLP. (The linking requirement that flow is allowed only when $y_j = 1$ is typically written $x_j \leq M y_j$ for a large constant $M$; that constraint itself is linear.)
+
+\exsol{H.5}{Half a Bus}{2}
+
+\begin{enumerate}
+\item Rounding is likely acceptable for the shirts: 2361.4 rounded to 2361 changes the plan by about 0.02 percent, and shirts are cheap, so the cost impact and the feasibility risk are negligible. For the buses, rounding is risky: 12.5 to 12 or 13 is a 4 percent change in a decision where each unit is expensive, and rounding down may leave demand uncovered while rounding up may waste a large capital cost. The rounded plan may be far from optimal, or not even feasible.
+\item Divisibility is the LP assumption that fractional variable values make sense. When they do not, and the numbers involved are small enough that rounding is unsafe, we must move from the LP class to the MILP class and impose integrality explicitly. The price is computational: LPs are solvable in polynomial time, while MILP is NP-hard, so insisting on integer variables moves the problem into a class where solve times can grow explosively with size.
+\end{enumerate}
