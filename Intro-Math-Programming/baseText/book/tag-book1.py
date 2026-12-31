@@ -1,14 +1,16 @@
-"""Add PDF structure to pdfTeX output. Requires pypdf 6.
+"""Add PDF structure to pdfTeX output. Requires pypdf 6 and Pillow.
 
 Keep logical headings and figures in content-stream order. Preserve other
 material in reading blocks. The structure pass handles complete display and tabular
 markers. Inline math, split displays and complex headers need manual review. This is not a PDF/UA validator.
 """
+from io import BytesIO
 from pathlib import Path
 import re
 import sys
 import tempfile
 
+from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import (ArrayObject as Array, BooleanObject, DecodedStreamObject,
                            DictionaryObject as Dict, NameObject as Name,
@@ -47,7 +49,26 @@ def descriptions(aux):
     return local
 
 
-def blocks(data, alts, used):
+def compress_art(page, command):
+    """Encode only the RGB illustrations explicitly marked by BookArt."""
+    name = command.split()[0].decode('ascii')
+    image = page['/Resources']['/XObject'][name]
+    if (image.get('/Subtype') != '/Image' or image.get('/Filter') != '/FlateDecode'
+            or image.get('/ColorSpace') != '/DeviceRGB' or image.get('/BitsPerComponent') != 8):
+        return  # Leave vector drawings, JPEGs and other color spaces alone.
+    size = (image['/Width'], image['/Height'])
+    with Image.frombytes('RGB', size, image.get_data()) as rgb, BytesIO() as buf:
+        rgb.save(buf, 'JPEG', quality=96, subsampling=0, optimize=True)
+        encoded = buf.getvalue()
+    # Replace the encoded bytes in the cloned PDF only. pypdf's set_data
+    # expects decoded input and would apply the old Flate filter again.
+    if len(encoded) < len(image._data):
+        image._data = encoded
+        image[Name('/Filter')] = Name('/DCTDecode')
+        image.pop('/DecodeParms', None)
+
+
+def blocks(data, alts, used, page):
     stack, ranges = [], []
     for m in tokens.finditer(data):
         op = m[1]
@@ -60,6 +81,8 @@ def blocks(data, alts, used):
             for block in reversed(ranges):
                 if block[2] in ('BookPic','Figure','Image') and not block[3]:
                     if m.start()-block[1] < 1500:
+                        if number.startswith('art-') and block[2] == 'Image':
+                            compress_art(page, data[block[0]:block[1]])
                         block[2:4] = ['Figure',alts[number]]
                         used.add(number)
                     break
@@ -92,8 +115,8 @@ semantic = re.compile(
 cells = re.compile(rb'/BookCell MP(.*?)/BookEndCell MP', re.S)
 
 
-def marked_blocks(data, alts, used):
-    for tag, alt, content in blocks(data, alts, used):
+def marked_blocks(data, alts, used, page):
+    for tag, alt, content in blocks(data, alts, used, page):
         if tag != 'P':
             yield tag, alt, content
             continue
@@ -170,7 +193,7 @@ def structure(path):
         data=page['/Contents'].get_data()
         out=bytearray()
         parents_by_tag = {'Document': doc}
-        for tag,alt,content in marked_blocks(data,alts,used):
+        for tag,alt,content in marked_blocks(data,alts,used,page):
             if tag is None:
                 out.extend(content)
                 continue
