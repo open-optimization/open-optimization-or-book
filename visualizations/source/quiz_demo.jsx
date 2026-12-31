@@ -77,7 +77,7 @@ const BANK = [
       "when to switch to Phase 2",
     ],
     ans: 1,
-    why: "As the entering variable grows, basic variables shrink. The ratio test finds the first one to hit zero; stopping there keeps the solution feasible.",
+    why: "As the entering variable grows, check the basic variables that decrease. The ratio test finds the first one to hit zero; stopping there keeps the solution feasible.",
   },
   {
     topic: "Simplex",
@@ -149,12 +149,12 @@ const BANK = [
     q: "A solver reports shadow price $0 for the material constraint. This means:",
     opts: [
       "material is the bottleneck",
-      "the constraint is not binding at the optimum",
+      "the reported marginal value is zero. Check slack separately",
       "material is free to purchase",
       "the LP is degenerate",
     ],
     ans: 1,
-    why: "Zero shadow price goes with slack: you have material left over, so a bit more of it wouldn't change the optimal plan. (The converse can fail under degeneracy.)",
+    why: "A slack row has zero price, but a binding row can have zero price too. Maximize x with x ≤ 1, 2x ≤ 2 and x ≥ 0. Both rows bind and (1,0) is an optimal dual solution.",
   },
   // ---------- Integer programming ----------
   {
@@ -195,7 +195,7 @@ const BANK = [
   },
   {
     topic: "Integer programming",
-    q: "The constraint x ≤ M·y with y ∈ {0,1} and M large enforces:",
+    q: "The constraint x ≤ M·y with x ≥ 0, y ∈ {0,1} and a valid upper bound M on x enforces:",
     opts: [
       "if y = 0 then x = 0",
       "if y = 1 then x = M",
@@ -219,6 +219,7 @@ const BANK = [
   },
 ];
 
+const refs=[[2,14],[7,136],[6,117],[8,148],[8,158],[10,219],[8,158],[8,189],[8,184],[12,254],[12,264],[12,254],[12,275],[11,235],[11,253],[16,393],[16,393],[16,394],[15,340],[16,394]];
 const TOPICS = ["All", ...Array.from(new Set(BANK.map((b) => b.topic)))];
 
 function shuffle(arr, seed) {
@@ -236,10 +237,11 @@ function shuffle(arr, seed) {
 export default function QuizDemo() {
   const [topic, setTopic] = useState("All");
   const [seed, setSeed] = useState(1);
+  const [chapter,setChapter]=useState(17);
   const questions = useMemo(() => {
-    const qs = BANK.filter((b) => topic === "All" || b.topic === topic);
+    const qs = BANK.filter((b,i) => refs[i][0]<=chapter && (topic === "All" || b.topic === topic));
     return shuffle(qs, seed);
-  }, [topic, seed]);
+  }, [topic, seed, chapter]);
 
   const [idx, setIdx] = useState(0);
   const [picked, setPicked] = useState(null);
@@ -302,7 +304,8 @@ export default function QuizDemo() {
       </p>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 22 }}>
-        {TOPICS.map(chip)}
+        <label>Completed through <select value={chapter} onChange={e=>{setChapter(+e.target.value);restart("All")}}>{Array.from({length:16},(_,i)=><option key={i} value={i+2}>Chapter {i+2}</option>)}</select></label>
+        {TOPICS.filter(t=>t==="All"||BANK.some((b,i)=>b.topic===t&&refs[i][0]<=chapter)).map(chip)}
       </div>
 
       {done ? (
@@ -315,7 +318,7 @@ export default function QuizDemo() {
               ? "Perfect. Go do the exercises at the end of the chapter."
               : score >= answered * 0.7
               ? "Solid. Reread the explanations you missed, then retake."
-              : "Worth another pass through the chapter before retaking."}
+              : "Review the linked sections before retaking."}
           </div>
           <button
             onClick={() => restart()}
@@ -359,7 +362,7 @@ export default function QuizDemo() {
           </div>
           {picked != null && (
             <div style={{ marginTop: 14, padding: "12px 14px", background: "#f6f4ee", border: "1px solid #ece8dd", borderRadius: 8, fontSize: 14, lineHeight: 1.55 }}>
-              <b>{picked === q.ans ? "Correct." : "Not quite."}</b> {q.why}
+              <b>{picked === q.ans ? "Correct." : "Not quite."}</b> {q.why} <a href={"../Intro-Math-Programming/baseText/book/book1-main.pdf#page="+(22+refs[BANK.indexOf(q)][1])}>Review Chapter {refs[BANK.indexOf(q)][0]}</a>
             </div>
           )}
           {picked != null && (

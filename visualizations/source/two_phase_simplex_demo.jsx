@@ -1,3 +1,4 @@
+import {activate} from "./src/activate";
 import React, { useState, useMemo } from "react";
 import { RotateCcw, Download, AlertTriangle, ArrowRight, CheckCircle2, XCircle } from "lucide-react";
 import { Tex } from "./math.jsx";
@@ -35,9 +36,14 @@ const PRESETS = [
     b: [4, 5],
   },
   {
+    key:"diet", name:"Diet — minimize cost",
+    blurb:"Meet both nutrient floors at minimum cost. Subtract surplus variables, then use artificials. Phase I minimizes their sum, equivalently maximizing its negative as in Exercise 8.12.",
+    sense:"min", c:[2,3], A:[[1,2],[3,1]], rel:[">=",">="], b:[4,5],
+  },
+  {
     key: "mixed_eq_geq",
     name: "Mixed = and ≥ (artificials in both)",
-    blurb: "min x₁ + x₂ s.t. x₁ + x₂ = 3, x₁ − x₂ ≥ 0. The =-row gets one artificial; the ≥-row needs surplus AND an artificial. Phase 1 drives both to 0; Phase 2 trivially confirms optimum at (1.5, 1.5), z* = 3.",
+    blurb: "min x₁ + x₂ s.t. x₁ + x₂ = 3, x₁ − x₂ ≥ 0. The =-row gets one artificial; the ≥-row needs surplus AND an artificial. Phase 1 drives both to 0; Every (t, 3−t) for 1.5 ≤ t ≤ 3 is optimal with value 3.",
     sense: "min",
     c: [1, 1],
     A: [[1, 1], [1, -1]],
@@ -307,7 +313,8 @@ export default function TwoPhaseSimplexDemo() {
   const [feedback, setFeedback] = useState(null);
   const [phase2Started, setPhase2Started] = useState(false);
 
-  const cur = history[stepIdx];
+  const prev = history[stepIdx];
+  const cur = prev.T.length===initialPhase1.T.length && prev.T[0].length===initialPhase1.T[0].length ? prev : initialPhase1;
   const T = cur.T;
   const basis = cur.basis;
 
@@ -335,7 +342,7 @@ export default function TwoPhaseSimplexDemo() {
   }
 
   // Reset state whenever standardized LP changes
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     setHistory([initialPhase1]);
     setStepIdx(0);
     setPivotLog([]);
@@ -426,7 +433,7 @@ export default function TwoPhaseSimplexDemo() {
 
   function handleRowClick(i) {
     if (hoverCol === null) return;
-    const { minRow } = ratioTest(T, std.m, hoverCol);
+    const { minRow,ratios } = ratioTest(T, std.m, hoverCol);
     if (T[i][hoverCol] <= 1e-9) {
       setFeedback({
         ok: false,
@@ -443,7 +450,7 @@ export default function TwoPhaseSimplexDemo() {
       });
       return;
     }
-    if (i !== minRow) {
+    if (Math.abs(ratios[i].ratio-ratios[minRow].ratio)>1e-9) {
       setFeedback({
         ok: false,
         severity: "error",
@@ -457,9 +464,19 @@ export default function TwoPhaseSimplexDemo() {
   function switchToPhase2() {
     // Recompute the z-row using the ORIGINAL cost (extended over all cols).
     // Artificials get locked via the lockedCols memo.
-    const newT = T.map((r) => [...r]);
-    newT[std.m] = computeZRow(newT, basis, std.c_phase2);
-    const newHistory = [...history.slice(0, stepIdx + 1), { T: newT, basis: [...basis] }];
+    let newT = T.map(r=>[...r]);
+    const nextBasis=[...basis];
+    // A zero-valued artificial must leave before its row can change in phase II.
+    for(let i=0;i<std.m;i++){
+      if(!std.artCols.includes(nextBasis[i]))continue;
+      const j=newT[i].findIndex((v,k)=>k<totalDataCols && !std.artCols.includes(k)
+        && !nextBasis.includes(k) && Math.abs(v)>1e-9);
+      if(j<0)continue; // redundant zero row on the nonartificial columns
+      newT=pivot(newT,i,j);
+      nextBasis[i]=j;
+    }
+    newT[std.m] = computeZRow(newT,nextBasis,std.c_phase2);
+    const newHistory=[...history.slice(0,stepIdx+1),{T:newT,basis:nextBasis}];
     setHistory(newHistory);
     setStepIdx(newHistory.length - 1);
     const newLog = pivotLog.slice(0, stepIdx);
@@ -488,7 +505,7 @@ export default function TwoPhaseSimplexDemo() {
   }
 
   // When Phase 2 reaches optimality, mark "done"
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (phase === "phase2" && optimal) setPhase("done");
   }, [phase, optimal]);
 
@@ -516,7 +533,7 @@ export default function TwoPhaseSimplexDemo() {
       <p style={{ color: "#666", marginBottom: 18, maxWidth: 880 }}>
         When an LP has ≥- or =-constraints, slacks alone don't supply a
         starting basic feasible solution. The fix: add an artificial
-        variable per problem row, run Phase 1 (minimize the sum of
+        variable where needed, run Phase 1 (minimize the sum of
         artificials), and use the resulting basis to start Phase 2 with
         the original objective. If Phase 1 can't drive the artificials
         to zero, the LP is infeasible.
@@ -538,7 +555,9 @@ export default function TwoPhaseSimplexDemo() {
           <RotateCcw size={14} /> Reset
         </button>
         <button
-          onClick={() => { setStepIdx(Math.max(0, stepIdx - 1)); setFeedback(null); }}
+          onClick={() => { const second = std.artCols.length===0 || pivotLog.slice(0,stepIdx-1).some(p=>p.phase==="transition");
+            setPhase(second?"phase2":1);setPhase2Started(second);
+            setStepIdx(stepIdx-1);setHoverCol(null); setFeedback(null); }}
           disabled={stepIdx === 0}
           style={btn}
         >
@@ -652,7 +671,7 @@ function WhyTwoPhasesPanel() {
         and we have a starting BFS — albeit one that doesn't satisfy the
         original LP (the <Tex>{`a_i`}</Tex> are nonzero). Run
         <b> Phase 1</b>: minimize <Tex>{`\\sum_i a_i`}</Tex>. If the
-        Phase-1 optimum is 0, every artificial has been driven out and
+        Phase-1 optimum is 0, every artificial is zero and
         we have a starting BFS for the original LP — switch to
         <b> Phase 2</b> with the real objective. If Phase 1 stops with
         sum &gt; 0, the original LP is <b>infeasible</b>.
@@ -957,7 +976,7 @@ function Tableau({ T, basis, std, phase, hoverCol, lockedCols, onColumnClick, on
                 return (
                   <th
                     key={j}
-                    onClick={() => onColumnClick(j)}
+                    {...activate(() => onColumnClick(j))}
                     style={{
                       ...th,
                       cursor: negative ? "pointer" : "default",
@@ -1002,13 +1021,13 @@ function Tableau({ T, basis, std, phase, hoverCol, lockedCols, onColumnClick, on
             {Array.from({ length: m }, (_, i) => {
               const r = ratioInfo?.ratios[i];
               const eligible = r && r.ok;
-              const isMinRatio = r && eligible && i === ratioInfo.minRow;
+              const isMinRatio = r && eligible && Math.abs(r.ratio-ratioInfo.ratios[ratioInfo.minRow].ratio)<1e-9;
               const rowBg = isMinRatio ? "#e8f5e9" : eligible ? "#fff8e1" : "transparent";
               const isArtRow = artCols.includes(basis[i]);
               return (
                 <tr
                   key={i}
-                  onClick={() => onRowClick(i)}
+                  {...activate(() => onRowClick(i))}
                   style={{
                     background: rowBg,
                     cursor: hoverCol !== null ? "pointer" : "default",
@@ -1207,8 +1226,7 @@ function PhasePlaybook() {
             <li>Run simplex from the current basis until optimal.</li>
           </ol>
           <div style={{ marginTop: 8, padding: 8, background: "#fafafa", borderRadius: 6, fontSize: 12.5 }}>
-            <b>Edge case.</b> If an artificial is still in the basis at value 0 when Phase 1 ends (degenerate), it's harmless — just keep it in until a real variable can pivot it out, or perform a degenerate pivot to swap it for a non-artificial column. The locking mechanism above handles the simple case where every artificial has already left.
-          </div>
+            <b>Degeneracy.</b> A zero-valued artificial may still be basic. The transition pivots it out whenever possible. An all-zero original row is redundant and stays fixed at zero.</div>
         </div>
       </div>
     </div>

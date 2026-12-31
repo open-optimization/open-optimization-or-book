@@ -1,3 +1,4 @@
+import {activate} from "./src/activate";
 import React, { useState, useMemo, useEffect } from "react";
 import { StepForward, RotateCcw, Terminal, ChevronLeft } from "lucide-react";
 import { Tex } from "./math.jsx";
@@ -22,6 +23,18 @@ import { Tex } from "./math.jsx";
 //             and on tree edges)
 // ============================================================
 const PRESETS = [
+  ...[0,1].map(first=>({
+    key:"book"+first,first,name:"Example 16.1 · branch on x"+(first+1),
+    blurb:"Both LP coordinates are fractional. Predict which child keeps the better bound. Compare the two first splits.",
+    varNames:["x_1","x_2"],nVars:2,
+    objTeX:String.raw`\max\;2x_1+5x_2`,
+    constraintsTeX:String.raw`-2x_1+4x_2\le9,\;2x_1+2x_2\le11,\;x\in\mathbb Z_+^2`,
+    lpOptTeX:String.raw`(13/6,10/3),\; z=21`,ipOptTeX:String.raw`(2,3),\; z=19`,
+    plotRange:{xmin:-.3,xmax:6,ymin:-.3,ymax:4,ticks:[0,1,2,3,4,5,6]},
+    constraintsForPlot:[{a:-2,b:4,rhs:9,label:"−2x₁+4x₂=9"},{a:2,b:2,rhs:11,label:"2x₁+2x₂=11"}],
+    solver:makeSolver2D({c:[2,5],lines:[[-2,4,9],[2,2,11]],ineq:(x,y)=>-2*x+4*y<=9+1e-9&&2*x+2*y<=11+1e-9})
+  })),
+
   {
     key: "tworesource",
     name: "Two-resource MILP (most fractional)",
@@ -58,7 +71,7 @@ const PRESETS = [
     objTeX: String.raw`\max\;\; 16\,x_1 + 19\,x_2 + 23\,x_3 + 28\,x_4`,
     constraintsTeX: String.raw`2 x_1 + 3 x_2 + 4 x_3 + 5 x_4 \le 7,\;\; x_j \in \{0,1\}`,
     lpOptTeX: String.raw`x = (1, 1, 0.5, 0),\;\; \text{obj} = 46.5`,
-    ipOptTeX: String.raw`x = (0, 0, 0, 1)\text{ or }(1, 0, 0, 1)\dots`,
+    ipOptTeX: String.raw`x=(1,0,0,1),\;z=44`,
     solver: makeKnapsackSolver({
       values: [16, 19, 23, 28],
       weights: [2, 3, 4, 5],
@@ -69,7 +82,7 @@ const PRESETS = [
     key: "deep_branching",
     name: "Deeper tree (multiple branchings)",
     blurb:
-      "A tighter MILP where the search really works: 11 nodes, 5 branchings, and a tree 4 levels deep. You will see all three fathoming rules fire (two LP-infeasible nodes, three fathomed by bound) before the incumbent (2, 2) with value 14 is proved optimal.",
+      "Compare pruning by bound, infeasibility and integrality. Track the incumbent at each step.",
     varNames: ["x", "y"],
     nVars: 2,
     objTeX: String.raw`\max\;\; 4\,x + 3\,y`,
@@ -329,7 +342,7 @@ function buildTree(preset) {
         bestK = k;
       }
     }
-    const branchVar = bestK;
+    const branchVar = id===0 && preset.first != null ? preset.first : bestK;
     const branchVal = lp.x[branchVar];
     const lo = Math.floor(branchVal);
     const hi = Math.ceil(branchVal);
@@ -498,9 +511,9 @@ export default function BranchBoundDemo() {
         parent, and the constraint added on the edge into it.
       </p>
 
-      <PresetPicker presetKey={presetKey} setPresetKey={setPresetKey} />
+      <PresetPicker presetKey={presetKey} setPresetKey={key=>{setSelectedId(0);setStep(0);setPresetKey(key)}} />
 
-      <ProblemBox preset={preset} />
+      <ProblemBox key={presetKey} preset={preset} />
 
       <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
         <button
@@ -618,8 +631,8 @@ function ProblemBox({ preset }) {
       <div style={{ marginBottom: 6, fontSize: 13, fontWeight: 600 }}>Problem</div>
       <Tex block>{preset.objTeX + String.raw`\quad \text{s.t.} \quad ` + preset.constraintsTeX}</Tex>
       <div style={{ fontSize: 13, color: "#555", marginTop: 4 }}>
-        Continuous LP optimum: <Tex>{preset.lpOptTeX}</Tex>. Integer optimum:{" "}
-        <Tex>{preset.ipOptTeX}</Tex>.
+        <details><summary>Check the bounds and final solution</summary>Continuous LP optimum: <Tex>{preset.lpOptTeX}</Tex>. Integer optimum:{" "}
+        <Tex>{preset.ipOptTeX}</Tex>.</details>
       </div>
     </div>
   );
@@ -865,7 +878,7 @@ function BranchingDecomposition({ node, tree, preset }) {
           <Tex>{`(${parent.lpX.map((u) => fmt(u)).join(", ")}),\\; \\text{obj} = ${parent.lpObj.toFixed(3)}`}</Tex>.
           {" "}
           Variable <Tex>{`${v} = ${parent.branchVal.toFixed(3)}`}</Tex> is{" "}
-          fractional — chosen as the branching variable (most-fractional rule).
+          fractional — chosen as the branching variable.
         </div>
         <div style={{ marginTop: 8, display: "flex", gap: 12, flexWrap: "wrap" }}>
           <ChildBox
@@ -881,8 +894,8 @@ function BranchingDecomposition({ node, tree, preset }) {
         </div>
         <div style={{ marginTop: 10, fontSize: 13 }}>
           <span style={{ fontWeight: 600 }}>This node's relaxation:</span>{" "}
-          parent's LP{" "}
-          <Tex>{String.raw`\;\cup\;`}</Tex>{" "}
+          parent’s feasible region{" "}
+          <Tex>{String.raw`\;\cap\;`}</Tex>{" "}
           <Tex>{`\\{${node.id === parent.children[0] ? `${v} \\le ${lo}` : `${v} \\ge ${hi}`}\\}`}</Tex>.
           {sib && sib.lpObj != null && (
             <>
@@ -1263,7 +1276,7 @@ function TreeView({ tree, visibleNodes, selectedId, setSelectedId, incumbent, du
           const lpSolved = node.lpObj != null;
           if (!lpSolved && node.status !== "infeasible") color = "#aaa";
           return (
-            <g key={node.id} style={{ cursor: "pointer" }} onClick={() => setSelectedId(node.id)}>
+            <g key={node.id} style={{ cursor: "pointer" }} {...activate(() => setSelectedId(node.id))}>
               <circle
                 cx={p.x}
                 cy={p.y}
@@ -1341,7 +1354,7 @@ function NodeDetail({ node, preset }) {
           <div>
             Branched on{" "}
             <Tex>{`${preset.varNames[node.branchVar]} = ${node.branchVal.toFixed(3)}`}</Tex>{" "}
-            (most-fractional rule).
+           .
           </div>
         )}
       </div>
@@ -1372,7 +1385,7 @@ function PedagogicalNotes() {
           <b>Three ways to fathom.</b> A node is closed when (1) its LP is
           infeasible, (2) the LP optimum is integer-feasible, or (3) the LP
           optimum's objective is no better than the current incumbent
-          (fathom by bound). The four presets above each highlight a
+          (fathom by bound). The presets above each highlight a
           different combination.
         </li>
         <li>
@@ -1388,7 +1401,7 @@ function PedagogicalNotes() {
         </li>
         <li>
           <b>The branching decomposition.</b> Each child's LP{" "}
-          <Tex>{String.raw`L_{\text{child}}`}</Tex> equals the parent's LP{" "}
+          <Tex>{String.raw`L_{\text{child}}`}</Tex> equals the parent’s feasible region{" "}
           <Tex>{String.raw`L_{\text{parent}}`}</Tex> intersected with one new
           half-space (e.g.{" "}
           <Tex>{String.raw`x_j \le \lfloor v \rfloor`}</Tex> or{" "}

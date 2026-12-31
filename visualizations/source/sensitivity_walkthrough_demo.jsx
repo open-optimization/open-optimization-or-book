@@ -1,3 +1,4 @@
+import {bakery} from "./src/models";
 import React, { useState, useEffect, useMemo } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { Tex } from "./math.jsx";
@@ -23,7 +24,7 @@ import { Tex } from "./math.jsx";
 // ============================================================
 // Preset LPs — give a few different flavors of sensitivity
 // ============================================================
-const PRESETS = [
+const PRESETS = [bakery,
   {
     key: "wood_labor",
     name: "Wood & Labor (both vars basic)",
@@ -37,7 +38,7 @@ const PRESETS = [
     key: "x2_nonbasic",
     name: "x₂ non-basic at optimum",
     blurb:
-      "By making x₂'s coefficient small, the optimum sits at (4, 0): only x₁ is basic. The Δc₂ derivation now uses the NON-BASIC formula (one-sided bound from a single reduced cost), while Δc₁ still uses the basic-variable ratio test.",
+      "With these data, the optimum sits at (4, 0): x₁ and the second slack are basic. The Δc₂ derivation now uses the NON-BASIC formula (one-sided bound from a single z-row entry), while Δc₁ still uses the basic-variable ratio test.",
     c: [4, 1],
     A: [[2, 1], [1, 1]],
     b: [8, 5],
@@ -61,7 +62,7 @@ const PRESETS = [
       "The second constraint has lots of slack — its slack variable stays in the basis at optimum. This means π₂ = 0 (no shadow price), and Δb₂ has a wide range (the basis doesn't care until b₂ tightens enough to bind).",
     c: [3, 2],
     A: [[2, 1], [1, 4]],
-    b: [10, 20],
+    b: [10, 45],
   },
 ];
 
@@ -130,7 +131,7 @@ function solveSimplex(c, A, b) {
     pivotInPlace(T, minRow, bestJ);
     basis[minRow] = bestJ;
   }
-  return { T, basis, n, m, unbounded: false };
+  return { T, basis, n, m, limit:safety<0, unbounded: false };
 }
 
 // ============================================================
@@ -164,7 +165,7 @@ function fmtFrac(v) {
 function fmtRange(low, high) {
   const lo = low === -Infinity ? "-\\infty" : fmtFrac(low);
   const hi = high === Infinity ? "+\\infty" : fmtFrac(high);
-  return `[${lo},\\; ${hi}]`;
+  return `${low===-Infinity?"(":"["}${lo},\\; ${hi}${high===Infinity?")":"]"}`;
 }
 
 // ============================================================
@@ -203,8 +204,8 @@ function cRangeForBasicVar(T, basis, n, m, jBasic) {
 }
 
 function cRangeForNonBasicVar(T, basis, n, m, j) {
-  // For non-basic j: reduced cost z̄_j stays ≥ 0
-  // After Δc_j: new reduced cost = z̄_j - Δc_j (since z_j stays, c_j moves)
+  // For non-basic j: z-row entry z̄_j stays ≥ 0
+  // After Δc_j: new z-row entry = z̄_j - Δc_j (since z_j stays, c_j moves)
   // Wait — careful. In the canonical max-form tableau, z-row holds (z_j - c_j)
   // For non-basic j: changing c_j by Δ means z̄_j' = z̄_j - Δ.
   // Want ≥ 0 → Δ ≤ z̄_j (one-sided upper bound; lower is -∞).
@@ -261,14 +262,9 @@ export default function SensitivityWalkthroughDemo() {
 
   const preset = PRESETS.find((x) => x.key === presetKey);
 
-  if (opt.unbounded) {
-    return (
-      <div style={{ padding: 32 }}>
-        <h1>Sensitivity Walkthrough</h1>
-        <p>The LP is unbounded — sensitivity analysis is not meaningful here.</p>
-      </div>
-    );
-  }
+  if (opt.unbounded || b.some(v=>v<0) || opt.limit) return <div className="guide">
+    <p>{opt.limit?"Pivot limit reached. No ranges are certified.":opt.unbounded?"Unbounded model. No finite optimum.":"The slack basis is infeasible. Use Phase I."}</p>
+    <button onClick={()=>loadPreset("bakery")}>Reset to bakery</button></div>;
 
   return (
     <Inner
@@ -300,7 +296,7 @@ function Inner({ c, A, b, setC, setA, setB, opt, preset, presetKey, loadPreset }
 
   // Compute the highlight set for the current target — passed to OptimalTableau.
   const highlight = useMemo(
-    () => computeHighlight(targets[tab], T, basis, n, m),
+    () => computeHighlight((targets[tab] || targets[0]), T, basis, n, m),
     [tab, T, basis, n, m, targets]
   );
 
@@ -317,7 +313,7 @@ function Inner({ c, A, b, setC, setA, setB, opt, preset, presetKey, loadPreset }
         coefficient to perturb.
       </p>
 
-      <GoalCallout />
+      <p className="guide">As in Exercise 9.8, z̄ⱼ here denotes the tableau entry, the negative of the dictionary reduced cost c̄ⱼ.</p><GoalCallout />
 
       <PresetPicker presetKey={presetKey} loadPreset={loadPreset} preset={preset} />
 
@@ -339,7 +335,7 @@ function Inner({ c, A, b, setC, setA, setB, opt, preset, presetKey, loadPreset }
 
       <HighlightLegend highlight={highlight} />
 
-      <Walkthrough target={targets[tab]} T={T} basis={basis} n={n} m={m} c={c} b={b} />
+      <Walkthrough target={(targets[tab] || targets[0])} T={T} basis={basis} n={n} m={m} c={c} b={b} />
 
       <Reference />
     </div>
@@ -636,7 +632,7 @@ function BasicCWalk({ T, basis, n, m, c, j }) {
 
       <Step n="2" title="Effect of perturbing c_B[k]">
         <p style={{ margin: "0 0 6px 0", fontSize: 13 }}>
-          The reduced cost of any non-basic column <Tex>{`q`}</Tex> is{" "}
+          The z-row entry of any non-basic column <Tex>{`q`}</Tex> is{" "}
           <Tex>{`\\bar z_q = c_B^T B^{-1} A_q - c_q \\ge 0`}</Tex>. Perturbing
           <Tex>{`c_B[k]`}</Tex> by <Tex>{`\\Delta`}</Tex> changes it to
         </p>
@@ -689,7 +685,7 @@ function BasicCWalk({ T, basis, n, m, c, j }) {
 
       <Result>
         <Tex block>
-          {`\\Delta c_${j + 1} \\in ${fmtRange(result.lo, result.hi)}\\quad\\Longleftrightarrow\\quad c_${j + 1} \\in [\\,${fmtFrac(c[j] + (result.lo === -Infinity ? 0 : result.lo))}\\,,\\;${fmtFrac(c[j] + (result.hi === Infinity ? 0 : result.hi))}\\,]\\text{ (centered at }${fmtFrac(c[j])}\\text{)}`}
+          {`\\Delta c_${j + 1} \\in ${fmtRange(result.lo, result.hi)}\\quad\\Longleftrightarrow\\quad c_${j + 1} \\in ${fmtRange(c[j]+result.lo,c[j]+result.hi)}\\text{ (current value  }${fmtFrac(c[j])}\\text{)}`}
         </Tex>
         <div style={{ fontSize: 12, color: "#555", marginTop: 4 }}>
           <b>Goal achieved:</b> within this range, the <i>current optimal basis</i> stays optimal — i.e. the same set of basic variables wins. The values of <Tex>{`x^*`}</Tex> stay the same (because basic-var <Tex>{`c_j`}</Tex> doesn't enter the RHS computation), and the objective shifts linearly with Δ. Outside the range, a different basis takes over and you'd need to re-pivot.
@@ -710,13 +706,13 @@ function NonBasicCWalk({ T, basis, n, m, c, j }) {
         Sensitivity of <Tex>{`c_${j + 1}`}</Tex> (non-basic variable)
       </div>
 
-      <Step n="1" title="Read off the reduced cost from the optimal tableau">
+      <Step n="1" title="Read off the z-row entry from the optimal tableau">
         <Tex block>{`\\bar z_${j + 1} = ${fmtFrac(r.zj)} \\ge 0\\quad\\text{(optimality)}`}</Tex>
       </Step>
 
       <Step n="2" title="Effect of perturbing c_j">
         <p style={{ margin: "0 0 6px 0", fontSize: 13 }}>
-          The reduced cost of a non-basic <Tex>{`x_${j + 1}`}</Tex> is
+          The z-row entry of a non-basic <Tex>{`x_${j + 1}`}</Tex> is
           <Tex>{`\\bar z_${j + 1} = c_B^T B^{-1} A_${j + 1} - c_${j + 1}`}</Tex>.
           Perturbing <Tex>{`c_${j + 1}`}</Tex> by <Tex>{`\\Delta`}</Tex> only
           changes the second term:
@@ -739,7 +735,7 @@ function NonBasicCWalk({ T, basis, n, m, c, j }) {
 
       <Result>
         <Tex block>
-          {`\\Delta c_${j + 1} \\in ${fmtRange(r.lo, r.hi)} \\quad\\Longleftrightarrow\\quad c_${j + 1} \\in (-\\infty,\\; ${fmtFrac(c[j] + r.zj)}\\,]\\text{ (centered at }${fmtFrac(c[j])}\\text{)}`}
+          {`\\Delta c_${j + 1} \\in ${fmtRange(r.lo, r.hi)} \\quad\\Longleftrightarrow\\quad c_${j + 1} \\in (-\\infty,\\; ${fmtFrac(c[j] + r.zj)}\\,]\\text{ (current value  }${fmtFrac(c[j])}\\text{)}`}
         </Tex>
         <div style={{ fontSize: 12, color: "#555", marginTop: 4 }}>
           <b>Goal achieved:</b> within this range the current basis stays optimal — <Tex>{`x_${j + 1}`}</Tex> remains non-basic and every other variable's value is unchanged. Increase <Tex>{`c_${j + 1}`}</Tex> beyond <Tex>{`c_${j + 1} + \\bar z_${j + 1}`}</Tex>{" "}
@@ -819,7 +815,7 @@ function BWalk({ T, basis, n, m, b, i }) {
 
       <Result>
         <Tex block>
-          {`\\Delta b_${i + 1} \\in ${fmtRange(r.lo, r.hi)}\\quad\\Longleftrightarrow\\quad b_${i + 1} \\in [\\,${fmtFrac(b[i] + (r.lo === -Infinity ? 0 : r.lo))}\\,,\\;${fmtFrac(b[i] + (r.hi === Infinity ? 0 : r.hi))}\\,]\\text{ (centered at }${fmtFrac(b[i])}\\text{)}`}
+          {`\\Delta b_${i + 1} \\in ${fmtRange(r.lo, r.hi)}\\quad\\Longleftrightarrow\\quad b_${i + 1} \\in ${fmtRange(b[i]+r.lo,b[i]+r.hi)}\\text{ (current value  }${fmtFrac(b[i])}\\text{)}`}
         </Tex>
         <div style={{ fontSize: 12, color: "#555", marginTop: 4 }}>
           <b>Goal achieved:</b> within this range the current basis stays feasible, so the same
@@ -870,7 +866,7 @@ function Reference() {
       <div style={{ fontSize: 14, lineHeight: 1.6, color: "#3d2f00" }}>
         <p style={{ margin: "0 0 6px 0" }}>
           Let <Tex>{`B`}</Tex> be the optimal basis matrix, with optimal
-          tableau row-k entry <Tex>{`T_{k,q}`}</Tex> and reduced cost{" "}
+          tableau row-k entry <Tex>{`T_{k,q}`}</Tex> and z-row entry{" "}
           <Tex>{`\\bar z_q = c_B^T B^{-1}A_q - c_q`}</Tex>.
         </p>
         <ul style={{ paddingLeft: 22, margin: 0 }}>

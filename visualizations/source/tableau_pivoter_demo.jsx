@@ -1,3 +1,4 @@
+import {activate} from "./src/activate";
 import React, { useState, useMemo, useCallback } from "react";
 import { RotateCcw, Plus, Minus, ChevronRight, ChevronLeft } from "lucide-react";
 import { Tex } from "./math.jsx";
@@ -17,20 +18,8 @@ import { Tex } from "./math.jsx";
    ============================================================ */
 
 // ============================================================
-// Default LP (the simplex_tableau_demo classic)
-//   max  3 x1 + 5 x2
-//   s.t. 2 x1 + x2 <= 8
-//        x1 + 3 x2 <= 6
-//        x1, x2 >= 0
-// ============================================================
-const DEFAULT_C = [3, 5];
-const DEFAULT_A = [
-  [2, 1],
-  [1, 3],
-];
-const DEFAULT_B = [8, 6];
-
-// ============================================================
+import {bakery} from "./src/models";
+const {c:DEFAULT_C,A:DEFAULT_A,b:DEFAULT_B}=bakery;
 // Build initial tableau in canonical form (slacks added)
 // ============================================================
 function buildInitialTableau(c, A, b) {
@@ -263,6 +252,8 @@ export default function TableauPivoterDemo() {
 
       <div style={{ display: "grid", gridTemplateColumns: "minmax(540px, 1fr) minmax(440px, 1fr)", gap: 22, alignItems: "flex-start" }}>
         <div>
+          <p className="guide">Free row operations · A nonzero pivot is legal algebraically. Check the right side before using it as a simplex step.</p>
+          {displayedT.slice(0,m).some(r=>r.at(-1)<-1e-9) && <p role="alert">Negative RHS. This is not a feasible simplex basis.</p>}
           <TableauView
             T={displayedT}
             basis={basis}
@@ -476,7 +467,7 @@ function TableauView({ T, basis, n, m, pivotRow, pivotCol, setPivotRow, setPivot
               return (
                 <th
                   key={j}
-                  onClick={() => setPivotCol(j === pivotCol ? null : j)}
+                  {...activate(() => setPivotCol(j === pivotCol ? null : j))}
                   style={{
                     ...th,
                     cursor: "pointer",
@@ -502,7 +493,7 @@ function TableauView({ T, basis, n, m, pivotRow, pivotCol, setPivotRow, setPivot
             return (
               <tr key={i} style={{ background: isPivRow ? "#fff4c8" : isHighlightRow ? "#e8f5e9" : "transparent" }}>
                 <td
-                  onClick={() => setPivotRow(i === pivotRow ? null : i)}
+                  {...activate(() => setPivotRow(i === pivotRow ? null : i))}
                   style={{
                     ...tdLabel,
                     cursor: "pointer",
@@ -538,7 +529,7 @@ function TableauView({ T, basis, n, m, pivotRow, pivotCol, setPivotRow, setPivot
           })}
           <tr style={{ borderTop: "2px solid #444", background: pivotRow === m ? "#fff4c8" : "transparent" }}>
             <td
-              onClick={() => setPivotRow(m === pivotRow ? null : m)}
+              {...activate(() => setPivotRow(m === pivotRow ? null : m))}
               style={{ ...tdLabel, cursor: "pointer", background: pivotRow === m ? "#f5a524" : "transparent" }}
             >
               z

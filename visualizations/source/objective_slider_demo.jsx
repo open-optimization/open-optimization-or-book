@@ -20,15 +20,17 @@ import { Tex } from "./math.jsx";
 // ============================================================
 // Tab registry
 // ============================================================
+import {Workshop} from "./src/Examples";
 const TABS = [
-  { key: "lp", name: "LP" },
-  { key: "ip", name: "IP" },
-  { key: "convex", name: "Convex NLP" },
-  { key: "nonconvex", name: "Nonconvex NLP" },
+  {key:"book",name:"Furniture · 6.1 and 6.3"},
+  { key: "lp", name: "Practice LP" },
+  { key: "ip", name: "Ch. 16 · IP" },
+  { key: "convex", name: "Ch. 17 · Convex NLP" },
+  { key: "nonconvex", name: "Ch. 17 · Nonconvex NLP" },
 ];
 
 export default function ObjectiveSliderDemo() {
-  const [tab, setTab] = useState("lp");
+  const [tab, setTab] = useState("book");
   return (
     <div style={{ maxWidth: 1280, margin: "0 auto", padding: "32px 24px 80px" }}>
       <h1 style={{ fontSize: 28, fontWeight: 800, marginBottom: 4 }}>
@@ -53,6 +55,7 @@ export default function ObjectiveSliderDemo() {
         ))}
       </div>
 
+      {tab === "book" && <Workshop />}
       {tab === "lp" && <LPTab />}
       {tab === "ip" && <IPTab />}
       {tab === "convex" && <ConvexTab />}
@@ -104,7 +107,7 @@ function LPTab() {
   return (
     <div style={panel}>
       <FormulaHeader formula={String.raw`\max\;\; 3x + 5y \quad \text{s.t.}\quad 2x + y \le 8,\;\; x + 3y \le 6,\;\; x, y \ge 0`} />
-      <Slider z={z} setZ={setZ} min={zMin} max={zMax} />
+      <Slider z={z} setZ={setZ} min={zMin} max={zMax} /><button className="action" onClick={()=>setZ(14.8)}>Snap to optimum</button>
       <Plot2D vertices={vertices} c={c} z={z} optZ={14.8} optX={3.6} optY={0.8} />
       <Verdict
         z={z}
@@ -172,7 +175,7 @@ function IPTab() {
   return (
     <div style={panel}>
       <FormulaHeader formula={String.raw`\max\;\; 3x + 5y \quad \text{s.t.}\quad 2x + y \le 8,\;\; x + 3y \le 6,\;\; x, y \in \mathbb{Z}_{\ge 0}`} />
-      <Slider z={z} setZ={setZ} min={0} max={16} />
+      <Slider z={z} setZ={setZ} min={0} max={16} /><button className="action" onClick={()=>setZ(optPt.z)}>Snap to optimum</button>
       <Plot2D
         vertices={vertices}
         c={c}
@@ -210,7 +213,7 @@ function ConvexTab() {
   return (
     <div style={panel}>
       <FormulaHeader formula={String.raw`\min\;\; (x-3)^2 + (y-3)^2 \quad \text{s.t.}\quad x^2 + y^2 \le 4,\;\; x, y \ge 0`} />
-      <Slider z={z} setZ={setZ} min={0} max={20} label="z (level)" />
+      <Slider z={z} setZ={setZ} min={0} max={20} label="z (level)" /><button className="action" onClick={()=>setZ(optZ)}>Snap to optimum</button>
       <PlotConvex z={z} optX={optX} optY={optY} optZ={optZ} />
       <Verdict
         z={z}
@@ -221,8 +224,7 @@ function ConvexTab() {
         msgInfeasible={`Level circle is too small — it doesn't reach the disk yet. No feasible point has f(x) ≤ ${z.toFixed(2)}.`}
       />
       <div style={{ marginTop: 8, fontSize: 12, color: "#555", lineHeight: 1.5 }}>
-        The level sets are CIRCLES (round, convex). The feasible region is a quarter-disk
-        (also convex). A convex problem has exactly one local optimum — and it's global.
+        The circle is a level set. The filled disk is a convex sublevel set. Every local minimum of a convex problem is global (Theorem 17.1). Strict convexity of this objective gives uniqueness here.
       </div>
     </div>
   );
@@ -254,7 +256,7 @@ function NonconvexTab() {
       <div style={{ marginTop: 8, fontSize: 12, color: "#555", lineHeight: 1.5 }}>
         Watch the level set shrink as z → 0: it splits into <b>four separate basins</b>,
         each shrinking to one of the global minima. A local-search algorithm starting in
-        any basin gets trapped — global optimization needs to know about all four.
+        any of these basins can reach a global minimum here. Other landscapes can have suboptimal local minima.
       </div>
     </div>
   );
@@ -598,7 +600,7 @@ function Slider({ z, setZ, min, max, label = "z (objective level)" }) {
         type="range"
         min={min}
         max={max}
-        step={(max - min) / 200}
+        aria-label={label} step="any"
         value={z}
         onChange={(e) => setZ(+e.target.value)}
         style={{ width: "100%" }}
@@ -610,7 +612,7 @@ function Slider({ z, setZ, min, max, label = "z (objective level)" }) {
 function Verdict({ z, optZ, sense = "max", msgFeasible, msgOptimal, msgInfeasible }) {
   // For max: feasible if z <= optZ; infeasible if z > optZ
   // For min: feasible if z >= optZ; infeasible if z < optZ
-  const eps = 0.05;
+  const eps = 1e-8;
   let state, msg;
   if (Math.abs(z - optZ) < eps) {
     state = "optimal"; msg = msgOptimal;
@@ -647,8 +649,7 @@ function Notes() {
           <b>Geometric difference between LP and IP.</b> The LP optimum is at a vertex of the polytope; the IP optimum is at a lattice point, which is usually NOT a vertex. The integrality gap is exactly the difference between these two optima.
         </li>
         <li>
-          <b>Convex vs nonconvex.</b> Convex problems have a single global optimum that any "downhill" algorithm finds. Nonconvex problems have multiple local optima — local search gets stuck; global methods need either (i) stochastic restarts, (ii) branch-and-bound on a global relaxation, or (iii) algebraic / certificate methods.
-        </li>
+          <b>Convex vs nonconvex.</b> Convex problems can have several minimizers. A nonconvex problem may have one or many local minima. Check whether a local solution is global.</li>
         <li>
           <b>The slider as a thought tool.</b> For any LP/NLP, ask: "if I slide z up, when does the level set stop intersecting the feasible region?" That moment is the optimum. Every algorithm we study is an efficient way of finding that moment without literally sliding.
         </li>

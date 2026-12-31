@@ -27,15 +27,9 @@ import { Tex } from "./math.jsx";
 // ============================================================
 // Primal data — defaults
 // ============================================================
-const DEFAULT_C = [3, 5];
-const DEFAULT_A = [
-  [2, 1],
-  [1, 3],
-];
-const DEFAULT_B = [8, 6];
-// constraintTypes[i] in {"<=", "=", ">="}
-// varForms[j]      in {">=0", "free", "<=0"}
-const DEFAULT_CONS_TYPES = ["<=", "<="];
+import {bakery} from "./src/models";
+const {c:DEFAULT_C,A:DEFAULT_A,b:DEFAULT_B}=bakery;
+const DEFAULT_CONS_TYPES = DEFAULT_B.map(()=>"<=");
 const DEFAULT_VAR_FORMS = [">=0", ">=0"];
 
 // ============================================================
@@ -151,7 +145,7 @@ export default function DualConstructionDemo() {
         Primal → Dual Construction
       </h1>
       <p style={{ color: "#666", marginBottom: 18, maxWidth: 880 }}>
-        Build the dual of any LP step by step. At each stage, the rules of
+        Start with the small bakery from §9.1.1. Try changing a nonnegative variable to free. Its dual constraint becomes an equality (§12.3). At each stage, the rules of
         primal-dual correspondence are applied one at a time — transpose,
         swap, flip, then sign-rules per constraint and per variable. Toggle
         any constraint type or variable sign to see the dual reshape.

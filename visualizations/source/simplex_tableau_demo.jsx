@@ -1,3 +1,5 @@
+import {activate} from "./src/activate";
+import {bakery,optimalRow,tied} from "./src/models";
 import React, { useState, useMemo } from "react";
 import { Terminal, RotateCcw, Download, AlertTriangle } from "lucide-react";
 import { Tex } from "./math.jsx";
@@ -21,28 +23,14 @@ import { Tex } from "./math.jsx";
    ============================================================ */
 
 // ============================================================
-// Default problem
-//   max  3 x1 + 5 x2
-//   s.t. 2 x1 + x2  <= 8
-//        x1 + 3 x2  <= 6
-//        x1, x2 >= 0
-// Optimal: (x1, x2) = (3.6, 0.8), z = 14.8
-// ============================================================
-const DEFAULT_C = [3, 5];
-const DEFAULT_A = [
-  [2, 1],
-  [1, 3],
-];
-const DEFAULT_B = [8, 6];
-
-// ============================================================
+const {c:DEFAULT_C,A:DEFAULT_A,b:DEFAULT_B}=bakery;
 // Preset LPs
 // ============================================================
-const PRESETS = [
+const PRESETS = [bakery,
   {
     key: "wood_labor",
     name: "Wood & Labor (2D classic)",
-    blurb: "The standard textbook starter. Two products, two resources, two ≤-constraints. Optimum at (3.6, 0.8), z* = 14.8.",
+    blurb: "Extra practice. Two products, two resources, two ≤-constraints. Optimum at (3.6, 0.8), z* = 14.8.",
     c: [3, 5], A: [[2, 1], [1, 3]], b: [8, 6],
   },
   {
@@ -52,16 +40,10 @@ const PRESETS = [
     c: [5, 4, 3], A: [[2, 3, 1], [4, 1, 2], [3, 4, 2]], b: [5, 11, 8],
   },
   {
-    key: "diet_small",
-    name: "Diet — minimize cost",
-    blurb: "Two foods, two nutrient floors. Re-cast as a max problem: max -(cost) so the canonical-form simplex still applies. Showcases how a min-LP becomes a max-LP with negated coefficients.",
-    c: [-2, -3], A: [[1, 2], [3, 1]], b: [4, 5],
-  },
-  {
     key: "lazy_constraint",
     name: "One slack stays in the basis",
     blurb: "The second constraint has plenty of slack. At the optimum its slack variable s₂ stays basic — meaning π₂ = 0 (no shadow price) and the constraint isn't binding.",
-    c: [3, 2], A: [[2, 1], [1, 4]], b: [10, 20],
+    c: [3, 2], A: [[2, 1], [1, 4]], b: [10, 45],
   },
   {
     key: "degenerate_2d",
@@ -101,7 +83,7 @@ function buildInitialTableau(c, A, b) {
     T[i][n + i] = 1; // slack
     T[i][totalCols - 1] = b[i];
   }
-  for (let j = 0; j < n; j++) T[m][j] = -c[j]; // negative reduced costs of decision vars
+  for (let j = 0; j < n; j++) T[m][j] = -c[j]; // negative z-row entries of decision vars
   // Slack reduced costs are 0 (basic in initial tableau).
   // Initial basis: the slacks.
   const basis = [];
@@ -147,11 +129,8 @@ function reducedCosts(T, m) {
   return T[m]; // last row
 }
 
-function isOptimal(T, m, n) {
-  for (let j = 0; j < n; j++) if (T[m][j] < -1e-9) return false;
-  // Slack columns may also have negative reduced costs (bland's rule etc),
-  // but for max problems with c>=0 and standard form they won't.
-  return true;
+function isOptimal(T,m) {
+  return optimalRow(T,m);
 }
 
 function variableLabel(idx, n) {
@@ -198,7 +177,7 @@ export default function SimplexTableauDemo() {
   // Pivot log: parallel to history; entry i records the pivot taken between
   // history[i] and history[i+1].
   const [pivotLog, setPivotLog] = useState([]);
-  const cur = history[stepIdx];
+  const cur = history[stepIdx].n === c.length && history[stepIdx].m === b.length ? history[stepIdx] : initial;
   const { T, basis, n, m } = cur;
 
   // When LP changes, rebuild the initial tableau and clear history
@@ -219,7 +198,7 @@ export default function SimplexTableauDemo() {
   const [lastPivot, setLastPivot] = useState(null);
 
   // Whenever the LP coefficients change, reset history to the new initial.
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     setHistory([initial]);
     setStepIdx(0);
     setHoverCol(null);
@@ -229,10 +208,10 @@ export default function SimplexTableauDemo() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial]);
 
-  const optimal = isOptimal(T, m, n);
+  const optimal = isOptimal(T, m, n) && b.every(v=>v>=0);
   const rcosts = reducedCosts(T, m);
 
-  // Suggested entering column (most-negative reduced cost) & leaving row
+  // Suggested entering column (most-negative z-row entry) & leaving row
   const suggestedCol = useMemo(() => {
     let bestJ = -1, bestVal = -1e-9;
     for (let j = 0; j < n + m; j++) {
@@ -273,13 +252,14 @@ export default function SimplexTableauDemo() {
   }
 
   function handleColumnClick(j) {
+    if(b.some(v=>v<0))return;
     if (j >= n + m) return;
     if (rcosts[j] >= -1e-9) {
-      // ALWAYS warn — picking a column with non-negative reduced cost can't improve.
+      // ALWAYS warn — picking a column with non-negative z-row entry can't improve.
       setFeedback({
         ok: false,
         severity: "warn",
-        msg: `Column ${variableLabel(j, n)} has reduced cost ${rcosts[j].toFixed(2)} ≥ 0 — picking it would NOT improve the objective. Pick a column with a negative reduced cost (red).`,
+        msg: `Column ${variableLabel(j, n)} has z-row entry ${rcosts[j].toFixed(2)} ≥ 0 — picking it would NOT improve the objective. Pick a column with a negative z-row entry (red).`,
       });
       return;
     }
@@ -287,13 +267,13 @@ export default function SimplexTableauDemo() {
       if (j === suggestedCol)
         setFeedback({
           ok: true,
-          msg: `Correct! ${variableLabel(j, n)} has the most-negative reduced cost (${rcosts[j].toFixed(2)}). Now pick the leaving row.`,
+          msg: `Correct! ${variableLabel(j, n)} has the most-negative z-row entry (${rcosts[j].toFixed(2)}). Now pick the leaving row.`,
         });
       else {
         const dantzig = variableLabel(suggestedCol, n);
         setFeedback({
           ok: true,
-          msg: `${variableLabel(j, n)} is valid (reduced cost ${rcosts[j].toFixed(2)}), but Dantzig's rule prefers the most-negative: ${dantzig}.`,
+          msg: `${variableLabel(j, n)} is valid (z-row entry ${rcosts[j].toFixed(2)}), but Dantzig's rule prefers the most-negative: ${dantzig}.`,
         });
       }
     } else {
@@ -304,7 +284,7 @@ export default function SimplexTableauDemo() {
 
   function handleRowClick(i) {
     if (hoverCol === null) return;
-    const { minRow } = ratioTest(T, m, hoverCol);
+    const { minRow,ratios } = ratioTest(T, m, hoverCol);
     if (T[i][hoverCol] <= 1e-9) {
       // ALWAYS warn on invalid pivot — would unbound or give nonsense.
       setFeedback({
@@ -314,7 +294,7 @@ export default function SimplexTableauDemo() {
       });
       return;
     }
-    if (i !== minRow) {
+    if (!tied(ratios,i,minRow)) {
       // ALWAYS warn — picking a non-min-ratio row gives negative RHS in some basic var.
       setFeedback({
         ok: false,
@@ -366,7 +346,7 @@ export default function SimplexTableauDemo() {
       lines.push("");
     });
 
-    if (isOptimal(history[history.length - 1].T, m, n)) {
+    if (optimal) {
       const fin = history[history.length - 1];
       lines.push(`## Optimal`);
       lines.push("");
@@ -397,7 +377,7 @@ export default function SimplexTableauDemo() {
       </h1>
       <p style={{ color: "#666", marginBottom: 18, maxWidth: 880 }}>
         A practice tool for simplex pivoting. Click any column with a
-        negative reduced cost to enter it into the basis; the ratio test
+        negative z-row entry to enter it into the basis; the ratio test
         highlights the eligible leaving rows. Click one to pivot — the
         feasible-region plot's highlighted vertex jumps to the new basic
         feasible solution. Toggle <i>practice mode</i> to get feedback
@@ -490,7 +470,7 @@ export default function SimplexTableauDemo() {
             suggestedRow={suggestedRow}
             practiceMode={practiceMode}
           />
-          <BasisStatus basis={basis} T={T} n={n} m={m} optimal={optimal} />
+          {b.some(v=>v<0) ? <p role="alert">Negative RHS. The slack basis is infeasible. Start with Phase I.</p> : hoverCol!=null && rcosts[hoverCol]<0 && ratioTest(T,m,hoverCol).minRow<0 ? <p role="alert">Unbounded. No basic variable limits this improving direction.</p> : <BasisStatus basis={basis} T={T} n={n} m={m} optimal={optimal} />}
         </div>
         <div>
           <FeasibleRegionPlot T={T} basis={basis} n={n} m={m} A={A} b={b} />
@@ -674,7 +654,7 @@ function FormulaPanel({ c, A, b, n, m }) {
           <div style={{ fontSize: 11, fontFamily: "monospace", color: "#888", letterSpacing: "0.14em", textTransform: "uppercase", marginBottom: 4 }}>3. Tableau structure</div>
           <Tex block>{`\\begin{array}{c|${"c".repeat(n + m)}|c} \\text{basis} & ${Array.from({length: n}, (_, j) => `x_${j+1}`).join(" & ")} & ${Array.from({length: m}, (_, j) => `s_${j+1}`).join(" & ")} & b \\\\ \\hline z & ${Array.from({length: n}, (_, j) => `-c_${j+1}`).join(" & ")} & ${"0 & ".repeat(m).slice(0, -3)} & 0 \\\\ \\hline s_1 & ${Array.from({length: n}, () => "*").join(" & ")} & ${Array.from({length: m}, (_, j) => j === 0 ? "1" : "0").join(" & ")} & b_1 \\\\ \\vdots \\end{array}`}</Tex>
           <div style={{ fontSize: 12, color: "#555", marginTop: 4, lineHeight: 1.5 }}>
-            <b>z-row</b> (top): negative objective coefficients on x-columns; zeros on slack columns; objective value on right. <b>Constraint rows</b>: original A on x-columns; identity on slack columns; b on right. The <b>basis</b> column lists which variables currently take value &gt; 0 (initially the slacks).
+            <b>z-row</b> (top): negative objective coefficients on x-columns; zeros on slack columns; objective value on right. <b>Constraint rows</b>: original A on x-columns; identity on slack columns; b on right. The <b>basis</b> column lists basic variables (initially the slacks). A basic variable can be zero.
           </div>
         </div>
       </div>
@@ -711,7 +691,7 @@ function Tableau({ T, basis, n, m, hoverCol, onColumnClick, onRowClick, optimal,
               return (
                 <th
                   key={j}
-                  onClick={() => onColumnClick(j)}
+                  {...activate(() => onColumnClick(j))}
                   style={{
                     ...th,
                     cursor: negative ? "pointer" : "default",
@@ -750,12 +730,12 @@ function Tableau({ T, basis, n, m, hoverCol, onColumnClick, onRowClick, optimal,
           {Array.from({ length: m }, (_, i) => {
             const r = ratioInfo?.ratios[i];
             const eligible = r && r.ok;
-            const isMinRatio = r && eligible && i === ratioInfo.minRow;
+            const isMinRatio = r && eligible && tied(ratioInfo.ratios,i,ratioInfo.minRow);
             const rowBg = isMinRatio ? "#e8f5e9" : eligible ? "#fff8e1" : "transparent";
             return (
               <tr
                 key={i}
-                onClick={() => onRowClick(i)}
+                {...activate(() => onRowClick(i))}
                 style={{
                   background: rowBg,
                   cursor: hoverCol !== null ? "pointer" : "default",
@@ -791,7 +771,7 @@ function Tableau({ T, basis, n, m, hoverCol, onColumnClick, onRowClick, optimal,
         </tbody>
       </table>
       <div style={{ marginTop: 8, fontSize: 12, color: "#555" }}>
-        z-row shows negative reduced costs (column j with{" "}
+        z-row shows the negatives of the reduced costs (column j with{" "}
         <Tex>{`-c_j + c_B^T B^{-1} A_j`}</Tex>). A negative entry means
         the corresponding variable would improve the objective if it
         entered the basis.
@@ -843,14 +823,14 @@ function BasisStatus({ basis, T, n, m, optimal }) {
                 style={{
                   padding: "2px 6px",
                   textAlign: "right",
-                  color: x[j] > 1e-9 ? "#c8311c" : "#888",
-                  fontWeight: x[j] > 1e-9 ? 700 : 400,
+                  color: basis.includes(j) ? "#c8311c" : "#888",
+                  fontWeight: basis.includes(j) ? 700 : 400,
                 }}
               >
                 {fmt(x[j])}
               </td>
               <td style={{ padding: "2px 6px", color: "#666", fontStyle: "italic" }}>
-                {x[j] > 1e-9 ? "(basic)" : "(non-basic)"}
+                {basis.includes(j) ? "(basic)" : "(non-basic)"}
               </td>
             </tr>
           ))}
@@ -1202,59 +1182,14 @@ function solve3x3(M, r) {
 // Sensitivity & duality panel (only when optimal)
 // ============================================================
 function SensitivityPanel({ T, basis, n, m, A, b, c }) {
-  const totalCols = T[0].length;
-  // Dual values are reduced costs of the slack variables (with sign convention).
-  // In the canonical 'min cz, Ax = b, x>=0' form with slacks added, the
-  // optimal dual for constraint i is the z-row entry of the slack column.
-  const pi = [];
-  for (let i = 0; i < m; i++) pi.push(T[m][n + i]);
-  // Reduced costs of original variables
-  const rc = [];
-  for (let j = 0; j < n; j++) rc.push(T[m][j]);
-
-  return (
-    <div style={{ ...panel, marginTop: 12, background: "#fff8e1", borderColor: "#f5d68d" }}>
-      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>
-        Optimal — read off duality + sensitivity from the tableau
-      </div>
-      <table style={{ width: "100%", fontFamily: "monospace", fontSize: 13, borderCollapse: "collapse" }}>
-        <tbody>
-          <tr style={{ borderBottom: "1px solid #ccc" }}>
-            <td style={{ padding: 4, color: "#555" }}>shadow price π₁ (constraint 1)</td>
-            <td style={{ padding: 4, textAlign: "right", color: "#0b3da0", fontWeight: 700 }}>{pi[0].toFixed(4)}</td>
-          </tr>
-          <tr style={{ borderBottom: "1px solid #ccc" }}>
-            <td style={{ padding: 4, color: "#555" }}>shadow price π₂ (constraint 2)</td>
-            <td style={{ padding: 4, textAlign: "right", color: "#7a3da0", fontWeight: 700 }}>{pi[1].toFixed(4)}</td>
-          </tr>
-          <tr>
-            <td style={{ padding: 4, color: "#555" }}>reduced cost (x₁)</td>
-            <td style={{ padding: 4, textAlign: "right" }}>{rc[0].toFixed(4)}</td>
-          </tr>
-          <tr>
-            <td style={{ padding: 4, color: "#555" }}>reduced cost (x₂)</td>
-            <td style={{ padding: 4, textAlign: "right" }}>{rc[1].toFixed(4)}</td>
-          </tr>
-          <tr style={{ borderTop: "2px solid #444" }}>
-            <td style={{ padding: 4 }}>
-              dual obj <Tex>{`b^T \\pi`}</Tex>
-            </td>
-            <td style={{ padding: 4, textAlign: "right", fontWeight: 700, color: "#c8311c" }}>
-              {(b[0] * pi[0] + b[1] * pi[1]).toFixed(4)}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <div style={{ marginTop: 8, fontSize: 13, color: "#3d2f00", lineHeight: 1.5 }}>
-        The slack-column entries of the z-row ARE the optimal dual values
-        — that's how simplex solvers extract <Tex>{`\\pi`}</Tex> for free.
-        Strong duality: primal obj = dual obj at optimum (verify above).
-      </div>
-    </div>
-  );
+  const prices=T[m].slice(n,n+m);
+  return <section className="guide"><b>Optimal basis · prices and reduced costs</b>
+    {prices.map((v,i)=><p key={i}>Shadow price π{i+1} = {fmt(v)}</p>)}
+    {c.map((_,j)=><p key={j}>Reduced cost (x{j+1}) = {fmt(-T[m][j])}</p>)}
+    <strong>Dual objective = {fmt(prices.reduce((s,v,i)=>s+v*b[i],0))}</strong>
+  </section>;
 }
 
-// ============================================================
 // Pivot algebra panel — shows the elementary row operations
 // performed during the most recent pivot, written out in TeX.
 // ============================================================
@@ -1346,8 +1281,8 @@ function PivotRulesPanel() {
         <div>
           <b>Entering variable (column):</b>
           <ul style={{ paddingLeft: 22, margin: "4px 0", lineHeight: 1.6 }}>
-            <li><b>Dantzig:</b> most-negative reduced cost (default — fast to compute, few iterations).</li>
-            <li><b>Bland's rule:</b> smallest-index column with negative reduced cost (anti-cycling).</li>
+            <li><b>Dantzig:</b> most-negative z-row entry (default — fast to compute, few iterations).</li>
+            <li><b>Bland's rule:</b> smallest-index column with negative z-row entry (anti-cycling).</li>
             <li><b>Steepest edge:</b> normalize reduced cost by direction-norm (fewer iters, expensive per-step).</li>
             <li><b>Devex:</b> approximation of steepest edge (the default in CPLEX/Gurobi).</li>
           </ul>
