@@ -409,16 +409,16 @@ When you call a solver such as CBC, Gurobi, HiGHS, or CPLEX on an integer progra
 
 \subsection{The gap: how a solver knows how close it is}
 
-At any moment during the search, the solver holds two numbers (for a maximization problem):
+For maximization, track two quantities during the search.
 \begin{itemize}
-\item the \textbf{incumbent} $z_{\text{inc}}$: the value of the best integer feasible solution found so far, a \emph{lower} bound on $z^*_{IP}$;
-\item the \textbf{best bound} $z_{\text{bnd}}$: the largest LP relaxation value over all open nodes, an \emph{upper} bound on $z^*_{IP}$.
+\item The \textbf{incumbent} $z_{\text{inc}}$ is the best feasible integer objective found so far. It gives a lower bound once a feasible solution is known.
+\item The \textbf{best bound} $z_{\text{bnd}}$ is the maximum of the available upper bounds on open nodes and the incumbent value, if one exists. Once all nodes are fathomed, an existing incumbent is optimal and the bound equals its value.
 \end{itemize}
-The truth is sandwiched: $z_{\text{inc}} \leq z^*_{IP} \leq z_{\text{bnd}}$.  The advertised \emph{optimality gap} is the relative width of that sandwich,
+Before the first feasible solution, show a dash for the incumbent and gap. Once an incumbent exists, $z_{\text{inc}}\le z^*_{IP}\le z_{\text{bnd}}$. The absolute gap is $z_{\text{bnd}}-z_{\text{inc}}$. If the incumbent is zero and the bound is five, report an absolute gap of five. If both are zero, optimality is proved. For a nonzero incumbent the relative gap is
 \[
-\text{gap} \;=\; \frac{z_{\text{bnd}} - z_{\text{inc}}}{|z_{\text{inc}}|},
+\text{gap}=\frac{z_{\text{bnd}}-z_{\text{inc}}}{|z_{\text{inc}}|}.
 \]
-and the solver stops and prints ``optimal'' when the gap reaches zero (in practice, when it drops below a small tolerance such as $0.01\%$).  This is worth pausing on: the solver almost never proves optimality by finding a better solution.  It proves optimality by driving the \emph{bound} down to meet a solution it may have found long before.
+A zero absolute gap proves optimality. A solver can also stop within a requested tolerance, such as a relative gap of $0.01\%$. Often the final work is tightening the bound on a solution found much earlier.
 
 Here is a stylized progress log of the kind Gurobi or CBC prints:
 

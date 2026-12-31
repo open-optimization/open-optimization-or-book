@@ -1023,7 +1023,7 @@ If $\delta = 0$, the constraint forces at least $11$ students; equivalently (by 
 
 
 \begin{general}{If inequality, then indicator}{}
-We let $m$ be a lower bound on the quantity $a^\top x - b$ and we let $\epsilon$ be a tiny number that is an error bound in verifying if an inequality is violated.  \textbf{If the data $a,b$ are integer and $x$ is an integer, then we can take $\epsilon = 1$.}
+Let $r=a^\top x-b$ and let $m$ be a lower bound on $r$. Assume a known gap $\epsilon>0$ such that every attainable $r>0$ satisfies $r\ge\epsilon$. For integer $a,b,x$ we can take $\epsilon=1$.
 
 Now
 \begin{equation}
@@ -1069,8 +1069,15 @@ Since $a^\top x - b - m \geq 0$ and $\epsilon > 0$, the only feasible choice is 
 Case 2:  Suppose $a^\top x > b$.  By the choice of $\epsilon$, this implies $a^\top x - b \geq \epsilon$, so the inequality holds with $\delta = 0$.  Since also $a^\top x - b \geq m$, it holds with $\delta = 1$ as well.  Thus both choices of $\delta$ are feasible, as they should be.
 \end{proof}
 
-Many other combinations of if then statements are summarized in the following table:
-\begin{table}
+\paragraph{Continuous thresholds.}
+If $r$ varies continuously through zero, there may be no such gap. For the rule $r\le0\Rightarrow\delta=1$, choosing $\epsilon=0.01$ rules out the otherwise allowed pair $(0.005,0)$. If the application permits a buffer, document the policy explicitly. For example, require $\delta=1$ throughout $r<0.01$ and permit either value above or at $0.01$. A solver feasibility tolerance cannot justify this policy.
+
+\begin{learningcheckpoint}[label={lc:threshold}]
+A warehouse flags a shipment when its weight exceeds 10 kg. Can you use $\epsilon=1$ to model the flag exactly if weights are recorded in whole kilograms? What if a shipment can weigh 10.2 kg?
+\end{learningcheckpoint}
+
+The tables below assume a gap on the side used by each implication. For rules triggered by $r\ge0$, every attainable $r<0$ must satisfy $r\le-\epsilon$.
+\begin{table}[H]
 \begin{center}
 \begin{tabular}{|c|c|}
 \hline
@@ -1081,11 +1088,11 @@ If $a^\top x \leq b$, then $\delta = 1$ & $a^\top x \geq b + m \delta + \epsilon
 \hline
 \end{tabular}
 \end{center}
-\caption{Short list: If/then models with a constraint and a binary variable.  Here $M$ and $m$ are upper and lower bounds on $a^\top x - b$ and $\epsilon$ is a small number such that if $a^\top x > b$, then $a^\top x \geq b + \epsilon$.}
+\caption{Short list: If/then models with a constraint and a binary variable.  Here $M$ and $m$ are upper and lower bounds on $a^\top x - b$ and $\epsilon$ is a known gap on the required side of the threshold.}
 \end{table}
 These two implications can be used to derive the following longer list of implications.
 
-\begin{table}
+\begin{table}[H]
 \begin{center}
 \begin{tabular}{|c|c|}
 \hline
@@ -1102,9 +1109,9 @@ If $a^\top x \geq b$, then $\delta = 0$ & $a^\top x \leq b + M (1-\delta) - \eps
 \hline
 \end{tabular}
 \end{center}
-\caption{Long list: If/then models with a constraint and a binary variable.  Here $M$ and $m$ are upper and lower bounds on $a^\top x - b$ and $\epsilon$ is a small number such that if $a^\top x > b$, then $a^\top x \geq b + \epsilon$.}
+\caption{Long list: If/then models with a constraint and a binary variable.  Here $M$ and $m$ are upper and lower bounds on $a^\top x - b$ and $\epsilon$ is a known gap on the required side of the threshold.}
 \end{table}
-Lastly, if you insist on having exact correspondence, that is, ``$\delta = 0 $ if and only if $a^\top x \leq b$'' you can simply include both constraints for ``if $\delta = 0 $, then $a^\top x \leq b$'' and ``if $a^\top x \leq b$, then $\delta = 0 $''.  Although many problems may be phrased in a way that suggests you need ``if and only if'', it is often not necessary to use both constraints due to the objectives in the problem that naturally prevent one of these from happening.  
+For exact correspondence $\delta=0\iff a^\top x\le b$, combine both directions only when the required positive gap exists. Otherwise the pair of constraints excludes every point with $0<r<\epsilon$. Sometimes one implication suffices for the optimization goal.
 
 For example, if we want to add a binary variable $\delta$ that means
 $$
@@ -1113,7 +1120,7 @@ $$
 \delta = 1  \text{ Otherwise}
 \end{cases}
 $$
-If $\delta = 1$ does not affect the rest of the optimization problem, then adding the constraint regarding $\delta = 1$ is not necessary.  Hence, typically, in this scenario, we only need to add the constraint $a^\top x \leq b + M \delta$.
+If a positive fixed cost penalizes $\delta=1$ in a minimization problem and setting $\delta=0$ affects no other condition, the optimizer chooses zero whenever possible. Without that incentive the one-way implication alone allows either value when $a^\top x\le b$.
 
 \subsection{Multi Term Disjunction with application to 2D packing}
 \label{subsec:multi-term-disjunction}
@@ -1809,6 +1816,10 @@ In this variation, each job visits its listed machines in sequence: most jobs re
 %\end{verbatim}
 
 We leave this as an exercise for the reader to model and solve.
+
+\begin{learningcheckpoint}[label={lc:schedule-order}]
+Jobs A and B require 3 and 2 hours on one machine. A proposed model imposes only $s_B\ge s_A+3-My$, with $y$ binary and $M$ large enough to deactivate the inequality. Can both jobs start at zero? Add the missing inequality to prevent overlap.
+\end{learningcheckpoint}
 
 % ============================================================================
 % The following sections (QAP, GAP, Other material) are covered in Book 2.

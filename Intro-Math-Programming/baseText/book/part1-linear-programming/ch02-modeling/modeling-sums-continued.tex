@@ -490,15 +490,7 @@ $$
 \end{aligned}
 $$
 
-\vspace{0.5em}
-\noindent This model helps the airline determine how to assign passengers to flight legs in a way that makes maximum use of the network’s available capacity. It is especially useful during disruption scenarios like:
-\begin{itemize}
-    \item severe weather cancellations,
-    \item emergency rerouting due to maintenance issues,
-    \item high-demand events requiring temporary overflow routing.
-\end{itemize}
-
-The same framework can be extended to include priorities, time windows, or rebooking costs.
+The airline can reroute passengers during cancellations, maintenance delays or spikes in demand. To compare recovery plans, extend the model with passenger priorities, time windows or rebooking costs.
 \end{examplewithallcode}
 
 The solution is shown here in bold values on the graph.  There is a total flow of 12.
@@ -573,14 +565,13 @@ The maximum flow problem can be written mathematically in the following way.\\
 The network flow problem can be formulated as a linear programming problem as follows:
 
 \begin{align*}
-\max \quad & \sum_{j:(s, j) \in A} x_{sj} \\
+\max \quad & \sum_{j:(s,j)\in A}x_{sj} - \sum_{i:(i,s)\in A}x_{is} \\
 \st        & \sum_{i:(i, k) \in A} x_{ik} - \sum_{j:(k, j) \in A} x_{kj} = 0 &&\quad \text{for all } k \in V \setminus \{s, t\} \\
-%& \sum_{j:(s, j) \in A} x_{sj} - \sum_{j:(j, s) \in A} x_{js} = \sum_{j:(j, t) \in A} x_{jt} - \sum_{j:(t, j) \in A} x_{tj} \\
 & 0 \leq x_{ij} \leq u_{ij} &&\quad \text{for all } (i, j) \in A
 \end{align*}
 
 \modelhead{Objective}
-- The objective is to maximize the total flow from the source node \( s \) to the sink node \( t \).
+Measure \emph{net} flow leaving $s$. By conservation at intermediate nodes, this equals net flow into $t$. In the airline network no arc enters $s$, so counting departures suffices. With capacities $10,10,1$ on $s\to a$, $a\to s$, and $s\to t$, saturating all arcs gives 11 departures but only $11-10=1$ delivery.
 
 \modelhead{Constraints}
 - Flow Balance: The first set of constraints ensures that the flow into each node is equal to the flow out of the node, except for the source and sink nodes.
@@ -610,7 +601,6 @@ For this particular problem, we can think of a dual as a \emph{cut} in the graph
     \draw[->] (s) -- (c) node[midway, above, text=orange] {8};
     \draw[->] (s) -- (b) node[midway, below, text=orange] {2};
     \draw[->] (a) -- (c) node[midway, above, text=orange] {5};
-    \draw[->] (a) -- (d) node[ midway, above, text=orange] {2};
 \draw[->] (a) -- (d) node[midway, above] {
     \tikz[baseline]{
         \node[draw=red, fill=gray!20, circle, inner sep=1pt, text = orange] {\textbf{2}};
@@ -631,22 +621,19 @@ For this particular problem, we can think of a dual as a \emph{cut} in the graph
         \node[draw=red, fill=gray!20, circle, inner sep=1pt, text = orange] {\textbf{5}};
     }
 };
-    \draw[->] (c) -- (d) node[midway, above, text=orange] {1};
-    \draw[->] (c) -- (t) node[midway, above, text=orange] {4};
     \draw[->] (c) -- (e) node[midway, below, text=orange] {6};
     \draw[->] (b) -- (c) node[midway, above, text=orange] {6};
     \draw[->] (b) -- (e) node[midway, below, text=orange] {9};
     \draw[->] (d) -- (t) node[midway, above, text=orange] {7};
-    \draw[->] (e) -- (t) node[midway, above, text=orange] {5};
 
 \end{tikzpicture}
 \end{center}
-The selected arcs are a cut that separates $s$ from $t$.  The sum of their weights is $2 + 1 + 4 + 5 = 12$, which implies that there is not a flow more than 12 units from $s$ to $t$.
+Take the source side $S=\{s,a,b,c,e\}$. The arcs from $S$ to its complement are $a\to d$, $c\to d$, $c\to t$ and $e\to t$. Their capacities sum to $2+1+4+5=12$. The flow of 12 shown earlier attains this upper bound and is therefore optimal.
 
 This bound is a form of \emph{duality}.  We will explore the concept more in later chapters.  This duality is captured in the following theorem.
 
 \begin{theorem}{}
-The maximum flow amount is equal to the size of the minimum cut.
+The maximum net flow from $s$ to $t$ equals the minimum cut capacity. For a cut with $s\in S$ and $t\notin S$, its capacity is the sum of capacities of arcs leaving $S$.
 \end{theorem}
 
 %
@@ -792,7 +779,7 @@ A common alternative formulation of the multi-commodity flow problem expresses e
 
 \paragraph{Problem Definition}
 Given a flow network \(G(V,E)\), where each edge \((u,v) \in E\) has capacity \(c(u,v)\), suppose there are \(k\) commodities
-\(K_1,K_2,\dots,K_k\), defined by \(K_i=(s_i,t_i,d_i)\), where \(s_i\) and \(t_i\) are the \textbf{source} and \textbf{sink} of commodity \(i\), and \(d_i\) is its demand. The variable \(f_i(u,v)\) denotes the fraction of commodity \(i\) routed along edge \((u,v)\); we take \(f_i(u,v) \in [0,1]\) when flow may be split among multiple paths, and \(f_i(u,v) \in \{0,1\}\) when each commodity must follow a single path (``single path routing''). The problem is to find an assignment of all flow variables that satisfies the following four conditions.
+\(K_1,K_2,\dots,K_k\), defined by \(K_i=(s_i,t_i,d_i)\), where \(s_i\) and \(t_i\) are the \textbf{source} and \textbf{sink} of commodity \(i\), and \(d_i\) is its demand. The variable \(f_i(u,v)\) denotes the fraction of commodity \(i\) routed along edge \((u,v)\); we take \(f_i(u,v) \in [0,1]\) when flow may be split among multiple paths, and \(f_i(u,v) \in \{0,1\}\) when each commodity must follow a single path (``single path routing''). A binary unit flow may also contain directed cycles. Removing them leaves a single path and frees capacity. Strictly positive costs rule out cycles in a minimum-cost solution. In the following balances set $f_i(u,v)=0$ for absent arcs.
 
 \textbf{(1) Link capacity.} The total flow routed over any link, weighted by demands, does not exceed the link's capacity:
 \[
@@ -815,11 +802,20 @@ Given a flow network \(G(V,E)\), where each edge \((u,v) \in E\) has capacity \(
 \]
 
 \paragraph{Corresponding optimization problems.}
-Three natural objective functions can be paired with the constraints above:
+Consider two objectives for fixed demands and a third model for variable throughput.
 \begin{itemize}
-\item \textbf{Load balancing} minimizes the variation in link utilization \(U(u,v) = \tfrac{\sum_{i=1}^{k} f_i(u,v) \cdot d_i}{c(u,v)}\); a common linearization is to minimize the maximum utilization \(U_{\max}\) subject to \(U_{\max} \geq U(u,v)\) for every arc.
+\item \textbf{Load balancing.} One criterion minimizes peak utilization. For arcs of positive capacity impose $\sum_i d_i f_i(u,v)\le U_{\max}c(u,v)$ and minimize $U_{\max}$. This differs from minimizing the range. For instance, $(0.6,0.1)$ has a lower peak than $(0.7,0.7)$ but a larger range.
 \item \textbf{Minimum cost multi-commodity flow} attaches a per-unit cost \(a(u,v)\) to each arc and minimizes \(\sum_{(u,v)\in E} a(u,v) \sum_{i=1}^{k} f_i(u,v) \cdot d_i\).
-\item \textbf{Maximum multi-commodity flow} leaves the demands \(d_i\) variable and maximizes the total throughput \(\sum_{i=1}^{k} d_i\).
+\item \textbf{Maximum throughput.} If $d_i$ varies, $d_i f_i(u,v)$ multiplies two decision variables. For splittable flow use quantities $q_i(u,v)\ge0$ and delivered amounts $d_i\ge0$. Maximize $\sum_i d_i$ subject to
+\[
+\begin{aligned}
+\sum_i q_i(u,v)&\le c(u,v) && ((u,v)\in E),\\
+\sum_{w:(u,w)\in E}q_i(u,w)-\sum_{w:(w,u)\in E}q_i(w,u)
+&=\begin{cases}d_i&u=s_i,\\-d_i&u=t_i,\\0&\text{otherwise}\end{cases}
+&& (i=1,\ldots,k,\ u\in V).
+\end{aligned}
+\]
+If customers request at most $D_i$ units, add $d_i\le D_i$. All these constraints are linear.
 \end{itemize}
 
 \paragraph{Relation to other problems.}

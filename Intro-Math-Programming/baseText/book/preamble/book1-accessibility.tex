@@ -43,3 +43,26 @@
   \makeatother
   \captionsetup[figure]{labelformat=bookfig}
 \fi
+
+% Zero-width markers inside tabular boxes travel with the table, even in floats.
+% The array environment is also used for matrices, so exclude math columns.
+\ifdefined\pdfliteral
+\makeatletter
+\protected\def\BookMark#1{\pdfliteral page{/Book#1 MP}}
+\patchcmd{\@tabular}{\hbox\bgroup}{\hbox\bgroup\BookMark{Table}}{}{\PackageError{book1}{Missing tabular start}{}}
+\patchcmd{\endtabular}{\egroup}{\BookMark{EndTable}\egroup}{}{\PackageError{book1}{Missing tabular end}{}}
+\expandafter\let\csname endtabular*\endcsname\endtabular
+\protected\def\BookCell#1{\ifx\d@llarbegin\begingroup\BookMark{#1}\fi}
+\pretocmd{\@arstrut}{\BookCell{Row}}{}{}
+\pretocmd{\insert@column}{\BookCell{Cell}}{}{}
+\apptocmd{\insert@column}{\BookCell{EndCell}}{}{}
+\ifdefined\insert@pcolumn
+  \pretocmd{\insert@pcolumn}{\BookCell{Cell}}{}{}
+  \apptocmd{\insert@pcolumn}{\BookCell{EndCell}}{}{}
+\fi
+\newcommand{\BookDisplayHooks}[1]{%
+  \AddToHook{env/#1/before}{\BookMark{Math}}%
+  \AddToHook{env/#1/after}{\BookMark{EndMath}}}
+\forcsvlist{\BookDisplayHooks}{equation,equation*,align,align*,alignat,alignat*,gather,gather*,multline,multline*,displaymath}
+\makeatother
+\fi

@@ -7,11 +7,6 @@ if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|undefined references|
   exit 1
 fi
 echo "Book 1 compiled with no unresolved references or duplicate PDF destinations."
-# The base PDF is also buildable with latexmk alone. Use a Python
-# environment with pypdf 6 and openpyxl 3 for the structure pass.
+# The release build requires the structure pass. Use latexmk alone for drafts.
 python_bin="${PYTHON:-python3}"
-if "$python_bin" -c 'import pypdf, openpyxl' 2>/dev/null; then
-  "$python_bin" tag-book1.py
-else
-  echo "Structure pass skipped. Install pypdf 6 and openpyxl 3 to add PDF tags." >&2
-fi
+"$python_bin" tag-book1.py

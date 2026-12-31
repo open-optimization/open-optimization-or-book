@@ -303,7 +303,7 @@ $k$ & $x_1^{(k)}$ & $x_2^{(k)}$ & $f(\x^{(k)})$ \\
 \end{itemize}
 Practical implementations either tune $\alpha$ by trial (watching whether the objective decreases), shrink it over time, or adapt it automatically; Book~2 develops these \emph{line search} strategies carefully. For this chapter, ``pick a modest $\alpha$ and verify $f$ is decreasing'' is an honest summary of what practitioners do first.
 
-For convex functions, gradient descent with a suitable step size provably converges to a global minimizer. For nonconvex functions it converges, at best, to a critical point, which is exactly the marble-in-a-dip caveat of Section~\ref{sec:nlpml-convexity}.
+Convexity alone does not ensure that a minimizer exists. For example, $e^{-x}$ approaches zero as $x$ increases but never attains it. Suppose an unconstrained convex differentiable function attains its minimum and its gradient satisfies $\|\nabla f(x)-\nabla f(y)\|\le L\|x-y\|$ for some $L>0$. Then gradient descent with a fixed step $0<\alpha\le1/L$ converges to a global minimizer. For our quadratic the Hessian has eigenvalues 1 and 3, so $L=3$ works and $0.25<1/3$. For nonconvex functions a stationary point may be a saddle or a nonglobal minimum.
 
 \begin{learningcheckpoint}[label={lc:nlpml-stepsize}]
 In Table~\ref{tab:nlpml-gd-iterates}, roughly what fraction of the remaining distance to $x_1^* = 2$ does each iteration close? Using that observation, estimate how many iterations of a \emph{too-small} step size ($\alpha = 0.02$, which initially closes about $3\%$ of the gap per step) would be needed to get as close as $\alpha = 0.25$ gets in 8 steps. What practical lesson does this comparison teach?
@@ -514,7 +514,7 @@ from scipy.optimize import minimize
 u = np.arange(1, 9);  v = np.array([0,0,0,1,0,1,1,1])
 def nll(beta):
     z = beta[0] + beta[1]*u
-    return np.sum(np.log(1 + np.exp(z)) - v*z)
+    return np.sum(np.logaddexp(0, z) - v*z)
 res = minimize(nll, [0, 0])
 print(res.x)          # [-5.770  1.282]
 \end{lstlisting}
@@ -522,7 +522,7 @@ print(res.x)          # [-5.770  1.282]
 The trained model is $\widehat p(u) = \sigma(-5.770 + 1.282\,u)$, and it rewards interpretation:
 \begin{itemize}
 \item \textbf{Decision boundary.} The model says ``repair more likely than not'' when $\widehat p > 0.5$, i.e.\ when $-5.770 + 1.282u > 0$, i.e.\ when $u > 4.5$ years. That the boundary lands exactly midway through the data (which is symmetric about age $4.5$) is reassuring.
-\item \textbf{Calibrated probabilities.} The model does not just classify; it quantifies. It assigns a $3.9\%$ repair probability to a 2-year-old machine and $96.1\%$ to a 7-year-old one, and it hedges near the boundary ($34.5\%$ at age 4, $65.5\%$ at age 5), exactly where the data are genuinely mixed (the age-4 machine failed while the age-5 machine did not).
+\item \textbf{Fitted probabilities.} The model does not just classify; it quantifies. It assigns a $3.9\%$ repair probability to a 2-year-old machine and $96.1\%$ to a 7-year-old one, and it hedges near the boundary ($34.5\%$ at age 4, $65.5\%$ at age 5), exactly where the data are genuinely mixed (the age-4 machine failed while the age-5 machine did not). Eight training cases cannot establish calibration. Among new machines given a predicted probability near $0.65$, what fraction actually need repairs?
 \item \textbf{The slope has meaning.} Each additional year adds $1.282$ to the log-odds of a repair, multiplying the odds by $e^{1.282} \approx 3.6$.
 \end{itemize}
 Everything here scales up. With $n$ features instead of one, $u$ becomes a vector and $\beta_1$ becomes a vector of weights; the loss keeps the same form, stays convex, and is minimized the same way. Logistic regression with millions of features, trained by gradient methods, is still one of the most deployed classifiers in industry.
@@ -624,9 +624,9 @@ Optimization ideas you now own run through all of it: convexity as the boundary 
 
 \begin{itemize}
 \item A program is \emph{nonlinear} when its objective or constraints curve; economies of scale, portfolio variance, and distances are natural examples that no LP can express.
-\item \emph{Convexity} is the dividing line: for convex problems every local optimum is global (Theorem~\ref{thm:nlpml-local-global}), so derivative-following algorithms are trustworthy.
-\item Unconstrained optima satisfy $\nabla f = \0$; \emph{gradient descent} finds them numerically, with the step size trading off overshoot against crawl.
-\item The \emph{KKT conditions}, stationarity, primal feasibility, dual feasibility, and complementary slackness, characterize constrained optima of convex problems, and the multipliers are \emph{shadow prices}. Applied to an LP, KKT reduces exactly to the optimality conditions of Chapter~\ref{ch:duality}.
+\item \emph{Convexity} is the dividing line: for convex problems every local optimum is global (Theorem~\ref{thm:nlpml-local-global}). Convergence also depends on the algorithm and its assumptions.
+\item At an unconstrained optimum of a differentiable function, $\nabla f = \0$. For gradient descent, a step that is too large can cause divergence, while a small step can slow progress.
+\item The \emph{KKT conditions}, stationarity, primal feasibility, dual feasibility, and complementary slackness, characterize constrained optima of differentiable convex problems under the regularity assumption above. The multipliers act as \emph{shadow prices}. Applied to an LP, KKT reduces exactly to the optimality conditions of Chapter~\ref{ch:duality}.
 \item Machine learning trains models by \emph{empirical risk minimization}: least squares (closed form or gradient descent), logistic regression (convex, solver required), and SVMs (a QP whose KKT multipliers mark the support vectors) are the canonical cases, and modern deep learning is the same framework at massive, nonconvex scale, driven by stochastic gradient descent.
 \end{itemize}
 

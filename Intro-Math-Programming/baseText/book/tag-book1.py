@@ -1,8 +1,8 @@
 """Add PDF structure to pdfTeX output. Requires pypdf 6 and openpyxl 3.
 
 Keep logical headings and figures in content-stream order. Preserve other
-material in reading blocks. Equations and table cells still require manual
-accessibility review. This is not a PDF/UA validator.
+material in reading blocks. The structure pass handles complete display and tabular
+markers. Inline math, split displays and complex headers need manual review. This is not a PDF/UA validator.
 """
 from pathlib import Path
 import re
@@ -91,9 +91,66 @@ def blocks(data, alts, used):
         yield 'P',None,data[pos:]
 
 
+# Process only complete runs within a page and outside headings or figures.
+# A display crossing a page boundary remains in its original reading blocks.
+semantic = re.compile(
+    rb'/BookTable MP(.*?)/BookEndTable MP|'
+    rb'/BookMath MP((?:(?!/Book(?:Table|Math) MP).)*?)/BookEndMath MP', re.S)
+cells = re.compile(rb'/BookCell MP(.*?)/BookEndCell MP', re.S)
+
+
+def marked_blocks(data, alts, used):
+    for tag, alt, content in blocks(data, alts, used):
+        if tag != 'P':
+            yield tag, alt, content
+            continue
+        last = 0
+        for match in semantic.finditer(content):
+            table, formula = match.groups()
+            if table is not None:
+                rows = [list(cells.finditer(row)) for row in table.split(b'/BookRow MP')]
+                rows = [row for row in rows if row]
+                # Exclude single-cell layout boxes.
+                if not rows or sum(map(len, rows)) < 2:
+                    continue
+            yield 'P', None, content[last:match.start()]
+            if formula is not None:
+                yield 'Formula', None, formula
+            else:
+                yield 'Table', None, b''
+                for row in table.split(b'/BookRow MP'):
+                    entries = list(cells.finditer(row))
+                    if entries:
+                        yield 'TR', None, b''
+                    start = 0
+                    for entry in entries:
+                        yield None, None, row[start:entry.start()]
+                        yield 'TD', None, entry[1]
+                        start = entry.end()
+                    yield None, None, row[start:]
+            last = match.end()
+        yield 'P', None, content[last:]
+
+
+def validate(reader):
+    tree = reader.root_object['/StructTreeRoot']
+    tags = set()
+    def visit(obj):
+        role = obj['/S']
+        tags.add(role)
+        if role in ('/Document', '/Table', '/TR'):
+            for child in obj['/K']:
+                visit(child.get_object())
+    visit(tree['/K'])
+    missing = {'/H1', '/Figure', '/Formula', '/Table', '/TR', '/TD'} - tags
+    if missing:
+        raise ValueError(f'Missing PDF structure {missing}. Rebuild with latexmk -g.')
+
+
 def structure(path):
     r=PdfReader(path)
     if '/StructTreeRoot' in r.root_object:
+        validate(r)
         print('PDF already has a structure tree.')
         return
     w=PdfWriter(clone_from=r)
@@ -114,20 +171,29 @@ def structure(path):
         page[Name('/StructParents')]=Num(i)
         data=page['/Contents'].get_data()
         out=bytearray()
-        for tag,alt,content in blocks(data,alts,used):
+        parents_by_tag = {'Document': doc}
+        for tag,alt,content in marked_blocks(data,alts,used):
+            if tag is None:
+                out.extend(content)
+                continue
+            parent = parents_by_tag[{'TR':'Table', 'TD':'TR'}.get(tag, 'Document')]
             if tag=='P' and not re.search(rb'\b(?:BT|Do)\b',content):
                 out.extend(content)
                 continue
             node=Dict({Name('/Type'):Name('/StructElem'),Name('/S'):Name('/'+tag),
-                       Name('/P'):doc,Name('/Pg'):page.indirect_reference,Name('/K'):Num(len(seq))})
+                       Name('/P'):parent,Name('/Pg'):page.indirect_reference,Name('/K'):Num(len(seq))})
             if alt:
                 node[Name('/Alt')]=Text(alt)
             ref=w._add_object(node)
+            parent.get_object()['/K'].append(ref)
+            if tag in ('Table', 'TR'):
+                node[Name('/K')] = Array()
+                parents_by_tag[tag] = ref
+                continue
             out.extend(f'\n/{tag} <</MCID {len(seq)}>> BDC\n'.encode())
             out.extend(content)
             out.extend(b'\nEMC\n')
             seq.append(ref)
-            children.append(ref)
         stream=DecodedStreamObject()
         stream.set_data(bytes(out))
         page.replace_contents(stream.flate_encode())
@@ -136,14 +202,15 @@ def structure(path):
     catalog[Name('/StructTreeRoot')]=tree_ref
     catalog[Name('/MarkInfo')]=Dict({Name('/Marked'):BooleanObject(True)})
     print('Figure descriptions:',len(used),'of',len(alts),'Unmatched:',sorted(set(alts)-used))
-    if not used:
-        raise ValueError('No caption markers. Recompile the source first.')
+    if used != set(alts):
+        raise ValueError('Missing caption markers. Recompile the source first.')
     with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
         output=Path(tmp)/path.name
         w.write(output)
         check=PdfReader(output)
         if len(check.pages)!=len(r.pages) or set(check.named_destinations)!=set(r.named_destinations):
             raise ValueError('Page or destination mismatch')
+        validate(check)
         output.replace(path)
 
 

@@ -6,8 +6,6 @@ BOOKS    := book1-main
 # Append book2-main here when ready:
 # BOOKS  := book1-main book2-main
 
-LATEXMK_FLAGS := -pdf -interaction=nonstopmode -halt-on-error -file-line-error
-
 .PHONY: all check list-products clean $(BOOKS)
 
 all: $(BOOKS)
@@ -16,10 +14,9 @@ all: $(BOOKS)
 	@echo "############################"
 	@$(MAKE) --no-print-directory list-products
 
-# Build a book by name (e.g. `make book1-main`). Run latexmk from inside the
-# book directory so relative \input paths resolve.
-$(BOOKS):
-	cd $(BOOK_DIR) && latexmk $(LATEXMK_FLAGS) $@.tex
+# Release and CI builds include Book 1's structure and reference checks.
+book1-main:
+	bash $(BOOK_DIR)/build-book1.command
 
 # Used by CI to discover artifacts.
 list-products:
