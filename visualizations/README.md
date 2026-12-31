@@ -38,7 +38,7 @@ Direct-link a demo with a hash, e.g.
 
 ```bash
 cd source
-npm install
+npm ci
 npm run build          # writes to source/dist
 rm -rf ../assets
 cp -r dist/assets dist/index.html ..

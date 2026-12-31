@@ -863,7 +863,7 @@ function CriticalChain() {
         <Tex>{String.raw`\;\max_j \sum_k d_{j,k}\;`}</Tex>:{" "}
         the longest job's chain of tasks. Here that's J0 (3+2+2=7), J1
         (2+1+4=7), J2 (4+3=7) — all at most 7. So a NAIVE bound would say{" "}
-        <Tex>{`C_\\max \\ge 7`}</Tex>.
+        <Tex>{`C_{\\max} \\ge 7`}</Tex>.
         <br /><br />
         But machine-disjunction conflicts force waiting time. The chain
         J2.0 (M1, [0,4]) → J0.1 (M1, [4,6]) → J1.2 (M1, [6,10])
