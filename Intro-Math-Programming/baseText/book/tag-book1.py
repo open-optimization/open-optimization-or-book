@@ -37,6 +37,8 @@ def descriptions(aux):
         if number in local or not alt.strip():
             raise ValueError(f'Duplicate or empty description for figure {number}')
         local[number] = alt.strip()
+    # Unnumbered illustrations use their own keys, outside the list of figures.
+    captions.update(k for k in local if k.startswith('art-'))
     if not captions or captions != set(local):
         raise ValueError(f'Figure descriptions missing for {sorted(captions - set(local))}, '
                          f'without captions for {sorted(set(local) - captions)}. '

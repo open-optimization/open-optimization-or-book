@@ -44,15 +44,11 @@ In optimization, we follow a similar process of assigning variables and writing 
 
 \section{Introductory LP Example}
 \label{sec:lp-intro-example}
-We begin with a simple example.
-\begin{examplewithallcode}{Screen Printing Shop}%
-{https://github.com/open-optimization/open-optimization-or-examples/blob/master/linear-programming/screen_printing/screen_printing.xlsx}%
-{https://github.com/open-optimization/open-optimization-or-examples/blob/master/linear-programming/screen_printing/screen_printing_pulp.ipynb}%
-{https://github.com/open-optimization/open-optimization-or-examples/blob/master/linear-programming/screen_printing/screen_printing_gurobipy.ipynb}
-%
+\begin{example}{Screen Printing Shop}\label{ex:ScreenPrint}
 A screen printing shop prints custom t-shirts and tote bags and must decide how many of each to make this week. Here is what the owner knows. On the revenue side, t-shirts sell for $\$15$ against $\$5$ of materials, and tote bags sell for $\$12$ against $\$4$ of materials. On the production side, two resources are scarce: the printing press (at most $150$ hours this week) and the drying/packaging station (at most $60$ hours). A t-shirt occupies the press for $2$ hours and a tote bag for $3$; each item then spends $1$ hour in drying and packaging. One more piece of information limits the plan: local demand for t-shirts tops out around $45$ per week, so making more than that would be wasted effort. What production plan earns the most profit?
 
-To turn this story into mathematics, we need decision variables, an objective, and constraints. The decisions are the production quantities: let $x_1$ be the number of t-shirts and $x_2$ the number of tote bags made this week. Since each t-shirt nets $\$15 - \$5 = \$10$ and each tote bag nets $\$12 - \$4 = \$8$, the quantity the owner wants to maximize is the weekly profit:
+\end{example}
+\textbf{Choose the quantities.} Let $x_1$ count shirts and $x_2$ count bags. Each shirt contributes $\$15-\$5=\$10$ and each bag contributes $\$12-\$4=\$8$. Weekly profit is
 \begin{equation}
 z(x_1,x_2) = 10x_1 + 8x_2
 \end{equation}
@@ -60,24 +56,28 @@ Next, each scarce resource becomes an inequality. Printing $x_1$ shirts and $x_2
 \begin{equation}
 2x_1 + 3x_2 \leq 150
 \end{equation}
-The drying and packaging station tells the same kind of story, one hour per item against a $60$-hour budget:
+\textbf{Predict the next row.} Both items need one hour of drying and packaging. How would you keep total hours within the $60$ available?
 \begin{equation}
 x_1 + x_2 \leq 60
 \end{equation}
 The demand ceiling is the simplest constraint of all: $x_1 \leq 45$. Assembling the objective and the constraints, and remembering that production cannot be negative, gives the complete linear program:
 \begin{equation}
-\begin{array}{l r@{\;}c@{\;}r@{\;}c@{\;}r}
-\max & z(x_1,x_2) = 10x_1 & + & 8x_2 & & \\[2pt]
-\st  & 2x_1 & + & 3x_2 & \leq & 150 \\
-     & x_1  & + & x_2  & \leq & 60  \\
-     & x_1  &   &      & \leq & 45  \\
-     & x_1  &   &      & \geq & 0   \\
-     &      &   & x_2  & \geq & 0
-\end{array}
+\begin{aligned}
+\max\quad &10x_1+8x_2 &&\text{weekly profit}\\
+\st &2x_1+3x_2\le 150 &&\text{printing hours}\\
+&x_1+x_2\le 60 &&\text{finishing hours}\\
+&x_1\le 45 &&\text{shirt demand}\\
+&x_1,x_2\ge 0 &&\text{nonnegative quantities}
+\end{aligned}
 \label{eqn:ScreenPrintEx}
 \end{equation}
-\label{ex:ScreenPrint}
-\end{examplewithallcode}
+\noindent\textbf{Check your model after the lab.} \href{https://github.com/open-optimization/open-optimization-or-examples/blob/master/linear-programming/screen_printing/screen_printing.xlsx}{Excel} \quad \href{https://github.com/open-optimization/open-optimization-or-examples/blob/master/linear-programming/screen_printing/screen_printing_pulp.ipynb}{PuLP} \quad \href{https://github.com/open-optimization/open-optimization-or-examples/blob/master/linear-programming/screen_printing/screen_printing_gurobipy.ipynb}{Gurobi}
+
+\medskip
+\noindent\textbf{Your turn.} Start Exercise~\ref{ex:HoodiePosters}. A hoodie sells for \$30 and uses \$18 of materials. Each hoodie needs three press hours and each poster needs one. What does a hoodie contribute? Write the press limit for $h$ hoodies and $p$ posters before reading on.
+
+\smallskip
+\noindent\emph{Check.} Each hoodie contributes \$12. The left side of $3h+p\le120$ measures hours. Finish the model, then try Exercise~\ref{ex:shirt-friday-balance}. If eight shirts arrive Friday and five sell, three remain. With Thursday's order $x_T$ and Friday's closing stock $s_F$, the same reasoning gives $s_F=x_T-5$. What condition prevents a shortage?
 
 \section{Modeling and Assumptions in Linear Programming}
 \label{sec:lp-modeling-assumptions}
@@ -499,7 +499,7 @@ A food basket must meet nutritional requirements (energy, protein, fat, micronut
 \subsection*{The Solution: The Diet Problem Meets Network Flow}
 \textbf{Model type: mixed-integer linear program.  The core is the classical diet LP joined to a min-cost flow model; integer variables handle choices such as transfer modality (food vs.\ cash).  No machine learning inside the optimization; demand and price inputs come from WFP assessments.}
 
-A simplified version with the two key ingredients:
+\textbf{Preview.} For now, identify the food and shipping decisions. Return to the equations after Chapter~4. A sum such as $\sum_{i=1}^3 c_i x_i$ means $c_1x_1+c_2x_2+c_3x_3$.
 
 \modelhead{Variables}
 \begin{itemize}
@@ -557,7 +557,7 @@ You are the manager of LP Burger. The following table shows the minimum number o
 \hline \end{tabular} \end{center} \caption{Minimum number of workers required at LP Burger each day of the week.}\label{tab:modeling-linear-programming-tab03}% tab-num-auto
 \end{table}
 
-\begin{solution} This problem has multiple optimal solutions for which days workers begin working on, all of which result in 8 total workers hired.
+\begin{solution} For Monday, include starts on Monday itself and the previous four days, Thursday through Sunday. Check Tuesday's row before reading the others.
 
 \modelhead{Variables} \\
 $x_i$ : the number of workers that start 5 consecutive days of work on day $i$, $ i = 1,\dots,7$ \\
@@ -571,10 +571,26 @@ $x_i$ : the number of workers that start 5 consecutive days of work on day $i$, 
 & x_5 + x_1 + x_2 + x_3 + x_4 \ge 3   \tag{Fri} \\
 & x_6 + x_2 + x_3 + x_4 + x_5 \ge 7   \tag{Sat} \\
 & x_7 + x_3 + x_4 + x_5 + x_6 \ge 7   \tag{Sun} \\
-& x_1, \dots, x_7 \ge 0.
+& x_1, \dots, x_7 \ge 0 \quad\text{and integer}.
 \end{align*}
 
-One solution is as follows. The LP relaxation gives $z_{LP} = 7.333$ with fractional values $(x_1, \dots, x_7) = (0,\; 0.333,\; 1,\; 2.333,\; 0,\; 3.333,\; 0.333)$. Rounding to an integer solution yields $z_{IP} = 8$ with $(x_1, \dots, x_7) = (0,\; 0,\; 0,\; 3,\; 0,\; 4,\; 1)$.
+\textbf{How few workers could possibly suffice?} Allowing fractional starts gives the \emph{LP relaxation}. Its minimum is $22/3$ workers, attained by $(0,1/3,1,7/3,0,10/3,1/3)$. Every whole-person plan is allowed in this relaxed model, so it must use at least eight workers, the next whole number above $22/3$.
+
+\textbf{Check the bound without software.} Look only at Tuesday, Thursday, Saturday and Sunday. They require $4+4+7+7=22$ shifts. Every worker has two consecutive days off. Since every consecutive pair includes at least one of these four days, a worker can cover at most three of the 22 shifts. Seven workers could cover at most 21. The same counting argument gives $3z\ge22$ even for fractional starts.
+
+\textbf{Can eight cover every day?} Try $(0,0,0,3,0,4,1)$. The seven rows give daily coverage $(8,5,5,4,3,7,8)$, meeting every requirement. This proves eight is optimal. We rounded the lower bound up and checked a separate schedule. Try rounding each fractional start to the nearest integer instead. You get $(0,0,1,2,0,3,0)$. Only five people cover Monday, which requires six.
+
+\begin{center}
+\begin{tabular}{lrrrrrrr}
+\hline
+ & Mon & Tue & Wed & Thu & Fri & Sat & Sun\\
+\hline
+Required & 6 & 4 & 5 & 4 & 3 & 7 & 7\\
+Eight-worker plan & 8 & 5 & 5 & 4 & 3 & 7 & 8\\
+\hline
+\end{tabular}
+\end{center}
+\noindent\emph{Try it.} Which start days contribute to Friday's coverage? Write the sum and check that it gives three.
 \end{solution}
 
 \newpage
@@ -611,7 +627,7 @@ Unlike the original LP Burger model, which minimizes the number of workers hired
 \newpage
 \subsection{Knapsack Problem}
 \label{sec:lp-ex-knapsack}
-We consider now a simple example where the variables can only take the values of 0 or 1.  We call these \emph{binary variables}.
+We consider now a simple example where the variables can only take the values of 0 or 1.  We call these \emph{binary variables}. In the next two examples focus on what zero and one mean. These restrictions turn a continuous LP into an integer program. Chapter~15 develops the technique.
 \begin{examplewithallcode}{Camping Trip}
 {https://github.com/open-optimization/open-optimization-or-book/blob/master/Intro-Math-Programming/baseText/optimization/optimization-examples/knapsack-problem-excel.xlsx}
 {https://github.com/open-optimization/open-optimization-or-book/tree/master/Intro-Math-Programming/baseText/optimization/optimization-examples/knapsack-three-two-one-gurobi.ipynb}
@@ -756,6 +772,8 @@ Formulate a linear program that minimizes the total cost of production and shipp
 \smallskip \modelhead{Variables} \\
 \( x_{f,w} \): number of solar panels shipped from factory \( f \) to warehouse \( w \)
 
+For warehouse 1, add the deliveries from Reno, Boulder and Tucson. Its demand row is $x_{R,1}+x_{B,1}+x_{T,1}=3000$. The sum $\sum_{f\in F}x_{f,1}$ below abbreviates exactly those three terms.
+
 \smallskip \modelhead{Model}
 \begin{align*}
 \min \quad & \sum_{f \in F} \sum_{w \in W} (C_f + T_{f,w}) \cdot x_{f,w} \\
@@ -838,6 +856,10 @@ Work through the following problems to practice formulating linear programs.\foo
 
 \exgroup{Warm-ups}
 
+\textbf{First pass.} Start with 2.3, 2.15 and 2.5. In 2.4 and 2.6--2.8, write variables with units, the objective and constraints. Check a trial plan. Save numerical optimization for the lab in Chapter~3 or Section~12.12.
+
+\textbf{Reading a sum.} For three terms, $\sum_{i=1}^3 a_i x_i=a_1x_1+a_2x_2+a_3x_3$. Expand the sums in 2.1 and 2.11 this way before deciding whether they are linear.
+
 \begin{ex}{Identify Linear Functions}{}
 \stars{1} Which ones are linear functions?
 \begin{enumerate}
@@ -866,7 +888,9 @@ Work through the following problems to practice formulating linear programs.\foo
 \end{ex}
 
 \begin{ex}{Smoothie Powders}{}
-\stars{1} A smoothie stand blends three supplement powders into its daily mix. Per scoop, powder A costs \$1.20 and provides 6 g of protein, 3 g of fiber, and 2 mg of iron; powder B costs \$0.80 and provides 4 g of protein, 2 g of fiber, and 3 mg of iron; powder C costs \$0.60 and provides 2 g of protein, 4 g of fiber, and 1 mg of iron. The daily mix must contain at least 24 g of protein, 18 g of fiber, and 12 mg of iron. Following the structure of Example~\ref{example:diet-problem}, formulate an LP that meets the requirements at minimum cost. Then solve it with software and verify that the optimal mix uses exactly 2 scoops of each powder, at a cost of \$5.20.
+\stars{1} A smoothie stand blends three supplement powders into its daily mix. Per scoop, powder A costs \$1.20 and provides 6 g of protein, 3 g of fiber, and 2 mg of iron; powder B costs \$0.80 and provides 4 g of protein, 2 g of fiber, and 3 mg of iron; powder C costs \$0.60 and provides 2 g of protein, 4 g of fiber, and 1 mg of iron. The daily mix must contain at least 24 g of protein, 18 g of fiber, and 12 mg of iron. Following the structure of Example~\ref{example:diet-problem}, formulate an LP that meets the requirements at minimum cost. Check two scoops of each powder. Do you get 24 g of protein, 18 g of fiber and 12 mg of iron for \$5.20? Does that rule out a cheaper mix?
+
+\emph{After the solver lab.} Solve the LP and compare its minimum cost with your trial plan.
 \exrefs{\S\ref{sec:lp-examples}, Example~\ref{example:diet-problem}}
 \end{ex}
 
@@ -887,7 +911,7 @@ Formulate a linear program for the manager's problem.  State your decision varia
 \label{ex:ebike-showroom}
 \stars{2} A showroom sells three e-bike models: commuter, cargo, and mountain. Each commuter, cargo, and mountain bike on display requires, respectively, 2, 4, and 3 square meters of floor space; the showroom has 60 square meters available. Selling one bike takes 2, 3, and 2 hours of staff time respectively, and 120 staff hours are available per month. Each sold bike also needs 1, 3, and 2 hours respectively in the assembly bay, which has 75 hours available per month.
 
-If the profit (in dollars) per commuter, cargo, and mountain bike is 150, 300, and 240 respectively, how many of each model should the showroom plan to sell each month to maximize profit, and what is the maximum profit?
+If the profit (in dollars) per commuter, cargo, and mountain bike is 150, 300, and 240 respectively, formulate the monthly profit model. \emph{After the lab,} find the best quantities and maximum profit.
 \exrefs{\S\ref{sec:lp-examples}, Example~\ref{example:bakery-production}}
 \end{ex}
 
@@ -911,7 +935,7 @@ If the profit (in dollars) per commuter, cargo, and mountain bike is 150, 300, a
 \par\captionof{table}{Time requirements (hours per unit) and profit per unit for each product.}\label{tab:modeling-linear-programming-tab07}% tab-num-auto
 
 
-How many units of each product should be built to maximize profit, and what is the maximum profit?
+Write the profit model. \emph{After the lab,} how many units of each product should be built, and what is the maximum profit?
 \exrefs{\S\ref{sec:lp-examples}, Example~\ref{example:welding-robot}}
 \end{ex}
 
@@ -935,7 +959,7 @@ How many units of each product should be built to maximize profit, and what is t
 \par\captionof{table}{Cases of each juice bottled per day of operation at each plant.}\label{tab:modeling-linear-programming-tab08}% tab-num-auto
 
 
-A distributor has ordered at least 300 cases of apple, 320 cases of orange, and 180 cases of grape juice. If operating Plant 1 costs \$3000 per day and operating Plant 2 costs \$4500 per day, how many days should each plant operate to fill the order at minimum cost, and what is the minimum cost?
+A distributor has ordered at least 300 cases of apple, 320 cases of orange, and 180 cases of grape juice. Operating Plant 1 costs \$3000 per day and Plant 2 costs \$4500 per day. Write the cost model. \emph{After the lab,} how many days should each plant operate to fill the order at minimum cost, and what is the minimum cost?
 \exrefs{\S\ref{sec:lp-examples}, Example~\ref{example:diet-problem}}
 \end{ex}
 
@@ -966,7 +990,7 @@ It takes the professor:
 & 3 \text{ minutes to grade each recall-plus quiz}.
 \end{aligned}
 \]
-How many of each type should he give in order to minimize his own grading time? Solve both the continuous relaxation and the whole-quiz model. Check whether $(12,0,10)$ attains the same grading time in both.
+How many of each type should he give in order to minimize his own grading time? Write the constraints first. \emph{After learning to set integer restrictions in Solver,} solve both the continuous relaxation and the whole-quiz model. Check whether $(12,0,10)$ attains the same grading time in both.
 \exrefs{\S\ref{sec:lp-examples}, Example~\ref{example:diet-problem}}
 \end{ex}
 
@@ -985,8 +1009,8 @@ How many of each type should he give in order to minimize his own grading time? 
 \par\captionof{table}{Minimum number of baristas needed each day of the week.}\label{tab:modeling-linear-programming-tab09}% tab-num-auto
 
 \begin{enumerate}
-\item Let $x_i$ be the number of baristas who start their four-day stretch on day $i$ (with the week wrapping around). Formulate an LP that minimizes the total number of baristas hired.
-\item Solve the LP relaxation with software and verify that its optimal value is $28/3 \approx 9.33$.
+\item Let $x_i$ be the number of baristas who start their four-day stretch on day $i$ (with the week wrapping around). Write Monday's row first. Which starts from the previous week still count? Then formulate the LP minimizing total hires.
+\item Use the following minimum for your argument in part 3. After the lab, verify it with software. The LP minimum is $28/3 \approx 9.33$.
 \item Explain why part 2 implies that every feasible whole-number staffing plan uses at least 10 baristas, and find a plan that uses exactly 10.
 \end{enumerate}
 \exrefs{\S\ref{sec:lp-examples}, Example~\ref{example:work-scheduling}}
@@ -1009,7 +1033,7 @@ How many of each type should he give in order to minimize his own grading time? 
 \end{ex}
 
 \begin{ex}{Random Costs in the Objective}{}
-\stars{3} In every model so far, the objective coefficients were fixed numbers.  Now suppose each cost coefficient $c_i$ is not known exactly; instead, you know its probability distribution.  Propose a single deterministic linear program whose solution is a sensible plan under this uncertainty, and explain what your objective function represents.
+\stars{3} \emph{Optional probability extension.} If a unit costs \$2 or \$6 with equal probability, its expected cost is $\frac12(2)+\frac12(6)=4$ dollars.  Now suppose each cost coefficient $c_i$ is not known exactly; instead, you know its probability distribution.  Propose a single deterministic linear program whose solution is a sensible plan under this uncertainty, and explain what your objective function represents.
 
 \emph{[Hint: if a lottery ticket pays some amount between \$1 and \$2 with all values equally likely, what single number summarizes its worth to you? Apply the same summary to each $c_i$.]}
 \exrefs{\S\ref{sec:lp-modeling-assumptions}}
@@ -1035,8 +1059,8 @@ Then answer: in scenario 1, does the violation cause any harm if the company is 
 \stars{3} A workshop makes three products, A, B, and C, with profits of \$30, \$45, and \$24 per unit. Each unit of A, B, C uses 2, 4, and 1 machine-hours, and at most 160 machine-hours are available per week. Each unit uses 3, 3, and 2 labor hours. The workshop has 180 labor hours of its own, and here is the twist: it may also rent up to 30 additional labor hours from a staffing agency at \$9 per hour, choosing the rented amount as part of the plan.
 \begin{enumerate}
 \item Formulate this as an LP with variables $x_1, x_2, x_3$ for production and $r$ for rented hours. Note where $r$ appears in the objective and where it appears in the constraints.
-\item Solve the LP with software. Report the production plan, the number of rented hours, and the net profit.
-\item Holding machine use fixed, how can you trade production of B for C as you rent one more labor hour? Find the net change in profit.
+\item \emph{After the solver lab.} Solve the LP with software. Report the production plan, the number of rented hours, and the net profit.
+\item \emph{Revisit in Chapter~10.} Holding machine use fixed, how can you trade production of B for C as you rent one more labor hour? Find the net change in profit.
 \end{enumerate}
 \exrefs{\S\ref{sec:lp-examples}, Example~\ref{example:welding-robot}, \S\ref{sec:lp-assumptions}}
 \end{ex}
@@ -1054,6 +1078,8 @@ Then answer: in scenario 1, does the violation cause any harm if the company is 
 \end{enumerate}
 \exrefs{\S\ref{sec:shirt-warmup}, Figure~\ref{fig:shirt-timeline}}
 \end{ex}
+
+Carry Friday's stock into Saturday. If Friday's order is $x_F$, then $s_S=s_F+x_F-10$. Return to this model in Section~4.1. Which balances stay the same when prices change?
 
 \begin{ex}{Shirt Store: The Full Model}{}
 \label{ex:shirt-full-lp}
