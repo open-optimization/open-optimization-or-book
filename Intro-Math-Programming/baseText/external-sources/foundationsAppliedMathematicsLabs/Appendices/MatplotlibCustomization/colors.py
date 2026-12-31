@@ -1,13 +1,13 @@
-import numpy as np
 from matplotlib import pyplot as plt
 
-colors = np.array(["k", "g", "b", "r", "c", "m", "y", "w"])
-x = np.linspace(0, 5, 1000)
-y = np.ones(1000)
-
-for i in xrange(8):
-	plt.plot(x, i*y, colors[i], linewidth=18)
-	
-plt.ylim([-1, 8])
-plt.savefig("colors.pdf", format='pdf')
-plt.clf()
+names = ["black", "green", "blue", "red",
+         "cyan", "magenta", "yellow", "white"]
+fig, ax = plt.subplots(figsize=(8, 4), layout="constrained")
+ax.set_facecolor("#d4dae0")
+for i, code in enumerate("kgbrcmyw"):
+    ax.plot([0, 5], [i, i], color=code, linewidth=14)
+labels = [f"{n} ({c})" for n, c in zip(names, "kgbrcmyw")]
+ax.set_yticks(range(8), labels=labels)
+ax.set(xlim=(0, 5), ylim=(-0.6, 7.6))
+fig.savefig("colors.pdf")
+plt.close(fig)
