@@ -14,7 +14,7 @@ import {
   vertices,
 } from "../src/models.js";
 import { ARCS, MAX_FLOW, MIN_COST_FLOW, SHORTEST_LEN } from "../src/flows.js";
-import { catalog } from "../src/catalog.js";
+import { catalog, pdf } from "../src/catalog.js";
 const close = (x, y) =>
   assert.ok(Math.abs(x - y) < 1e-7, `${x} differs from ${y}`);
 test("All improving columns count, including nonbasic slacks", () => {
@@ -138,5 +138,5 @@ test("Example 15.15 respects machine order, duration, non-overlap and makespan",
 });
 test("Book references and stable routes", () => {
   assert.equal(new Set(catalog.map((d) => d.id)).size, 19);
-  assert(catalog.every((d) => d.page > 0 && d.page + 22 <= 551));
+  assert(catalog.every((d) => d.page > 0 && Number(pdf(d.page).split("#page=")[1]) <= 554));
 });
