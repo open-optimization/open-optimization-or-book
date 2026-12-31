@@ -1,5 +1,12 @@
 \chapter{Graphically Solving Linear Programs}\footnote{Portions of this chapter are adapted from Kevin Cheung's \emph{A First Course in Linear Programming} materials (Carleton University), licensed CC BY-SA 4.0, with modifications by Robert Hildebrand. See the Sources and Attribution chapter for details.}
 
+\begin{center}
+\begin{minipage}{.82\linewidth}
+\BookArt{width=\linewidth}{frontmatter/book1-art/furniture-shop.png}{furniture-shop}{A chair and a table stand in a woodworking shop where a carpenter works at a bench.}
+\par\smallskip\raggedright\itshape Let one coordinate count chairs and the other count tables. Where would you plot a plan for 30 chairs and 20 tables?
+\end{minipage}
+\end{center}
+
 \begin{outcome}
 \begin{enumerate}
 \item[A.] Draw the region of points allowed by the constraints, together with level lines of the objective.
@@ -14,11 +21,6 @@
 \item \href{https://www.youtube.com/watch?v=E72DWgKP_1Y&t=1014s&ab_channel=TomS}{Youtube! - Watch 1:43 - 3:43}
 \end{itemize}
 \end{resource}
-
-\begin{tryit}
-\vizlink{objective-slider}{Objective-Level Slider}: drag the objective line across the feasible region and watch where optima land.
-\end{tryit}
-
 
 A linear program with two decision variables fits entirely on a sheet of paper: each constraint cuts the plane with a line, the points surviving every cut form the feasible region, and the objective becomes a family of parallel lines, one for each possible objective value. Sliding a line from this family across the region and watching where it exits gives a purely visual way to locate a best possible point, and this picture is the subject of the present chapter.
 
@@ -50,30 +52,30 @@ and then shading in the side of the space cut out by the corresponding inequalit
 
 \begin{figure}[h!]
 \begin{center}
-\begin{tikzpicture}[scale = 0.35]
+\begin{tikzpicture}[or plot,scale = 0.35]
     % Grid and axes
-    \draw[gray!50, thin, step=2] (-2,-2) grid (17,16);
-    \draw[very thick,->] (-2,0) -- (17,0) node[right] {$x_1$};
-    \draw[very thick,->] (0,-2) -- (0,16) node[above] {$x_2$};
+    \draw[or grid, step=2] (-2,-2) grid (17,16);
+    \draw[or edge,->] (-2,0) -- (17,0) node[right] {$x_1$};
+    \draw[or edge,->] (0,-2) -- (0,16) node[above] {$x_2$};
 
     % Axis labels
     \foreach \x in {0,5,10,15} \draw (\x,0.5) -- (\x,-0.5) node[below] {\tiny\x};
     \foreach \y in {0,5,10,15} \draw (-0.5,\y) -- (0.5,\y) node[left] {\tiny\y};
 
     % Shaded feasible region
-    \fill[blue!50!cyan,opacity=0.3] (0,0) -- (0,8) -- (6,5) -- (9,0) -- cycle;
+    \fill[orMint] (0,0) -- (0,8) -- (6,5) -- (9,0) -- cycle;
 
     % Constraint lines
-    \draw[red,thick] (0,8) -- node[below right,sloped] {\tiny$x_1 + 2x_2 \leq 16$} (16,0);
-    \draw[red,thick] (0,15) -- node[above left,sloped] {\tiny$5x_1 + 3x_2 \leq 45$} (9,0);
-    \draw[red,thick] (0,0) -- node[below left] {\tiny$x_1 \geq 0$} (0,15);
-    \draw[red,thick] (0,0) -- node[above right] {\tiny$x_2 \geq 0$} (16,0);
+    \draw[orInk,thick] (0,8) -- node[below right,sloped] {\tiny$x_1 + 2x_2 \leq 16$} (16,0);
+    \draw[orInk,thick] (0,15) -- node[above left,sloped] {\tiny$5x_1 + 3x_2 \leq 45$} (9,0);
+    \draw[orInk,thick] (0,0) -- node[below left] {\tiny$x_1 \geq 0$} (0,15);
+    \draw[orInk,thick] (0,0) -- node[above right] {\tiny$x_2 \geq 0$} (16,0);
 
     % Vertices
-    \node[blue] at (0,0) [circle,fill,inner sep=1.5pt]{};
-    \node[blue] at (0,8) [circle,fill,inner sep=1.5pt]{};
-    \node[blue] at (6,5) [circle,fill,inner sep=1.5pt]{};
-    \node[blue] at (9,0) [circle,fill,inner sep=1.5pt]{};
+    \node[orTeal] at (0,0) [circle,fill,inner sep=1.5pt]{};
+    \node[orTeal] at (0,8) [circle,fill,inner sep=1.5pt]{};
+    \node[orTeal] at (6,5) [circle,fill,inner sep=1.5pt]{};
+    \node[orTeal] at (9,0) [circle,fill,inner sep=1.5pt]{};
 
     % Labels for vertices
     \node[black,anchor=east] at (-0.5,0) {\scriptsize$(0,0)$};
@@ -131,9 +133,63 @@ This theorem implies the following algorithm.
 
 We will explore why Theorem~\ref{thm:optimalextremepoint} is true, and also what happens when the feasible region does not satisfy the assumptions of either nonempty or bounded.
 
+\subsection*{What if we make three products?}
+Imagine that $x$, $y$ and $w$ are production quantities. Each product has its own limit, and together they can use at most ten units of a shared resource.
+\[
+0\le x\le5,\qquad 0\le y\le4,\qquad 0\le w\le3,\qquad x+y+w\le10.
+\]
+The first three limits make a box. The last one cuts off the corner $(5,4,3)$. The remaining solid is a \emph{polytope}. Each point in it represents a feasible plan.
+
+\begin{center}
+\begin{minipage}{.58\linewidth}
+\centering
+\BookCornerWalk
+\BookPlotAlt{walk}{A box with one corner sliced off. Arrows trace four adjacent edges from A at the origin through B, C and D to E on the triangular cut face. The table gives coordinates and profits.}
+\end{minipage}\hfill
+\begin{minipage}{.4\linewidth}
+\centering
+\textbf{Profit} $=2x+3y+4w$\par\medskip
+\begin{tabular}{@{}clr@{}}
+\hline
+ & $(x,y,w)$ & Profit\\\hline
+A & $(0,0,0)$ & 0\\
+B & $(5,0,0)$ & 10\\
+C & $(5,4,0)$ & 22\\
+D & $(5,4,1)$ & 26\\
+E & $(3,4,3)$ & 30\\\hline
+\end{tabular}
+\par\medskip\raggedright\small
+Follow the arrows along the edges. Dashed lines show edges hidden behind the solid.
+\end{minipage}
+\end{center}
+
+\textbf{Why move from D to E?} At D all ten units are in use. Give up two units of $x$ and use them for $w$ instead. That trade earns $2(4-2)=4$ more. Along this edge both $y=4$ and $x+y+w=10$ stay fixed.
+
+\textbf{Can any plan beat E?} Group the profit terms using the limits above.
+\[
+  2x+3y+4w=2(x+y+w)+y+2w\le 2(10)+4+2(3)=30.
+\]
+E reaches the bound. We have found a best plan without listing every vertex. In Chapter~7 we will see how the simplex method chooses an edge to follow.
+
 \section{Graphical Approach}\label{sec:graphical-approach}
 We now apply the vertex enumeration idea graphically using a concrete example.
 
+% Shared scale, constraints and vertex marks for the two workshop examples.
+% Arguments are the demand cap and the height where it meets carpentry.
+\newcommand{\WorkshopAxes}[2]{%
+  \fill[orMint] (0,0)--(0,30)--(30,20)--(#1,#2)--(#1,0)--cycle;
+  \draw[or grid,step=5] (0,0) grid (40,40);
+  \draw[or edge,->] (0,0)--(42,0) node[right] {$x_1$ (chairs)};
+  \draw[or edge,->] (0,0)--(0,42) node[above] {$x_2$ (tables)};
+  \foreach \i in {0,5,...,40} \draw (\i,0)--(\i,-.5) node[below,font=\scriptsize]{\i};
+  \foreach \i in {5,10,...,40} \draw (0,\i)--(-.5,\i) node[left,font=\scriptsize]{\i};
+  \draw[or edge] (0,30)--node[pos=.4,above,sloped,font=\scriptsize] {$x_1+3x_2=90$} (40,{50/3});
+  \draw[or edge] (20,40)--node[pos=.25,above,sloped,font=\scriptsize] {$2x_1+x_2=80$} (40,0);
+  \draw[or edge] (#1,0)--(#1,40) node[above] {$x_1=#1$};
+  \foreach \x/\y in {0/0,0/30,#1/0} \fill[orTeal] (\x,\y) circle (2pt);
+}
+\newcommand{\WorkshopVertex}[3]{%
+  \fill[orRust] (#1,#2) circle (2.5pt) node[#3,font=\scriptsize,text=orInk] {$(#1,#2)$};}
 \begin{example}{Furniture Workshop}\label{ex:FurnitureWorkshop}
 A small furniture workshop produces chairs and tables. Each chair requires 2 hours of carpentry and 1 hour of finishing, earning a profit of \$8. Each table requires 1 hour of carpentry and 3 hours of finishing, earning a profit of \$6. The workshop has 80 hours of carpentry time and 90 hours of finishing time available per week. Market demand limits chair production to at most 32 per week.
 
@@ -155,9 +211,30 @@ Letting $x_1$ denote the number of chairs and $x_2$ the number of tables, the li
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=.91\linewidth]{frontmatter/book1-art/furniture-graph.pdf}
+\begin{tikzpicture}[or plot,x=.215cm,y=.215cm]
+  \WorkshopAxes{32}{16}
+  % Clip the three objective lines to the displayed window, not the polygon.
+  \draw[or level] (0,20)--(15,0);
+  \draw[or level] (0,40)--(30,0);
+  \draw[or level] (15,40)--(40,{20/3});
+  \node[or weight,text=orRust] at (6,12) {$z=120$};
+  \node[or weight,text=orRust] at (16,{56/3}) {$z=240$};
+  \node[or weight,text=orRust] at (18,36) {$z=360$};
+  \WorkshopVertex{30}{20}{below left}
+  \WorkshopVertex{32}{16}{below left=7pt}
+  \node[anchor=west] at (45,36) {$z=8x_1+6x_2$};
+  \node[anchor=west] at (45,22) {%
+    \begin{tabular}{@{}lr@{}}
+    \textbf{Vertex} & \textbf{Profit}\\\hline
+    $(0,0)$ & \$0\\
+    $(0,30)$ & \$180\\
+    $\mathbf{(30,20)}$ & \textbf{\$360}\\
+    $(32,16)$ & \$352\\
+    $(32,0)$ & \$256
+    \end{tabular}};
+\end{tikzpicture}
 \caption{Furniture production plans and lines of equal profit.}
-\BookFigureAlt{Feasible chair and table quantities form a polygon with corners (0,0), (32,0), (32,16), (30,20) and (0,30). The 360 dollar profit line touches only (30,20), where carpentry and finishing hours are both exhausted.}%
+\BookFigureAlt{Feasible chair and table quantities form a polygon with corners (0,0), (32,0), (32,16), (30,20) and (0,30). Their profits in dollars are 0, 256, 352, 360 and 180, respectively. The 360 dollar line touches only (30,20), where both labor limits bind.}%
 \label{fig:FurnitureWorkshopFeasibleRegion}
 \end{figure}
 
@@ -233,42 +310,42 @@ equation \(3x+2y=z\) still intersects the feasible region.
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[scale = 1.5]
+\begin{tikzpicture}[or plot,scale = 1.5]
     % Grid and axes
-    \draw[gray!50, thin, step=0.5] (-1,-1) grid (7,4);
-    \draw[very thick,->] (-1,0) -- (7.2,0) node[right] {$x$};
-    \draw[very thick,->] (0,-1) -- (0,4.2) node[above] {$y$};
+    \draw[or grid, step=0.5] (-1,-1) grid (7,4);
+    \draw[or edge,->] (-1,0) -- (7.2,0) node[right] {$x$};
+    \draw[or edge,->] (0,-1) -- (0,4.2) node[above] {$y$};
 
     % Axis labels
     \foreach \x in {0,...,7} \draw (\x,0.05) -- (\x,-0.05) node[below] {\tiny\x};
     \foreach \y in {0,...,4} \draw (-0.05,\y) -- (0.05,\y) node[left] {\tiny\y};
 
     % Shaded feasible region
-    \fill[blue!50!cyan,opacity=0.3] (0,0) -- (0,2) -- (1.2,1.6) -- (2,0) -- cycle;
+    \fill[orMint] (0,0) -- (0,2) -- (1.2,1.6) -- (2,0) -- cycle;
 
     % Constraint lines
-    \draw[red,thick] (0,2) -- node[above right,sloped] {\tiny$x + 3y \leq 6$} (6,0);
-    \draw[red,thick] (0,4) -- node[above,sloped] {\tiny$2x + y \leq 4$} (2,0);
-    \draw[red,thick] (0,0) -- node[below left] {\tiny$x \geq 0$} (0,4);
-    \draw[red,thick] (0,0) -- node[above right] {\tiny$y \geq 0$} (4,0);
+    \draw[orInk,thick] (0,2) -- node[above right,sloped] {\tiny$x + 3y \leq 6$} (6,0);
+    \draw[orInk,thick] (0,4) -- node[above,sloped] {\tiny$2x + y \leq 4$} (2,0);
+    \draw[orInk,thick] (0,0) -- node[below left] {\tiny$x \geq 0$} (0,4);
+    \draw[orInk,thick] (0,0) -- node[above right] {\tiny$y \geq 0$} (4,0);
 
         % Objective function contours
-            \draw[dashed,gray] (0,4) -- (8/3,0) node[below right] {\tiny$z=8$};
-    \draw[dashed,gray] (0,3) -- (2,0) node[below right] {\tiny$z=6$};
-    \draw[dashed,gray] (0,2) -- (4/3,0) node[below right] {\tiny$z=4$};
-    \draw[dashed,gray] (0,1) -- (2/3,0) node[below right] {\tiny$z=2$};
-    \draw[dashed,gray] (0,0) -- (0,0) node[below right] {\tiny$z=0$};
+            \draw[or level] (0,4) -- (8/3,0) node[below right] {\tiny$z=8$};
+    \draw[or level] (0,3) -- (2,0) node[below right] {\tiny$z=6$};
+    \draw[or level] (0,2) -- (4/3,0) node[below right] {\tiny$z=4$};
+    \draw[or level] (0,1) -- (2/3,0) node[below right] {\tiny$z=2$};
+    \draw[or level] (0,0) -- (0,0) node[below right] {\tiny$z=0$};
 
     % Contour labels
     \node[gray] at (0.5,3.5) {\tiny$3x + 2y = c$};
 
-     \node[blue] at (1.2,1.6) [circle,fill,inner sep=1.5pt]{};
+     \node[orTeal] at (1.2,1.6) [circle,fill,inner sep=1.5pt]{};
 
     % Labels for vertices
     \node[black,anchor=south west] at (1.2,1.6) {\scriptsize$(1.2,1.6)$};
 \end{tikzpicture}
 \caption{Feasible region and objective level curves for the Lemonade Vendor problem. The shaded polygon is the set of $(x,y)$ satisfying all constraints; dashed lines are level curves $3x+2y = z$ for $z = 0,2,4,6,8$. Sweeping the level curves in the direction of $\nabla z = (3,2)$ shows the optimum is at the vertex $(1.2,1.6)$.}
-\BookFigureAlt{Feasible region plot on x-y axes: blue shaded polygon bounded by red constraint lines 2x + y = 4 and x + 3y = 6 and the axes, with the optimal vertex labeled (1.2, 1.6); dashed gray objective level lines increase toward that vertex.}%
+\BookFigureAlt{Feasible region plot on x-y axes: shaded polygon bounded by constraint lines 2x + y = 4 and x + 3y = 6 and the axes, with the optimal vertex labeled (1.2, 1.6); dashed objective level lines increase toward that vertex.}%
 \label{fig:LemonadeVendorFeasibleRegion}
 \end{figure}
 
@@ -278,15 +355,15 @@ equation \(3x+2y=z\) still intersects the feasible region.
 % place pending author review. -- May 13, 2026
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}
-\draw[gray!50, thin, step=0.5] (-1,-3) grid (5,4);
-\draw[very thick,->] (-1,0) -- (5.2,0) node[right] {$x_1$};
-\draw[very thick,->] (0,-3) -- (0,4.2) node[above] {$x_2$};
+\begin{tikzpicture}[or plot]
+\draw[or grid, step=0.5] (-1,-3) grid (5,4);
+\draw[or edge,->] (-1,0) -- (5.2,0) node[right] {$x_1$};
+\draw[or edge,->] (0,-3) -- (0,4.2) node[above] {$x_2$};
 %
 \foreach \x in {-1,...,5} \draw (\x,0.05) -- (\x,-0.05) node[below] {\tiny\x};
 \foreach \y in {-3,...,4} \draw (-0.05,\y) -- (0.05,\y) node[right] {\tiny\y};
 %
-\fill[blue!50!cyan,opacity=0.3] (8/3,1/3) -- (1,2) -- (13/3,11/3) -- cycle;
+\fill[orMint] (8/3,1/3) -- (1,2) -- (13/3,11/3) -- cycle;
 %
 \draw (-1,4) -- node[below,sloped] {\tiny$x_1+x_2\geq3$} (5,-2);
 \draw (1,-3) -- (3,1) -- node[below left,sloped] {\tiny$2x_1-x_2\leq5$} (4.5,4);
@@ -351,45 +428,18 @@ The gradient of the new objective is $\nabla z = (2,1)$, which is normal (perpen
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[scale=0.05]
-    % Grid and axes
-    \draw[gray!50, thin, step=10] (-10,-10) grid (100,100);
-    \draw[very thick,->] (-10,0) -- (95,0) node[right] {$x_1$};
-    \draw[very thick,->] (0,-10) -- (0,95) node[above] {$x_2$};
-
-    \foreach \x in {0,10,...,90} \draw (\x,3) -- (\x,-3) node[below] {\tiny\x};
-    \foreach \y in {0,10,...,90} \draw (-3,\y) -- (3,\y) node[left] {\tiny\y};
-
-    % Feasible region
-    \fill[blue!50!cyan,opacity=0.3]
-        (0,0) -- (0,30) -- (30,20) -- (35,10) -- (35,0) -- cycle;
-
-    % Constraint lines
-    \draw[red,thick] (0,80) -- (40,0);
-    \draw[red,thick] (0,30) -- (90,0);
-    \draw[red,thick] (35,90) -- (35,0);
-
-    % Level curves (2x1 + x2 = z) slope = -2
-    \draw[dashed,gray] (0,20) -- (10,0) node[below right] {\tiny $z = 20$};
-    \draw[dashed,gray] (0,40) -- (20,0) node[below right] {\tiny $z = 40$};
-    \draw[dashed,gray] (0,60) -- (30,0) node[below right] {\tiny $z = 60$};
-    \draw[dashed,gray] (0,80) -- (40,0) node[below right] {\tiny $z = 80$};
-
-    % Highlight the optimal edge
-    \draw[blue,ultra thick] (30,20) -- (35,10);
-
-    % Vertices
-    \node[blue] at (0,30) [circle,fill,inner sep=1.5pt]{};
-    \node[blue] at (30,20) [circle,fill,inner sep=1.5pt]{};
-    \node[blue] at (35,10) [circle,fill,inner sep=1.5pt]{};
-    \node[blue] at (35,0) [circle,fill,inner sep=1.5pt]{};
-
-    \node[black,anchor=south west] at (31,21) {\scriptsize $(30,20)$};
-    \node[black,anchor=south west] at (36,10) {\scriptsize $(35,10)$};
-
-    \node[gray] at (15,90) {\tiny $2x_1 + x_2 = z$};
+\begin{tikzpicture}[or plot,x=.215cm,y=.215cm]
+  \WorkshopAxes{35}{10}
+  \draw[or level] (0,20)--(10,0);
+  \draw[or level] (0,40)--(20,0);
+  \draw[or level] (10,40)--(30,0);
+  \draw[or chosen] (30,20)--(35,10);
+  \WorkshopVertex{30}{20}{below left}
+  \WorkshopVertex{35}{10}{right=6pt}
+  \node[anchor=west] at (45,30) {$z=2x_1+x_2$};
+  \node[anchor=west,align=left] at (45,20) {Every point on the\\thick segment\\earns \$80.};
 \end{tikzpicture}
-\caption{Alternative optimal solutions: the level curve $z = 80$ (bold blue segment) lies along an entire edge of the feasible region. Every point on this edge is an optimal solution.}%
+\caption{Alternative optimal solutions: the level curve $z = 80$ (thick segment) lies along an entire edge of the feasible region. Every point on this edge is an optimal solution.}%
 \BookFigureAlt{The highest attainable level of twice x1 plus x2 is 80. It contains the entire edge from (30,20) to (35,10).}
 \label{fig:FurnitureWorkshopAltOptSoln}
 \end{figure}
@@ -412,31 +462,31 @@ Based on this example, we extend our graphical algorithm to handle multiple opti
 \begin{learningcheckpoint}[label={lc:how-many-optima}]
 Consider the graphical representation below.  How many optimal solutions are there if we are maximizing?  How about if we are minimizing?
 \begin{center}
-\begin{tikzpicture}[scale = 1.5]
+\begin{tikzpicture}[or plot,scale = 1.5]
     % Grid and axes
-    \draw[gray!50, thin, step=0.5] (-1,-1) grid (4,4);
-    \draw[very thick,->] (-1,0) -- (4.2,0) node[right] {$x$};
-    \draw[very thick,->] (0,-1) -- (0,4.2) node[above] {$y$};
+    \draw[or grid, step=0.5] (-1,-1) grid (4,4);
+    \draw[or edge,->] (-1,0) -- (4.2,0) node[right] {$x$};
+    \draw[or edge,->] (0,-1) -- (0,4.2) node[above] {$y$};
 
     % Axis labels
     \foreach \x in {0,...,4} \draw (\x,0.05) -- (\x,-0.05) node[below] {\tiny\x};
     \foreach \y in {0,...,4} \draw (-0.05,\y) -- (0.05,\y) node[left] {\tiny\y};
 
     % Shaded feasible region
-    \fill[blue!50!cyan,opacity=0.3] (0,0) -- (0,2) -- (1.5,1) -- (2,0) -- cycle;
+    \fill[orMint] (0,0) -- (0,2) -- (1.5,1) -- (2,0) -- cycle;
 
     % Constraint lines
-    \draw[red,thick] (0,2) -- node[above right,sloped] {\tiny$2x + 3y \leq 6$} (3,0);
-    \draw[red,thick] (0,4) -- node[above,sloped] {\tiny$2x + y \leq 4$} (2,0);
-    \draw[red,thick] (0,0) -- node[below left] {\tiny$x \geq 0$} (0,4);
-    \draw[red,thick] (0,0) -- node[above right] {\tiny$y \geq 0$} (4,0);
+    \draw[orInk,thick] (0,2) -- node[above right,sloped] {\tiny$2x + 3y \leq 6$} (3,0);
+    \draw[orInk,thick] (0,4) -- node[above,sloped] {\tiny$2x + y \leq 4$} (2,0);
+    \draw[orInk,thick] (0,0) -- node[below left] {\tiny$x \geq 0$} (0,4);
+    \draw[orInk,thick] (0,0) -- node[above right] {\tiny$y \geq 0$} (4,0);
 
         % Objective function contours
-            \draw[dashed,gray] (0,4) -- (2,0) node[below right] {\tiny$c=8$};
-    \draw[dashed,gray] (0,3) -- (1.5,0) node[below right] {\tiny$c=6$};
-    \draw[dashed,gray] (0,2) -- (1,0) node[below right] {\tiny$c=4$};
-    \draw[dashed,gray] (0,1) -- (0.5,0) node[below right] {\tiny$c=2$};
-    \draw[dashed,gray] (0,0) -- (0,0) node[below right] {\tiny$c=0$};
+            \draw[or level] (0,4) -- (2,0) node[below right] {\tiny$c=8$};
+    \draw[or level] (0,3) -- (1.5,0) node[below right] {\tiny$c=6$};
+    \draw[or level] (0,2) -- (1,0) node[below right] {\tiny$c=4$};
+    \draw[or level] (0,1) -- (0.5,0) node[below right] {\tiny$c=2$};
+    \draw[or level] (0,0) -- (0,0) node[below right] {\tiny$c=0$};
 
     % Contour labels
     \node[gray] at (0.5,3.5) {\tiny$4x + 2y = c$};
@@ -467,11 +517,11 @@ The constraints are plotted in Figure~\ref{fig:LPInfeasible}. The first two cons
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[scale=0.45]
+\begin{tikzpicture}[or plot,scale=0.45]
     % Grid and axes
-    \draw[gray!50, thin, step=2] (-1,-1) grid (15,15);
-    \draw[very thick,->] (-1,0) -- (14,0) node[right] {$x_1$};
-    \draw[very thick,->] (0,-1) -- (0,14) node[above] {$x_2$};
+    \draw[or grid, step=2] (-1,-1) grid (15,15);
+    \draw[or edge,->] (-1,0) -- (14,0) node[right] {$x_1$};
+    \draw[or edge,->] (0,-1) -- (0,14) node[above] {$x_2$};
 
     \foreach \x in {0,2,...,12} \draw (\x,0.3) -- (\x,-0.3) node[below] {\tiny\x};
     \foreach \y in {0,2,...,12} \draw (-0.3,\y) -- (0.3,\y) node[left] {\tiny\y};
@@ -481,7 +531,7 @@ The constraints are plotted in Figure~\ref{fig:LPInfeasible}. The first two cons
     \fill[blue!15,opacity=0.4] (0,12) -- (6,0) -- (0,0) -- cycle;
 
     % Constraint lines
-    \draw[red,thick] (0,8) -- node[above left, sloped] {\tiny $x_1 + x_2 \leq 8$} (8,0);
+    \draw[orInk,thick] (0,8) -- node[above left, sloped] {\tiny $x_1 + x_2 \leq 8$} (8,0);
     \draw[blue,thick] (0,12) -- node[above left, sloped] {\tiny $2x_1 + x_2 \leq 12$} (6,0);
     \draw[green!60!black,thick] (7,-0.5) -- (7,14) node[above] {\tiny $x_1 \geq 7$};
     \draw[orange,thick] (-0.5,5) -- (14,5) node[right] {\tiny $x_2 \geq 5$};
@@ -517,11 +567,11 @@ Consider the problem
 \end{align*}
 
 \begin{center}
-\begin{tikzpicture}[scale = 1.3]
-    \draw[gray!50, thin, step=0.5] (-1,-1) grid (8,5);
+\begin{tikzpicture}[or plot,scale = 1.3]
+    \draw[or grid, step=0.5] (-1,-1) grid (8,5);
 
     % Highlight the feasible region
-    \fill[blue!50!cyan,opacity=0.3]
+    \fill[orMint]
         (0.4,4) -- ({18/13},{20/13})  -- (6,0) -- (8,0) -- (8,4) -- cycle;
 
     % Define axes
@@ -540,7 +590,7 @@ Consider the problem
 
     % Define the constraints
     % Line 1: X + 3Y = 6
-    \draw[red,thick] (0,2) -- (6,0);
+    \draw[orInk,thick] (0,2) -- (6,0);
     \node[red, rotate=-18, anchor=north west] at (3,1.5) {$x_1 + 3x_2 \geq 6$};
 
     % Line 2: 5X + 2Y = 10
@@ -560,7 +610,7 @@ Consider the problem
 
 % Objective function contours
 \foreach \c in {15,20,25,30,35} {
-    \draw[dashed,gray] (0,\c/7) -- (\c/5,0) node[below right] {\tiny$z = \c$};
+    \draw[or level] (0,\c/7) -- (\c/5,0) node[below right] {\tiny$z = \c$};
     }
 \node[blue,circle,fill,inner sep=1.5pt,label={[black,anchor=north east]\small$(1.38,1.54)$}] at ({18/13},{20/13}) {};
 
@@ -607,35 +657,35 @@ The feasible region and level curves are shown in Figure~\ref{fig:LPUnboundFeasi
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[scale = 0.9]
-    \draw[gray!50, thin, step=1] (-1,-1) grid (9,8);
-    \draw[very thick,->] (-1,0) -- (9,0) node[right] {$x_1$};
-    \draw[very thick,->] (0,-1) -- (0,8) node[above] {$x_2$};
+\begin{tikzpicture}[or plot,scale = 0.9]
+    \draw[or grid, step=1] (-1,-1) grid (9,8);
+    \draw[or edge,->] (-1,0) -- (9,0) node[right] {$x_1$};
+    \draw[or edge,->] (0,-1) -- (0,8) node[above] {$x_2$};
 
     \foreach \x in {0,...,8} \draw (\x,0.05) -- (\x,-0.05) node[below] {\tiny\x};
     \foreach \y in {0,...,7} \draw (-0.05,\y) -- (0.05,\y) node[left] {\tiny\y};
 
     % Feasible region (unbounded upward-right)
     % Vertices: (0,2), (10/3, 1/3), then extends along both boundary lines
-    \fill[blue!50!cyan,opacity=0.3] (0,2) -- (10/3,1/3) -- (9,6) -- (9,8) -- (0,8) -- cycle;
+    \fill[orMint] (0,2) -- (10/3,1/3) -- (9,6) -- (9,8) -- (0,8) -- cycle;
 
     % Constraint lines
-    \draw[red,thick] (0,-3) -- node[below right,sloped,pos=0.7] {\tiny$x_1 - x_2 \leq 3$} (8,5);
-    \draw[red,thick] (4,0) -- node[below left,sloped,pos=0.3] {\tiny$x_1 + 2x_2 \geq 4$} (0,2);
-    \draw[red,thick] (0,0) -- node[below left] {\tiny$x_1 \geq 0$} (0,8);
+    \draw[orInk,thick] (0,-3) -- node[below right,sloped,pos=0.7] {\tiny$x_1 - x_2 \leq 3$} (8,5);
+    \draw[orInk,thick] (4,0) -- node[below left,sloped,pos=0.3] {\tiny$x_1 + 2x_2 \geq 4$} (0,2);
+    \draw[orInk,thick] (0,0) -- node[below left] {\tiny$x_1 \geq 0$} (0,8);
 
     % Level curves (x1 + 3x2 = z)
-    \draw[dashed,gray] (3,0) -- (0,1) node[left] {\tiny$z=3$};
-    \draw[dashed,gray] (6,0) -- (0,2) node[left] {\tiny$z=6$};
-    \draw[dashed,gray] (9,0) -- (0,3) node[left] {\tiny$z=9$};
-    \draw[dashed,gray] (9,1) -- (0,4) node[left] {\tiny$z=12$};
-    \draw[dashed,gray] (9,2) -- (0,5) node[left] {\tiny$z=15$};
+    \draw[or level] (3,0) -- (0,1) node[left] {\tiny$z=3$};
+    \draw[or level] (6,0) -- (0,2) node[left] {\tiny$z=6$};
+    \draw[or level] (9,0) -- (0,3) node[left] {\tiny$z=9$};
+    \draw[or level] (9,1) -- (0,4) node[left] {\tiny$z=12$};
+    \draw[or level] (9,2) -- (0,5) node[left] {\tiny$z=15$};
 
     \node[gray] at (6,7) {\tiny$x_1 + 3x_2 = z$};
 
     % Vertices
-    \node[blue] at (0,2) [circle,fill,inner sep=1.5pt]{};
-    \node[blue] at (10/3,1/3) [circle,fill,inner sep=1.5pt]{};
+    \node[orTeal] at (0,2) [circle,fill,inner sep=1.5pt]{};
+    \node[orTeal] at (10/3,1/3) [circle,fill,inner sep=1.5pt]{};
     \node[black,anchor=south east] at (0,2) {\scriptsize$(0,2)$};
     \node[black,anchor=north west] at (10/3,1/3) {\scriptsize$(\tfrac{10}{3},\tfrac{1}{3})$};
 \end{tikzpicture}
@@ -666,34 +716,34 @@ The feasible region is unchanged. To minimize, sweep level lines opposite the gr
 
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[scale = 0.9]
-    \draw[gray!50, thin, step=1] (-1,-1) grid (9,8);
-    \draw[very thick,->] (-1,0) -- (9,0) node[right] {$x_1$};
-    \draw[very thick,->] (0,-1) -- (0,8) node[above] {$x_2$};
+\begin{tikzpicture}[or plot,scale = 0.9]
+    \draw[or grid, step=1] (-1,-1) grid (9,8);
+    \draw[or edge,->] (-1,0) -- (9,0) node[right] {$x_1$};
+    \draw[or edge,->] (0,-1) -- (0,8) node[above] {$x_2$};
 
     \foreach \x in {0,...,8} \draw (\x,0.05) -- (\x,-0.05) node[below] {\tiny\x};
     \foreach \y in {0,...,7} \draw (-0.05,\y) -- (0.05,\y) node[left] {\tiny\y};
 
     % Feasible region
-    \fill[blue!50!cyan,opacity=0.3] (0,2) -- (10/3,1/3) -- (9,6) -- (9,8) -- (0,8) -- cycle;
+    \fill[orMint] (0,2) -- (10/3,1/3) -- (9,6) -- (9,8) -- (0,8) -- cycle;
 
     % Constraint lines
-    \draw[red,thick] (0,-3) -- (8,5);
-    \draw[red,thick] (4,0) -- (0,2);
-    \draw[red,thick] (0,0) -- (0,8);
+    \draw[orInk,thick] (0,-3) -- (8,5);
+    \draw[orInk,thick] (4,0) -- (0,2);
+    \draw[orInk,thick] (0,0) -- (0,8);
 
     % Level curves (3x1 + x2 = z)
-    \draw[dashed,gray] (0,2) -- (2/3,0) node[below] {\tiny$z=2$};
-    \draw[dashed,gray] (0,4) -- (4/3,0) node[below] {\tiny$z=4$};
-    \draw[dashed,gray] (0,6) -- (2,0) node[below] {\tiny$z=6$};
-    \draw[dashed,gray] (0,8) -- (8/3,0) node[below] {\tiny$z=8$};
+    \draw[or level] (0,2) -- (2/3,0) node[below] {\tiny$z=2$};
+    \draw[or level] (0,4) -- (4/3,0) node[below] {\tiny$z=4$};
+    \draw[or level] (0,6) -- (2,0) node[below] {\tiny$z=6$};
+    \draw[or level] (0,8) -- (8/3,0) node[below] {\tiny$z=8$};
 
     \node[gray] at (5,7) {\tiny$3x_1 + x_2 = z$};
 
     % Optimal vertex
-    \node[blue] at (0,2) [circle,fill,inner sep=2pt]{};
+    \node[orTeal] at (0,2) [circle,fill,inner sep=2pt]{};
     \node[black,anchor=south east] at (-0.2,2) {\scriptsize$(0,2)$};
-    \node[blue] at (10/3,1/3) [circle,fill,inner sep=1.5pt]{};
+    \node[orTeal] at (10/3,1/3) [circle,fill,inner sep=1.5pt]{};
     \node[black,anchor=north west] at (10/3,1/3) {\scriptsize$(\tfrac{10}{3},\tfrac{1}{3})$};
 \end{tikzpicture}
 \caption{The region is unbounded. The lowest feasible level of $3x_1+x_2$ touches $(0,2)$, where $z^*=2$.}%
@@ -1138,15 +1188,15 @@ We now define a procedure for finding the extreme directions, using the followin
 \end{align*}
 \end{minipage}%
 \begin{minipage}[t][][b]{.6\linewidth}
-\begin{center}  \begin{tikzpicture} [scale=1.5]
-    \draw[gray!50, thin, step=.5] (0,0) grid (5,5);
+\begin{center}  \begin{tikzpicture}[or plot,scale=1.5]
+    \draw[or grid, step=.5] (0,0) grid (5,5);
     \draw[opacity=0.9] (0,0) -- (5.4,0) node[below] {$x_1$};
-    \draw[opacity=0.9] (0,0) -- (0,5.4) node[left] {$x_2$}; % option \draw[very thick,->]
+    \draw[opacity=0.9] (0,0) -- (0,5.4) node[left] {$x_2$}; % option \draw[or edge,->]
 
     \foreach \x in {0,...,5} \draw (\x,0.05) -- (\x,-0.05) node[below] {\x};
     \foreach \y in {0,...,5} \draw (-0.05,\y) -- (0.05,\y) node[left] {\y};
 
-    \fill[blue!50!cyan,opacity=0.3] (0,0) -- (0,1) -- (2,3) -- (5,4.5) --(5,1.25)-- cycle;
+    \fill[orMint] (0,0) -- (0,1) -- (2,3) -- (5,4.5) --(5,1.25)-- cycle;
 
 \draw[domain=0:4,smooth,variable=\x, teal] plot ({\x},{\x+1}) node[left] {$s_2=0$};
 \draw[domain=0:5,smooth,variable=\x, red] plot ({\x},{\x*1/4}) node[below] {$s_1=0$};
@@ -1185,10 +1235,10 @@ We now define a procedure for finding the extreme directions, using the followin
 \end{align*}
 \end{minipage}%
 \begin{minipage}[t][][b]{.6\linewidth}
-\begin{center} \begin{tikzpicture} [scale=1.5]
-\draw[gray!50, thin, step=.5] (0,0) grid (4,4);
+\begin{center} \begin{tikzpicture}[or plot,scale=1.5]
+\draw[or grid, step=.5] (0,0) grid (4,4);
 \draw[opacity=0.9] (0,0) -- (4.4,0) node[below] {$x_1$};
-\draw[opacity=0.9] (0,0) -- (0,4.4) node[left] {$x_2$}; % option \draw[very thick,->]
+\draw[opacity=0.9] (0,0) -- (0,4.4) node[left] {$x_2$}; % option \draw[or edge,->]
 
 \foreach \x in {0,...,4} \draw (\x,0.05) -- (\x,-0.05) node[below] {\x};
 \foreach \y in {0,...,4} \draw (-0.05,\y) -- (0.05,\y) node[left] {\y};
@@ -1196,7 +1246,7 @@ We now define a procedure for finding the extreme directions, using the followin
 \draw [red](0, 0) -- node[below] {$s_1=0$} (4, 1);
 \draw [teal] (0,0)  -- (4,4) node[left, sloped] {$s_2=0$};
 \draw [orange](0,0) -- (4,2) node[below, sloped] {$s_3=0$};
-\fill[blue!50!cyan,opacity=0.3] (0,0) -- (4,2) -- (4,1) --  cycle;
+\fill[orMint] (0,0) -- (4,2) -- (4,1) --  cycle;
 
 \draw [black] (0,1)  -- node[above right] {$x_1+x_2 = 1$} (1,0);
 \end{tikzpicture}\par\captionof{figure}{The polyhedral cone obtained by setting $\mathbf{b}=\mathbf{0}$, crossed by the line $x_1+x_2=1$.}\label{fig:Section2-tikz13}% fig-num-auto
@@ -1208,10 +1258,10 @@ We now define a procedure for finding the extreme directions, using the followin
 
 \medskip Magnifying for clarity, and removing the $s_2=0$ (teal) line, as it is redundant, and marking the extreme points of the new feasible region, (4/5, 1/5) and (2/3, 1/3), with red boxes, we have:
 
-\begin{center}  \begin{tikzpicture}[x=50mm, y=50mm]
-\draw[gray!50, thin, step=.5] (0,0) grid (2,1);
+\begin{center}  \begin{tikzpicture}[or plot,x=50mm, y=50mm]
+\draw[or grid, step=.5] (0,0) grid (2,1);
 \draw[opacity=0.9] (0,0) -- (2.2,0) node[below] {$x_1$};
-\draw[opacity=0.9] (0,0) -- (0,1.2) node[left] {$x_2$}; % option \draw[very thick,->]
+\draw[opacity=0.9] (0,0) -- (0,1.2) node[left] {$x_2$}; % option \draw[or edge,->]
 
 \foreach \x in {0,...,2} \draw (\x,0.005) -- (\x,-0.005) node[below] {\x};
 \foreach \y in {0,...,1} \draw (-0.005,\y) -- (0.005,\y) node[left] {\y};
@@ -1223,7 +1273,7 @@ We now define a procedure for finding the extreme directions, using the followin
 
 \draw [red](0, 0) -- node[below] {$s_1=0$} (2, .5);
 \draw [orange](0,0) -- (2,1) node[below, sloped] {$s_3=0$};
-\fill[blue!50!cyan,opacity=0.3] (0,0) -- (2,.5) -- (2,1) --  cycle;
+\fill[orMint] (0,0) -- (2,.5) -- (2,1) --  cycle;
 \draw [black] (0,1)  -- node[above right] {$x_1+x_2 = 1$} (1,0);
 \end{tikzpicture}\par\captionof{figure}{Magnified view: the line $x_1+x_2=1$ meets the edges of the cone at $(4/5,1/5)$ and $(2/3,1/3)$.}\label{fig:Section2-tikz15}% fig-num-auto
 \BookFigureAlt{The normalization line crosses the lower ray at (4/5,1/5) and the upper ray at (2/3,1/3). Red squares mark the endpoints.}%

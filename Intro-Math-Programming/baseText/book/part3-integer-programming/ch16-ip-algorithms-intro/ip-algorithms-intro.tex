@@ -12,6 +12,25 @@
 \chapter{How Solvers Solve Integer Programs}
 \label{ch:ip-algorithms-intro}
 
+\begin{center}
+\begin{minipage}[c]{.555\linewidth}
+\BookArt{width=\linewidth}{frontmatter/book1-art/orchard.png}{orchard}{An orchard road splits in two, and each branch splits again. A pickup approaches the first fork.}
+\end{minipage}\hfill
+\begin{minipage}[c]{.415\linewidth}
+\centering
+\begin{tikzpicture}[or plot]
+\node[or box] (r) at (0,0) {$x_1=13/6$};
+\node[or box] (a) at (-1.55,-1.7) {$x_1\le 2$};
+\node[or box] (b) at (1.55,-1.7) {$x_1\ge 3$};
+\draw[or chosen,->] (r)--(a);
+\draw[or chosen,->] (r)--(b);
+\end{tikzpicture}
+\BookPlotAlt{split}{The relaxed optimum has first coordinate 13 sixths. The children restrict that coordinate to at most two or at least three.}
+\par\smallskip\small Each integer choice belongs to exactly one branch.
+\end{minipage}
+\end{center}
+\noindent If a relaxation recommends $13/6$ trucks, which whole numbers belong to each branch? Could either branch be skipped without losing the best plan?
+
 \begin{outcome}
 You will learn
 \begin{itemize}
@@ -21,10 +40,6 @@ You will learn
 \item What a modern solver actually does (presolve, cuts, heuristics, branch and bound together), and how to read its progress log and optimality gap
 \end{itemize}
 \end{outcome}
-
-\begin{tryit}
-\vizlink{branch-bound}{Branch-and-Bound Tree Explorer}: watch branching, bounding, and pruning happen live on small examples, including the ones in this chapter.
-\end{tryit}
 
 When you hand an integer program to a solver and it answers ``optimal'' a few seconds later, something remarkable has happened.  A problem with $n$ binary variables has $2^n$ candidate solutions; for $n = 300$ that is more candidates than there are atoms in the observable universe, yet solvers routinely handle models far larger.  They do not check the candidates one by one.  Instead they lean on a single foundational idea, used in two complementary ways: solve an easier \emph{linear} program to get a \emph{bound}, then either split the problem into smaller pieces (\emph{branch and bound}) or tighten the linear program itself (\emph{cutting planes}).  This chapter builds both techniques by hand on small examples, then shows how they fit together inside the software you used in the last chapter.  Understanding these ideas is also the key to reading a solver's output: the mysterious ``gap'' column in a solver log will make complete sense by the end.
 
@@ -123,7 +138,7 @@ Solve the integer program
 \textbf{Root node.}  The LP relaxation is the shaded region in Figure~\ref{fig:ipalg-region}.  Its optimum sits at the intersection of the two constraints: $\x^* = \left(\tfrac{13}{6}, \tfrac{10}{3}\right) \approx (2.17,\, 3.33)$ with $z^* = 21$.  Both coordinates are fractional, so we branch on $x_1$: either $x_1 \leq 2$ or $x_1 \geq 3$.  Figure~\ref{fig:ipalg-split} shows the two subregions; the strip between them contains no integer points.
 
 \begin{center}
-\begin{tikzpicture}[scale=1.0]
+\begin{tikzpicture}[or plot,scale=1.0]
   \draw[gray!30] (0,0) grid (6,4.5);
   \draw[-{Latex[length=2mm]}] (-0.3,0) -- (6.4,0) node[below] {$x_1$};
   \draw[-{Latex[length=2mm]}] (0,-0.3) -- (0,4.9) node[left] {$x_2$};
@@ -157,7 +172,7 @@ All nodes are closed, so the incumbent is optimal: $\x^*_{IP} = (2,3)$ with $z^*
 \end{example}
 
 \begin{center}
-\begin{tikzpicture}[scale=0.85, every node/.style={transform shape}]
+\begin{tikzpicture}[or plot,scale=0.85, every node/.style={transform shape}]
   \begin{scope}
     \draw[gray!30] (0,0) grid (6,4.5);
     \draw[-{Latex[length=2mm]}] (-0.3,0) -- (6.3,0) node[below] {$x_1$};
@@ -191,7 +206,7 @@ The whole search is summarized by the branch-and-bound tree in Figure~\ref{fig:i
 \tikzset{
   bbnode/.style = {draw, rectangle, rounded corners=0.1cm, top color=blue!10, bottom color=blue!10, align=left, inner sep=5pt},
 }
-\begin{tikzpicture}[-,thick]
+\begin{tikzpicture}[or plot,-,thick]
 \node[bbnode, label={[blue]left:$t = 1$}, label={above:\textbf{Root Node}}]
   {$\x^* = (2.17,\, 3.33)$\\ $z^* = 21$\\ $LB = -\infty$}
   [sibling distance=6.2cm, level distance=3.1cm]
@@ -328,7 +343,7 @@ Adding this second cut and re-solving, the LP optimum is $(1,\, 2)$ with value $
 \end{example}
 
 \begin{center}
-\begin{tikzpicture}[scale=1.0]
+\begin{tikzpicture}[or plot,scale=1.0]
   % Panel 1: original relaxation
   \begin{scope}[xshift=0cm]
     \draw[gray!30] (0,0) grid (4.5,3);
@@ -350,7 +365,7 @@ Adding this second cut and re-solving, the LP optimum is $(1,\, 2)$ with value $
     \draw[blue!40,thin,dashed] (0,0) -- (4,0) -- (1.5,2.5) -- (0,1.5) -- cycle;
     \fill[blue!20] (0,0) -- (4,0) -- (2,2) -- (0.75,2) -- (0,1.5) -- cycle;
     \draw[thick,blue!60!black] (0,0) -- (4,0) -- (2,2) -- (0.75,2) -- (0,1.5) -- cycle;
-    \draw[red,thick] (-0.2,2) -- (4.5,2) node[right,font=\scriptsize] {$x_2 \leq 2$};
+    \draw[orInk,thick] (-0.2,2) -- (4.5,2) node[right,font=\scriptsize] {$x_2 \leq 2$};
     \foreach \pnt in {(0,0),(0,1),(1,0),(1,1),(1,2),(2,0),(2,1),(2,2),(3,0),(3,1),(4,0)}
       \fill[blue!60!black] \pnt circle (1.7pt);
     \draw[red] (1.5,2.5) circle (2.4pt);
@@ -366,7 +381,7 @@ Adding this second cut and re-solving, the LP optimum is $(1,\, 2)$ with value $
     \draw[blue!40,thin,dashed] (0,0) -- (4,0) -- (2,2) -- (0.75,2) -- (0,1.5) -- cycle;
     \fill[blue!20] (0,0) -- (4,0) -- (2,2) -- (1,2) -- (0,1.4) -- cycle;
     \draw[thick,blue!60!black] (0,0) -- (4,0) -- (2,2) -- (1,2) -- (0,1.4) -- cycle;
-    \draw[red,thick] (-0.2,1.28) -- (2.4,2.84) node[above,font=\scriptsize] {$-3x_1 + 5x_2 \leq 7$};
+    \draw[orInk,thick] (-0.2,1.28) -- (2.4,2.84) node[above,font=\scriptsize] {$-3x_1 + 5x_2 \leq 7$};
     \foreach \pnt in {(0,0),(0,1),(1,0),(1,1),(1,2),(2,0),(2,1),(2,2),(3,0),(3,1),(4,0)}
       \fill[blue!60!black] \pnt circle (1.7pt);
     \fill[green!50!black] (1,2) circle (2.6pt);

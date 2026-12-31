@@ -4,6 +4,27 @@
 %See http://creativecommons.org/licenses/by-sa/4.0/
 \chapter{Simplex Method}
 \label{ch:simplex-dictionary}
+\begin{center}
+\begin{minipage}[c]{.555\linewidth}
+\BookArt{width=\linewidth}{frontmatter/book1-art/simplex-hike.png}{simplex-hike}{A hiker shines a flashlight along a fence that climbs the hillside from corner to corner.}
+\end{minipage}\hfill
+\begin{minipage}[c]{.415\linewidth}
+\centering
+\begin{tikzpicture}[or plot,x=.52cm,y=.52cm]
+\fill[orMint] (0,0)--(0,7)--(4,5)--(7,2)--(8,0)--cycle;
+\draw[or edge] (0,0)--(0,7)--(4,5)--(7,2)--(8,0)--cycle;
+\draw[or chosen,->] (0,0)--(0,7);
+\draw[or chosen,->] (0,7)--(4,5);
+\foreach \x/\y/\pos in {0/0/below,0/7/above,4/5/above right}{
+  \fill[orInk] (\x,\y) circle (2pt) node[\pos] {$(\x,\y)$};}
+\node at (2.9,2.1) {$z=2x+3y$};
+\end{tikzpicture}
+\BookPlotAlt{pivot}{The first pivot follows the vertical edge from the origin to (0,7). The next follows the sloping edge to (4,5). Profit increases from 0 to 21 to 23.}
+\par\smallskip\small Dictionary values\\$0\longrightarrow21\longrightarrow23$
+\end{minipage}
+\end{center}
+\noindent The first two pivots in this chapter take us from $(0,0)$ to $(0,7)$ to $(4,5)$. What happens to profit at each corner?
+
 \begin{outcome}
 \begin{itemize}
 \item Convert linear programs to standard form
@@ -674,56 +695,26 @@ Simplex Dictionary Calculator Using Python + Jupyter
 \item \href{https://github.com/open-optimization/open-optimization-or-examples/blob/master/linear-programming/Simplex_Tableaus_From_Basis.ipynb}{Jupyter Notebook for Download}
 \end{itemize}
 \end{resource}
-\begin{tryit}
-\vizlink{simplex-dictionary}{Simplex Pivoter in Dictionary Form}: pivot this chapter's bakery example (or your own LP) step by step, with a practice mode that checks your entering and leaving choices.
-\end{tryit}
-
 The Simplex Algorithm jumps among the vertices of the feasible region searching for an optimal point.
 An improving pivot moves along an edge. A degenerate pivot can change the basis without changing the point or the objective value.
 
 \begin{figure}[H]
-\captionsetup[subfigure]{justification=centering}
 \centering
-\begin{subfigure}{.5\textwidth} % 2-d feasible polytope.
-    \centering
-    \altincludegraphics[width=\linewidth]{foundationsAppliedMathematicsLabs/Volume2/Simplex/figures/feasiblePolytope.pdf}{A 2D feasible polytope shaded as a convex polygon with several vertices marked; illustrates that the simplex method walks along edges from vertex to vertex of such a region in search of an optimum.}
-    \caption{The feasible region for a linear program with 2-dimensional constraints.}
-\end{subfigure}%
-\begin{subfigure}{.5\textwidth} % 3-d feasible polytope.
-    \begin{center}
-    \begin{tikzpicture}[dot/.style={circle,fill=blue,minimum size=3pt,inner sep=0pt, outer sep=-1pt}, >=stealth']
-
-    \draw[blue!10!, fill=blue!5!](3,1)--(1.5,2.3)--(1.75,1.3)--cycle;
-    \draw[blue!25!, fill = blue!15!](3,1)--(1.75,1.3)--(2.3,-1)--cycle;
-    \draw[blue!55!, fill = blue!40!](1.75,1.3)--(2.3,-1)--(.8,-1)--cycle;
-    \draw[blue!80!, fill = blue!65!](.8,-1)--(-.05,-.2)--(.25,.6)--(1.22,.06)--cycle;
-    \draw[blue!85!, fill = blue!73!](-.05, -.2)--(-.3,0)--(.1, 1.65)--(.25, .6)--cycle;
-    \draw[blue!65!, fill = blue!50!](.1,1.7)--(.25,.6)--(1.22,.07)--(1.75,1.3)--cycle;
-    \draw[blue!40!, fill = blue!15!](.1,1.7)--(1.75,1.3)--(1.5,2.3)--cycle;
-
-    \draw[-,thick](-.3,0)--(.1,1.7)--(1.5, 2.3)--(3, 1)--(2.3,-1)--(.8,-1)--cycle;
-
-    \draw[-,thick](.1,1.7)--(3,1);
-    \draw[-,thick](1.5, 2.3)--(2.3,-1);
-    \draw[-,thick](.8,-1)--(1.74,1.3);
-    \draw[-,thick](.1,1.7)--(.25,.6);
-    \draw[-,thick](1.24,.07)--(.25,.6);
-    \draw[-,thick](-.05,-.24)--(.25,.6);
-
-    \draw[->](.37,.63)--(.22,1.61);
-    \draw[->](.31,1.55)--(1.63,1.23);
-    \draw[->](.75,-.85)--(1.12,.05);
-    \draw[->](1.05,.05)--(.25,.48);
-    \draw[->](1.83,1.35)--(1.65,2.1);
-
-    \node[draw=none](x*)at(1.8,2.45){$\x^*$};
-
-    \end{tikzpicture}
-    \end{center}
-    \caption{The feasible region for a linear program with 3-dimensional constraints.}
-\end{subfigure}
-\caption{On a pointed feasible polyhedron, if a finite optimum exists, some vertex attains it. Other points can also be optimal. Simplex searches for an optimal basis by pivoting.}
-\BookFigureAlt{A shaded polygon and a three-dimensional polyhedron illustrate edges connecting adjacent vertices. Arrows on the polyhedron lead toward the vertex labeled x star.}%
+\begin{minipage}{.58\linewidth}
+\centering\BookCornerWalk%
+% Attach the description before the adjacent explanation.
+\ifdefined\pdfliteral\pdfliteral page{/BookFig.\getrefnumber{fig:polytope}\space MP}\fi
+\end{minipage}\hfill
+\begin{minipage}{.40\linewidth}
+\textbf{The last pivot}\par\smallskip
+At D, $x=5$, $y=4$ and $w=1$. To increase $w$, keep $y=4$ and $x+y+w=10$. For a step of size $t$,
+\[
+ (x,y,w)=(5-t,4,1+t).
+\]
+Profit rises to $26+2t$. The limit $w\le3$ stops us at $t=2$, before $x$ reaches zero. This gives E and profit 30.
+\end{minipage}
+\caption{The Chapter~5 walk revisited. On the last edge, the bound on $x$ stops being tight and the upper bound on $w$ becomes tight.}
+\BookFigureAlt{Four improving edges join A, B, C, D and E on a truncated box. From D at (5,4,1) to E at (3,4,3), x decreases by two and w increases by two. The face y equals four and the shared limit stay tight.}%
 \label{fig:polytope}
 \end{figure}
 
@@ -757,7 +748,7 @@ We start with the following linear program:
 \begin{center}
 % Feasible region for max 2x+3y s.t. x+y<=9, 2x+y<=16, x+2y<=14, x,y>=0.
 % Vertices (counterclockwise): (0,0), (8,0), (7,2), (4,5), (0,7).
-\begin{tikzpicture}[scale=0.55]
+\begin{tikzpicture}[or plot,scale=0.55]
     % Grid and axes
     \draw[gray!40, very thin, step=1] (0,0) grid (10,10);
     \draw[->, thick] (0,0) -- (10.5,0) node[right] {$x$};
@@ -1501,7 +1492,7 @@ A useful way to internalize what just happened: \emph{every vertex of the feasib
 
 \begin{figure}[h!]
 \begin{center}
-\begin{tikzpicture}[scale=0.5,
+\begin{tikzpicture}[or plot,scale=0.5,
     dictbox/.style={draw=black!60, fill=white, rounded corners=2pt, inner sep=3pt, font=\scriptsize},
     optbox/.style={draw=green!60!black, thick, fill=green!5, rounded corners=2pt, inner sep=3pt, font=\scriptsize},
     connect/.style={black!35, thin}]
@@ -1708,7 +1699,7 @@ In fact, in the figure below, we show the simplex dictionary at every single ver
 % Feasible region for max 2x+3y s.t. x+y<=9, 2x+y<=16, x+2y<=14, x,y>=0,
 % with each vertex annotated by its basis (basic / nonbasic variables) and
 % objective value, and arrows showing pivot transitions along the edges.
-\begin{tikzpicture}[scale=0.7]
+\begin{tikzpicture}[or plot,scale=0.7]
     % Grid and axes
     \draw[gray!40, very thin, step=1] (0,0) grid (10,10);
     \draw[->, thick] (0,0) -- (10.5,0) node[right] {$x$};
@@ -1842,12 +1833,6 @@ Review the table in Section~7.2.1. Which rows lack an obvious starting basic var
 \section{No Feasible Initial Basis and the Big-M Method}\index{Big-M method}
 \label{sec:big-m-dictionary}
 
-\begin{tryit}
-\vizlink{two-phase-simplex}{Two-Phase Simplex}: watch artificial variables enter, Phase 1 drive them out, and the handoff to Phase 2.
-\end{tryit}
-
-
-
 \begin{outcome}
 \begin{itemize}
 \item Address case where initial basis is infeasible
@@ -1882,7 +1867,7 @@ The first constraint points the wrong way for an easy start, so the origin is in
 % 2x+y>=5, 2x+y<=16, x+2y<=14, x,y>=0.
 % Vertices (counterclockwise): (5/2,0), (8,0), (6,4), (0,7), (0,5).
 % Notice the origin lies outside the shaded region: 2(0)+0 = 0 < 5.
-\begin{tikzpicture}[scale=0.65]
+\begin{tikzpicture}[or plot,scale=0.65]
     % Grid and axes
     \draw[gray!40, very thin, step=1] (0,0) grid (10,10);
     \draw[->, thick] (0,0) -- (10.5,0) node[right] {$x$};
@@ -2854,7 +2839,7 @@ $$
 
 Use Figure~\ref{fig:desmos-graph-slacks} to trace the pivot.
 \begin{center}
-\begin{tikzpicture}[scale=.91]
+\begin{tikzpicture}[or plot,scale=.91]
 \draw[->] (0,0)--(8,0) node[right] {$x_1$};
 \draw[->] (0,0)--(0,6) node[above] {$x_2$};
 \coordinate (E) at (0,7/3);

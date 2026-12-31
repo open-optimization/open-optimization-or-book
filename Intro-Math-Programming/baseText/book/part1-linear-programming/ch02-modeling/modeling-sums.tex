@@ -1,5 +1,12 @@
 \chapter{Modeling with Compact Notation}
 
+\begin{center}
+\begin{minipage}{.82\linewidth}
+\BookArt{width=\linewidth}{frontmatter/book1-art/factory.png}{factory}{A conveyor carries cartons toward a warehouse. A forklift moves a pallet beside a truck at the loading bay.}
+\par\smallskip\raggedright\itshape One plant, many products, a truck leaving every day. Which quantities need a product index, a day index or both?
+\end{minipage}
+\end{center}
+
 \begin{outcome}
 \begin{itemize}
 \item Review summation notation
@@ -110,11 +117,9 @@ Return to Exercise~2.16. Write the Saturday balance and change only the prices. 
 
 \begin{center}
 \begin{tikzpicture}[
-    node distance=2cm, 
-    thick, 
-    >=stealth',
+    or plot,node distance=2cm,
     every node/.style={font=\small},
-    main/.style={circle, draw, fill=gray!20, minimum size=1cm, font=\normalsize}
+    main/.style={or vertex,minimum size=1cm}
 ]
 
 % Nodes
@@ -148,7 +153,7 @@ Return to Exercise~2.16. Write the Saturday balance and change only the prices. 
 \node at (-4,0) {Inventory};
 \node at (-4,-1.2) {Demand};
 
-\end{tikzpicture}\par\captionof{figure}{Schematic of a multi-period production network: gray circles labelled 1, 2, ..., T-1, T.}\label{fig:modeling-sums-tikz01}% fig-num-auto
+\end{tikzpicture}\par\captionof{figure}{Production, inventory and demand across $T$ periods.}\label{fig:modeling-sums-tikz01}% fig-num-auto
 \BookFigureAlt{Each period receives the previous inventory and current production, meets its demand and passes the remainder forward. Arrows link periods 1 and 2 through the last two periods, ending with inventory s T.}%
 
 \end{center}
@@ -345,111 +350,50 @@ Assume the following additional parameters:
 
 \section{Assignment Problem}
 \label{sec:assignment-problem}
-The \textbf{assignment problem} is a fundamental optimization problem in combinatorial optimization. It involves assigning a set of \( n \) agents (or workers) to \( n \) tasks (or jobs) such that each agent is assigned exactly one task, and each task is assigned to exactly one agent. The goal is to minimize the total assignment cost.
+Three people are available for three tasks. Who should do each one? In an \textbf{assignment problem} each person takes exactly one task and each task goes to exactly one person. We want the pairing with the lowest total cost.
 
-\begin{tikzpicture}[
-    every node/.style={font=\footnotesize},
-    person/.style={circle, draw=blue!50, fill=blue!20, thick, minimum size=1.2cm},
-    task/.style={rectangle, draw=red!50, fill=red!20, thick, minimum width=1.2cm, minimum height=1cm}
-]
+\begin{center}
+\begin{tikzpicture}[or plot]
+  \node[font=\sffamily\bfseries] at (2.3,1.5) {Nine possible pairings};
+  \node[font=\sffamily\bfseries] at (10.3,1.5) {One feasible assignment};
+  \node at (0,.73) {People};
+  \node at (4.6,.73) {Tasks};
+  \draw[orGrid] (6.45,1.65)--(6.45,-3.97);
+  \foreach \i in {1,2,3}{
+    \node[or vertex,minimum size=9mm] (p\i) at (0,{1.32*(1-\i)}) {$P_{\i}$};
+    \node[or box,fill=orCream,draw=orRust,minimum width=11mm,minimum height=8mm]
+      (t\i) at (4.6,{1.32*(1-\i)}) {$T_{\i}$};
+    \node at ({7.65+1.28*\i},.73) {$T_{\i}$};
+    \node at (7.75,{1.32*(1-\i)}) {$P_{\i}$};
+  }
+  \foreach \i in {1,2,3} \foreach \j in {1,2,3}
+    \draw[draw=orInk!48,dashed] (p\i)--(t\j);
+  \foreach \i/\j in {1/2,2/3,3/1}
+    \draw[or chosen,preaction={draw=white,line width=4pt}] (p\i)--(t\j);
+  \foreach \i in {1,2,3} \foreach \j in {1,2,3}{
+    \pgfmathtruncatemacro{\picked}{mod(\i,3)+1==\j}
+    \ifnum\picked=1
+      \node[or box,draw=orRust,fill=orRust,text=white,minimum size=9mm]
+        at ({7.65+1.28*\j},{1.32*(1-\i)}) {1};
+    \else
+      \node[or box,draw=orGrid,fill=white,minimum size=9mm]
+        at ({7.65+1.28*\j},{1.32*(1-\i)}) {0};
+    \fi}
+  \node at (2.3,-3.75) {Solid lines show the chosen pairs.};
+  \node at (10.2,-3.75) {One choice per row and column};
+\end{tikzpicture}
+\par\captionof{figure}{Reading an assignment from a bipartite graph.}\label{fig:modeling-sums-tikz02}
+\BookFigureAlt{Three people can each do any of three tasks. Solid lines pair person 1 with task 2, person 2 with task 3 and person 3 with task 1. The matrix has ones in those three cells and zeros elsewhere.}%
+\end{center}
 
-% Nodes for people (drawn stick figures)
-\node[person] (P1) at (0, 2) {
-    \begin{tikzpicture}
-        \draw[thick] (0,0.2) circle (0.15); % Head
-        \draw[thick] (0,0.05) -- (0,-0.2);  % Body
-        \draw[thick] (-0.1,-0.3) -- (0,-0.2) -- (0.1,-0.3); % Legs
-        \draw[thick] (-0.1,0) -- (0.1,0);   % Arms
-    \end{tikzpicture}
-    \\ $P_1$
-};
+Follow the solid line from $P_1$ to $T_2$. In the matrix, the entry in row 1 and column 2 is $x_{12}=1$. The three choices cost $c_{12}+c_{23}+c_{31}$. Could a different assignment cost less? We need the costs to decide.
 
-\node[person] (P2) at (0, 0) {
-    \begin{tikzpicture}
-        \draw[thick] (0,0.2) circle (0.15);
-        \draw[thick] (0,0.05) -- (0,-0.2);
-        \draw[thick] (-0.1,-0.3) -- (0,-0.2) -- (0.1,-0.3);
-        \draw[thick] (-0.1,0) -- (0.1,0);
-    \end{tikzpicture}
-    \\ $P_2$
-};
+\modelhead{Sets} Let $I$ index the people and $J$ the tasks, with $|I|=|J|=n$.
 
-\node[person] (P3) at (0, -2) {
-    \begin{tikzpicture}
-        \draw[thick] (0,0.2) circle (0.15);
-        \draw[thick] (0,0.05) -- (0,-0.2);
-        \draw[thick] (-0.1,-0.3) -- (0,-0.2) -- (0.1,-0.3);
-        \draw[thick] (-0.1,0) -- (0.1,0);
-    \end{tikzpicture}
-    \\ $P_3$
-};
+\modelhead{Parameters} $c_{ij}$ is the cost of assigning person $i$ to task $j$.
 
-% Nodes for tasks (drawn clipboard-like symbols)
-\node[task] (T1) at (4, 2) {
-    \begin{tikzpicture}
-        \draw[thick] (-0.2,0.4) rectangle (0.2,-0.4); % Task shape
-        \draw[thick] (-0.15,0.3) -- (0.15,0.3); % Line inside
-        \draw[thick] (-0.15,0.15) -- (0.15,0.15);
-    \end{tikzpicture}
-    \\ $T_1$
-};
+\modelhead{Variables} $x_{ij}=1$ if person $i$ does task $j$, and $0$ otherwise.
 
-\node[task] (T2) at (4, 0) {
-    \begin{tikzpicture}
-        \draw[thick] (-0.2,0.4) rectangle (0.2,-0.4);
-        \draw[thick] (-0.15,0.3) -- (0.15,0.3);
-        \draw[thick] (-0.15,0.15) -- (0.15,0.15);
-    \end{tikzpicture}
-    \\ $T_2$
-};
-
-\node[task] (T3) at (4, -2) {
-    \begin{tikzpicture}
-        \draw[thick] (-0.2,0.4) rectangle (0.2,-0.4);
-        \draw[thick] (-0.15,0.3) -- (0.15,0.3);
-        \draw[thick] (-0.15,0.15) -- (0.15,0.15);
-    \end{tikzpicture}
-    \\ $T_3$
-};
-
-% Edges (Complete bipartite graph)
-\foreach \i in {1,2,3} {
-    \foreach \j in {1,2,3} {
-        \draw[thick] (P\i) -- (T\j);
-    }
-}
-
-\end{tikzpicture}\par\captionof{figure}{Bipartite assignment diagram: each of three people can be matched to any of three tasks.}\label{fig:modeling-sums-tikz02}% fig-num-auto
-\BookFigureAlt{Bipartite assignment diagram: three people P1, P2, P3 drawn as stick-figure icons in blue circles on the left and three tasks T1, T2, T3 drawn as clipboard icons in red squares on the right, with lines connecting every person to every task.}%
-
-
-\medskip
-\modelhead{Sets}
-\begin{itemize}
-    \item \( I \) – Set of agents (or workers), indexed by \( i \).
-    \item \( J \) – Set of tasks (or jobs), indexed by \( j \).
-\end{itemize}
-
-\medskip
-\modelhead{Parameters}
-\begin{itemize}
-    \item \( c_{ij} \) – Cost associated with assigning agent \( i \in I\) to task \( j \in J\).
-\end{itemize}
-
-\medskip
-\modelhead{Variables}
-\begin{itemize}
-    \item \( x_{ij} \) – Binary decision variable, where:
-          \[
-          x_{ij} =
-          \begin{cases}
-          1, & \text{if agent } i \text{ is assigned to task } j, \\
-          0, & \text{otherwise}.
-          \end{cases}
-          \]
-\end{itemize}
-
-\medskip
 \modelhead{Model}
 
 \begin{align*}

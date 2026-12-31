@@ -1,0 +1,82 @@
+% Book 1 diagram vocabulary. Apply locally so plots, photographs and code
+% samples that carry their own legends retain their original semantics.
+\definecolor{orInk}{HTML}{092F42}
+\definecolor{orTeal}{HTML}{05675F}
+\definecolor{orMint}{HTML}{D2EEE5}
+\definecolor{orRust}{HTML}{B53D15}
+\definecolor{orCream}{HTML}{FFF1D9}
+\definecolor{orGrid}{HTML}{BFCECF}
+\tikzset{
+  or plot/.style={color=orInk,>=Stealth,line width=.76pt,line cap=round,
+    line join=round,font=\small\sffamily},
+  or edge/.style={draw=orInk,line width=.9pt},
+  or chosen/.style={draw=orRust,line width=1.95pt},
+  or vertex/.style={circle,draw=orTeal,fill=orMint,text=orInk,
+    minimum size=7mm,inner sep=1.6pt,font=\small\sffamily\bfseries},
+  or box/.style={rounded corners=2pt,draw=orTeal,fill=orMint,
+    text=orInk,inner sep=5pt,font=\small\sffamily\bfseries},
+  or weight/.style={fill=white,text=orInk,inner sep=1.5pt,font=\small\sffamily},
+  or grid/.style={draw=orGrid,line width=.28pt},
+  or level/.style={draw=orRust,dashed,line width=.9pt}
+}
+\newcommand{\BookPlotAlt}[2]{%
+  \ifdefined\pdfliteral\pdfliteral page{/BookFig.art-#1 MP}\fi
+  \immediate\write\csname @auxout\endcsname{\string\BookAltEntry{art-#1}{\detokenize{#2}}}%
+}
+% Each call supplies the same road network with different distance labels.
+% The last argument selects the route overlay only at the final step.
+\newcommand{\RoadLabels}[8]{%
+\begin{tikzpicture}[or plot]
+  \node[or vertex] (T) at (0,0) {T};
+  \node[or vertex] (A) at (2.9,1.4) {A};
+  \node[or vertex] (E) at (2.9,-1.4) {E};
+  \node[or vertex] (NB) at (6.7,1.8) {NB};
+  \node[or vertex] (MR) at (6.7,0) {MR};
+  \node[or vertex] (P) at (6.7,-1.8) {P};
+  \node[or vertex] (Y) at (10.7,0) {Y};
+  \foreach \a/\b/\w in {T/E/57,T/A/20,A/NB/36,NB/Y/104,E/P/96,P/Y/76,A/MR/79,MR/P/27,MR/Y/96}
+    \draw[or edge] (\a)--node[or weight]{\w}(\b);
+  \ifnum#8=1
+    \foreach \a/\b/\w in {T/A/20,A/NB/36,NB/Y/104}
+      \draw[or chosen] (\a)--node[or weight,text=orRust]{\w}(\b);
+  \fi
+  \foreach \a/\where/\d in {T/left/#1,A/above/#2,E/below/#3,NB/above/#4,MR/above/#5,P/below/#6,Y/right/#7}{
+    \ifx\d\empty\else
+      \node[\where=1pt of \a,inner sep=1pt,text=orRust,font=\small\bfseries] {$[\d]$};
+    \fi}
+\end{tikzpicture}%
+}
+
+% Oblique projection of a box whose far corner is cut off by x+y+w=10.
+% The four visible faces have outward normals -y, +x, +w and (1,1,1).
+\newcommand{\BookCornerWalk}{%
+\begin{tikzpicture}[or plot,x={(.92cm,-.44cm)},y={(.87cm,.55cm)},z={(0cm,1.10cm)}]
+  \coordinate (A) at (0,0,0);
+  \coordinate (B) at (5,0,0);
+  \coordinate (C) at (5,4,0);
+  \coordinate (D) at (5,4,1);
+  \coordinate (E) at (3,4,3);
+  \coordinate (F) at (5,2,3);
+  \coordinate (G) at (5,0,3);
+  \coordinate (H) at (0,4,3);
+  \coordinate (I) at (0,4,0);
+  \coordinate (J) at (0,0,3);
+  \shade[left color=orMint!45,right color=orMint] (J)--(G)--(F)--(E)--(H)--cycle;
+  \shade[top color=orTeal!30,bottom color=orTeal!58] (A)--(B)--(G)--(J)--cycle;
+  \shade[left color=orTeal!73,right color=orTeal!94] (B)--(C)--(D)--(F)--(G)--cycle;
+  \shade[top color=orCream,bottom color=orange!50] (D)--(F)--(E)--cycle;
+  \draw[orInk!65,densely dashed,line width=.65pt] (A)--(I)--(H) (I)--(C);
+  \draw[or edge] (A)--(B)--(C)--(D)--(E)--(H)--(J)--cycle
+      (B)--(G)--(J) (G)--(F)--(E) (F)--(D);
+  \foreach \p in {F,G,H,J} \fill[orInk] (\p) circle (2pt);
+  \draw[orInk,fill=white] (I) circle (1.8pt);
+  \foreach \a/\b in {A/B,B/C,C/D,D/E}{
+    \draw[white,line width=5pt] (\a)--(\b);
+    \draw[orRust,line width=2.5pt] (\a)--(\b);
+    \draw[orRust,line width=2.5pt,-{Stealth[length=10pt,width=10pt]}]
+       ($(\a)!.35!(\b)$)--($(\a)!.66!(\b)$);}
+  \foreach \p/\pos in {A/left,B/below,C/right,D/right,E/above right}{
+    \node[circle,inner sep=0pt,minimum size=8pt,fill=orRust,draw=white,line width=1pt] at (\p) {};
+    \node[\pos=3pt,font=\bfseries\sffamily] at (\p) {\p};}
+\end{tikzpicture}%
+}
