@@ -77,7 +77,7 @@ the basis is $\{s_1,s_2,s_3\}$. Setting the nonbasic variables $x=y=0$ gives the
 
 \begin{steppanel}{algpivot}
 \label{panel:tableau-sign-convention}%
-\slab{algpivot}{114}{Sign convention} In the dictionary form we wrote $z = 2x + 3y$ and increased the variable with the \emph{largest positive} coefficient. The tableau instead stores the row $z - 2x - 3y = 0$, so the very same coefficients appear \emph{negated}. The two rules therefore read as mirror images and give identical decisions: in tableau form we bring in the variable with the \emph{most negative} $z$-row entry, and we stop when \emph{every} $z$-row entry is nonnegative.
+\slab{algpivot}{114}{Sign convention} In the dictionary form we wrote $z = 2x + 3y$ and increased the variable with the \emph{largest positive} coefficient. The tableau instead stores the row $z - 2x - 3y = 0$, so the very same coefficients appear \emph{negated}. The two rules therefore read as mirror images and give identical decisions: in tableau form we bring in the variable with the \emph{most negative} $z$-row entry, and we stop when \emph{every} $z$-row entry is nonnegative. For a basis matrix $B$, the dictionary coefficient is $r_j=c_j-c_B^\top B^{-1}a_j$. Moving the term to the left in the tableau gives $-r_j$.
 \end{steppanel}
 
 \section{One pivot, three colors}
@@ -361,7 +361,7 @@ $y$   & $\tfrac12$ & $1$ & $0$ & $0$ & $\tfrac12$ & $7$\\
 \toprule
 Basis & $x_1$ & $x_2$ & $s_1$ & $s_2$ & RHS\\
 \midrule
-$z$   & $0$ & $0$ & $3$ & $1$ & $40$\\
+$z$   & $0$ & $0$ & $3$ & $1$ & $44$\\
 \midrule
 $x_1$ & $1$ & $0$ & $2$  & $-1$ & $6$\\
 $x_2$ & $0$ & $1$ & $-1$ & $1$  & $4$\\
@@ -472,7 +472,7 @@ Introduce a surplus variable $e_1$ and an artificial variable $a_1$ for the firs
 \toprule
 Basis & $x_1$ & $x_2$ & $s_1$ & $s_2$ & RHS\\
 \midrule
-$z$   & $-2$ & $0$ & $0$ & $1$ & $10$\\
+$z$   & $-2$ & $0$ & $0$ & $1$ & $3$\\
 \midrule
 $x_2$ & $-1$ & $1$ & $0$ & $1$ & $3$\\
 $s_1$ & $-3$ & $0$ & $1$ & $2$ & $5$\\
@@ -485,18 +485,18 @@ Which variable should enter? Attempt the ratio test and explain why it fails. Wh
 
 \begin{ex}{Reading off infeasibility}{}
 \label{ex:tableau-infeasible}
-\stars{2} Suppose the Big-M method applied to some maximization problem terminates (every objective-row entry nonnegative) with the tableau
+\stars{2} Maximize $x+1.5y$ subject to $x\ge8$, $x\le5$, $y\le2$ and $x,y\ge0$. Use $x-e_1+a_1=8$, $x+s_2=5$, $y+t=2$ and penalize $a_1$ by $-Ma_1$ with $M>0$. Consider this tableau.
 \begin{center}
 \renewcommand{\arraystretch}{1.3}\small\setlength{\tabcolsep}{4.5pt}
-\begin{tabular}{c|ccccc|c}
+\begin{tabular}{c|cccccc|c}
 \toprule
-Basis & $x$ & $y$ & $e_1$ & $s_2$ & $a_1$ & RHS\\
+Basis & $x$ & $y$ & $e_1$ & $s_2$ & $t$ & $a_1$ & RHS\\
 \midrule
-$z$   & $0$ & $0$ & $M$ & $2$ & $0$ & $8-3M$\\
+$z$ & $0$ & $0$ & $M$ & $M+1$ & $1.5$ & $0$ & $8-3M$\\
 \midrule
-$a_1$ & $0$ & $0$ & $-1$ & $-1$ & $1$ & $3$\\
-$x$   & $1$ & $0$ & $0$ & $1$ & $0$ & $5$\\
-$y$   & $0$ & $1$ & $-1$ & $0$ & $0$ & $2$\\
+$a_1$ & $0$ & $0$ & $-1$ & $-1$ & $0$ & $1$ & $3$\\
+$x$ & $1$ & $0$ & $0$ & $1$ & $0$ & $0$ & $5$\\
+$y$ & $0$ & $1$ & $0$ & $0$ & $1$ & $0$ & $2$\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -544,7 +544,7 @@ $s_2$ & $0$ & $0$  & $1$ & $1$ & $3$\\
 \begin{solution}(Exercise~\ref{ex:tableau-reading})
 The basic variables are the row labels $x_1$ and $x_2$; the nonbasic variables are $s_1$ and $s_2$.  Setting the nonbasic variables to zero and reading the RHS column gives the basic feasible solution
 \[
-x_1 = 6, \quad x_2 = 4, \quad s_1 = s_2 = 0, \qquad z = 40.
+x_1 = 6, \quad x_2 = 4, \quad s_1 = s_2 = 0, \qquad z = 44.
 \]
 The objective-row entries of the nonbasic variables are $3$ and $1$, both nonnegative.  In this convention a positive entry means that increasing the corresponding nonbasic variable would \emph{decrease} $z$, so no pivot can improve the objective and the tableau is optimal.
 \end{solution}
@@ -638,4 +638,12 @@ $y$ & $0$ & $1$ & $-\tfrac15$ & $\tfrac25$ & $4$\\
 \end{tabular}
 \end{center}
 Every $z$-row entry is nonnegative, so the tableau is optimal: $(x, y) = (3, 4)$ with $z^* = 17$ and $s_1 = s_2 = 0$ (both constraints are tight at the optimum).
+\end{solution}
+\begin{solution}(Exercise~\ref{ex:tableau-infeasible})
+The penalized objective $8-3M-Me_1-(M+1)s_2-1.5t$ is maximal with all nonbasic variables zero. Since $a_1=3+e_1+s_2\ge3$, the penalty includes an unavoidable $-3M$. The original problem is infeasible.
+\end{solution}
+
+
+\begin{solution}(Exercise~\ref{ex:tableau-unbounded-certificate})
+The entering column $x_2$ has entries $-1,0$, so neither row limits it. In order $(x_1,x_2,s_1,s_2)$ the ray $(1+t,t,0,3)$ stays nonnegative for $t\ge0$. The original left sides are $1$ and $-1$, within bounds $1$ and $2$. Hence $z=1+2t$ grows without bound.
 \end{solution}

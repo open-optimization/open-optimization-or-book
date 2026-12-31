@@ -19,7 +19,7 @@ from pypdf.generic import (ArrayObject as Array, BooleanObject, DecodedStreamObj
 tokens = re.compile(rb'^(/BookFig\.(\S+) MP|/BookPic BMC|/H[1-4] BMC|/Figure .*? BDC|EMC|/Im\d+ Do)$', re.M)
 
 
-def descriptions():
+def descriptions(aux):
     wb = load_workbook('Figures-and-AltText-book1-filled.xlsx', read_only=True)
     data = {str(row[0]):row[2] for row in list(wb.active.values)[1:] if row[2]}
     wb.close()
@@ -51,6 +51,21 @@ def descriptions():
         'D.9': 'The segment from Q to P is the hypotenuse of a right triangle with its right angle at (p1,q2). Its legs measure the absolute differences of the two coordinates.',
         'D.10': 'P and Q are opposite corners of a rectangular box. The horizontal projection of the diagonal and the vertical change form a right triangle with hypotenuse PQ.'
     })
+    # The caption counter comes from this build, so the author can edit a
+    # description in the chapter without looking up a workbook row.
+    local = {}
+    for line in aux.read_text(encoding='utf-8').splitlines():
+        if not line.startswith(r'\BookAltEntry'):
+            continue
+        match = re.fullmatch(r'\\BookAltEntry\{([^{}]+)\}\{([^{}]+)\}', line)
+        if not match:
+            raise ValueError(f'Expected plain text in {line}')
+        number, alt = match.groups()
+        if number in local or not alt.strip():
+            raise ValueError(f'Duplicate or empty description for figure {number}')
+        local[number] = alt.strip()
+    data.update(local)
+    print('Figure descriptions supplied by LaTeX:', len(local))
     return data
 
 
@@ -163,7 +178,7 @@ def structure(path):
                            Name('/P'):tree_ref,Name('/K'):children}))
     tree[Name('/K')]=doc
     parents=Array()
-    alts=descriptions()
+    alts=descriptions(path.with_suffix('.aux'))
     used=set()
     for i,page in enumerate(w.pages):
         seq=Array()

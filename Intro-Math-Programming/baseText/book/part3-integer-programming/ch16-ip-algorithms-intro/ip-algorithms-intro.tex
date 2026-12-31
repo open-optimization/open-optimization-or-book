@@ -54,7 +54,7 @@ For a maximization problem it always holds that
 \[
 z^*_{IP} \leq z^*_{LP}.
 \]
-Furthermore, if the LP relaxation optimum $\x^*_{LP}$ happens to be integral, then it solves the integer program: $\x^*_{IP} = \x^*_{LP}$ and $z^*_{IP} = z^*_{LP}$.
+If an LP optimizer $\x^*_{LP}$ is integral, then $\x^*_{LP}\in\argmax_{\x\text{ feasible for the IP}}\mathbf{c}^\top\x$ and $z^*_{IP}=z^*_{LP}$. Other IP optimizers may exist.
 \end{theorem}
 
 For a minimization problem the inequality flips: $z^*_{IP} \geq z^*_{LP}$, since relaxing can only lower the minimum.  Either way, the relaxation brackets the integer optimum from the ``easy'' side, and this one fact powers everything in this chapter.  A bound may sound like a modest prize, but it is exactly what an algorithm needs: it tells us when we may \emph{stop looking}.
@@ -556,7 +556,7 @@ $x_2$ & $0$ & $1$ & $\tfrac35$  & $-\tfrac25$ & $\tfrac{13}{5}$\\
 Return to the chapter's worked branch-and-bound example ($\max\, 2x_1 + 5x_2$ subject to $-2x_1 + 4x_2 \leq 9$, $2x_1 + 2x_2 \leq 11$, $\x \geq 0$ integer), whose root LP optimum is $\left(\tfrac{13}{6}, \tfrac{10}{3}\right)$ with $z^* = 21$.  This time branch on $x_2$ at the root: $x_2 \leq 3$ versus $x_2 \geq 4$.
 \begin{enumerate}
 \item Show that the node $x_2 \geq 4$ is pruned immediately as \textbf{Infeasible}.
-\item Solve the node $x_2 \leq 3$ and continue branching until every node is pruned; draw the tree.
+\item Solve the node $x_2 \leq 3$ and continue branching until every node is pruned; draw the tree. Label each node with its bound or infeasibility and explain each prune.
 \item Compare your tree with Figure~\ref{fig:ipalg-tree}.  Same optimal solution?  Same tree?  What does this suggest about the role of branching decisions?
 \end{enumerate}
 \exrefs{\S\ref{sec:ipalg-bb}; Figure~\ref{fig:ipalg-tree}}
@@ -617,8 +617,8 @@ Consider the integer program
 \]
 \begin{enumerate}
 \item Show that $z^*_{LP} = 4.5$ (attained along a whole edge, e.g.\ at $(0.5,\, 4)$) and that $z^*_{IP} = 4$.
-\item Branch on $x_1$ at the root ($x_1 \leq 2$ versus $x_1 \geq 3$) and show that \emph{both} children again have LP value exactly $4.5$.  Explain why every subproblem whose region still meets the line $x_1 + x_2 = 4.5$ reports the same value, so the plain test ``$z^* < LB$'' with $LB = 4$ keeps failing and the tree keeps growing.
-\item The objective takes integer values at integer points, so a node with LP value $4.5$ can hold nothing better than $\lfloor 4.5 \rfloor = 4$.  Explain why this rounding argument prunes every open node once an incumbent of value $4$ is known.
+\item Branch on $x_1$ at the root ($x_1 \leq 2$ versus $x_1 \geq 3$) and show that \emph{both} children again have LP value exactly $4.5$.  Explain why every subproblem whose region still meets the line $x_1 + x_2 = 4.5$ reports the same value, so the plain test ``$z^*_{LP}\le LB$'' with $LB = 4$ keeps failing and the tree keeps growing.
+\item The objective takes integer values at integer points, so a node with LP value $4.5$ can hold nothing better than $\lfloor 4.5 \rfloor = 4$.  Explain why this rounding argument prunes every open node once an incumbent of value $4$ is known. For each prune state its bound and reason, assuming we seek one optimum.
 \item Derive the Chv\'atal cut obtained by multiplying the constraint by $\tfrac14$ and rounding, and show that adding it makes the LP relaxation value exactly $4$, solving the problem at the root with no branching at all.
 \end{enumerate}
 \exrefs{\S\ref{sec:ipalg-bb}; \S\ref{subsec:ipalg-chvatal}}

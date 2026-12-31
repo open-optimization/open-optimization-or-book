@@ -1009,7 +1009,7 @@ z = 2x + 3y.
   \item Both have \textbf{positive} coefficients, which means that increasing either variable (while staying feasible) will increase the objective value \(z\).
   \item To decide between them, we apply a \textbf{pivot rule}, a strategy for selecting among eligible entering variables.
   
-  \textbf{In this example, we use the \emph{Steepest Ascent} rule: we choose the nonbasic variable with the largest positive coefficient in the objective row.}
+  \textbf{In this example, we use \emph{Dantzig's largest-reduced-cost} rule: we choose the nonbasic variable with the largest positive coefficient in the objective row.} Steepest edge instead divides the gain by the length of the corresponding edge direction.
   
   \item Between \(x\) and \(y\), the coefficient of \(y\) is larger (\(3 > 2\)).
 \end{itemize}
@@ -1635,7 +1635,7 @@ Here is the same computation from Section~\ref{sec:pivoting} again, this time in
 
 \noindent\textbf{Iteration 1.}
 \begin{steppanel}{algenter}
-\slab{algenter}{43}{Entering} Both \(x\) and \(y\) have positive coefficients in \(z = 2x + 3y\). By steepest ascent we increase the one with the larger coefficient, \(y\) (coefficient \(3\)), so \(y\) \textbf{enters}.
+\slab{algenter}{43}{Entering} Both \(x\) and \(y\) have positive coefficients in \(z = 2x + 3y\). By Dantzig's rule we increase the one with the larger coefficient, \(y\) (coefficient \(3\)), so \(y\) \textbf{enters}.
 \end{steppanel}
 \begin{steppanel}{algleave}
 \slab{algleave}{47}{Ratio test} As \(y\) increases (with \(x=0\)), each basic variable stays nonnegative only up to its ratio:
@@ -1692,7 +1692,7 @@ The smallest ratio is \(4\), attained by \(s_1\), so \(s_1\) \textbf{leaves}.
 %
 %
 
-In the example worked out in the prior section, we used the \emph{steepest ascent} pivot rule, which means that we always used the variable in the objective with the largest positive coefficient to enter the basis.  However, we could make other choices instead.  The choice of how to pivot is left a little ambiguous in the simplex method and many different pivot rules have been proposed.
+In the example worked out in the prior section, we used \emph{Dantzig's largest-reduced-cost} pivot rule, which means that we always used the variable in the objective with the largest positive coefficient to enter the basis.  However, we could make other choices instead.  The choice of how to pivot is left a little ambiguous in the simplex method and many different pivot rules have been proposed.
 See Exercise~\ref{ex:alternative-pivot} to see how the simplex method plays out when pivoting in a different direction first.  
 
 In fact, in the figure below, we show the simplex dictionary at every single vertex.  You can see that from any vertex, you can pivot along an edge of the feasible region to another vertex.
@@ -1788,11 +1788,11 @@ The coefficients of the nonbasic variables in the objective row are their \emph{
 \medskip
 
 \noindent\textbf{Optimality Condition:}  
-A basic feasible solution is optimal if and only if all reduced costs of nonbasic variables satisfy:
+A feasible maximization dictionary certifies optimality if all its nonbasic reduced costs satisfy
 \[
 \text{(for maximization):} \quad \text{reduced cost} \le 0.
 \]
-
+For a nondegenerate basis this is also necessary. At a degenerate optimum a positive reduced cost can give a zero step. For instance, maximize $x$ with $x+s=0$, $x,s\ge0$. With $s$ basic, $r_x=1$ although the origin is the only feasible point. For a basis matrix $B$, the dictionary coefficient is $r_j=c_j-c_B^\top B^{-1}a_j$. Moving the term to the left in the tableau gives $-r_j$.
 \medskip
 
 In this dictionary:
@@ -2604,7 +2604,7 @@ Duality entered the picture almost immediately: in an October 1947 meeting, John
     \item Convert the program to standard form by introducing slack variables $s_1, s_2$.
     \item Write the initial dictionary for the slack basis $\{s_1, s_2\}$, exactly as in the Initial Dictionary of Section~\ref{sec:pivoting}.
     \item Read off the basic feasible solution and its objective value.
-    \item Under the steepest ascent rule, which variable would enter the basis first?
+    \item Under Dantzig's largest-reduced-cost rule, which variable would enter the basis first?
 \end{enumerate}
 \exrefs{\S\ref{sec:pivoting}, Initial Dictionary; \S\ref{sec:standard-form}}
 \end{ex}
@@ -2693,7 +2693,7 @@ Duality entered the picture almost immediately: in an October 1947 meeting, John
 
 \begin{ex}{Pivoting in a different direction}{}
 \label{ex:alternative-pivot}
-\stars{2} We consider the example from Section~\ref{sec:pivoting}.  In that example, we pivoted first on the $y$ variable.  This choice of pivot called the \emph{steepest ascent} rule since we chose the variable in the objective with the largest coefficient.  
+\stars{2} We consider the example from Section~\ref{sec:pivoting}.  In that example, we pivoted first on the $y$ variable.  This choice of pivot is called \emph{Dantzig's largest-reduced-cost} rule since we chose the variable in the objective with the largest coefficient.
 However, we can consider pivoting on any variable with a positive coefficient in the objective.  We will now pivot first on the $x$ variable.  
 
 \textbf{Starting Point}
@@ -2806,7 +2806,7 @@ However, we can consider pivoting on any variable with a positive coefficient in
 
 \begin{ex}{Dictionary Optimality}{}
 \label{ex:dictionary-optimality-conditions}
-\stars{2} {Conditions in the dictionary.} The following is a dictionary of a maximization problem. State conditions (i.e., the range of values) on $a_{1}, a_{2}, b, c_{1}, c_{5}, c_{6}$ that are required to make the following true.  Note: This does not require any simplex pivots.
+\stars{2} For this maximization dictionary give one sufficient set of parameter conditions visible without pivoting in parts 1 and 4, and exact conditions in parts 2 and 3. As a challenge, show why the usual sign tests in parts 1 and 4 need not be necessary.
 \begin{center}
 \begin{align*}
 \max \quad &0 + c_1 x_1 + c_5 x_5 + c_6 x_6 \\
@@ -2839,9 +2839,21 @@ $$
 \end{array}
 $$
 
-Here is a graph of the feasible region:
+Use Figure~\ref{fig:desmos-graph-slacks} to trace the pivot.
 \begin{center}
-\altincludegraphics[width=0.6\textwidth]{Figures/desmos-graph-slacks}{Desmos graph of a 2-variable LP feasible region with vertices labeled A, B, C, D used to identify basic and nonbasic variables and to trace pivot moves between adjacent basic feasible solutions.}\par\captionof{figure}{The feasible region with vertices labeled $A$, $B$, $C$, $D$, used to identify basic and nonbasic variables and to trace pivots between adjacent basic feasible solutions.}\label{fig:desmos-graph-slacks}% fig-num-auto
+\begin{tikzpicture}[scale=.91]
+\draw[->] (0,0)--(8,0) node[right] {$x_1$};
+\draw[->] (0,0)--(0,6) node[above] {$x_2$};
+\coordinate (E) at (0,7/3);
+\coordinate (A) at (2,1);
+\coordinate (B) at (5,1);
+\coordinate (C) at (7,3);
+\coordinate (D) at (0,16/3);
+\draw[thick,fill=blue!9] (E)--node[below left] {$s_1=0$} (A)--node[below] {$s_2=0$} (B)--node[below right] {$s_3=0$} (C)--node[above,sloped] {$s_4=0$} (D)--cycle;
+\foreach \v/\p in {E/left,A/above,B/above,C/right,D/left}
+  \fill (\v) circle (2pt) node[\p] {$\v$};
+\end{tikzpicture}\par\captionof{figure}{Feasible pentagon $ABCDE$. Each labeled edge shows which surplus or slack vanishes.}\label{fig:desmos-graph-slacks}
+\BookFigureAlt{The feasible region has vertices A (2,1), B (5,1), C (7,3), D (0,16/3) and E (0,7/3). Surpluses s1 and s2 vanish along EA and AB. Slacks s3 and s4 vanish along BC and CD. DE lies on the vertical axis.}
 
 \end{center}
 
@@ -2858,7 +2870,7 @@ $$
 \item Which variable enters the basis?\\
 \item Which variable leaves the basis?
 \end{itemize}
-\exrefs{\S\ref{sec:pivoting}, Figure~\ref{fig:bfs-perspectives}}
+\exrefs{\S\ref{sec:pivoting}, Figure~\ref{fig:desmos-graph-slacks}}
 \end{ex}
 
 \begin{ex}{What the ratio test protects}{}
@@ -3082,16 +3094,36 @@ This dictionary is optimal: $(x_1, x_2) = (6, 12)$ with $z^* = 126$.
 \end{solution}
 \vspace{1cm}
 
+\begin{solution}(Exercise~\ref{ex:simplex-bigm-practice-1})
+Write $(x,y,w)=(x_1,x_2,x_3)$ and subtract surpluses $s,t$. In Phase I maximize $-a-b$ using artificial variables
+\[
+a=20-x-y-2w+s,\qquad b=30-x-2y-w+t.
+\]
+The objective is $-50+2x+3y+3w-s-t$. Enter $y$, so $b$ leaves at $\min(20,15)=15$. Now
+\[
+y=15-(x+w-t+b)/2,\qquad a=5-x/2-3w/2+s-t/2+b/2.
+\]
+Increasing $w$ drives $a$ out at $10/3$ before $y$ hits zero. Both artificials vanish, so Phase I reaches its upper bound zero at $(0,40/3,10/3)$. Drop $a,b$. Substitution in Phase II gives
+\[
+y=(40-x-s+2t)/3,\quad w=(10-x+2s-t)/3,\quad z=(310-x+8s+5t)/3.
+\]
+Enter $x$ until $w$ leaves at $x=10$. The minimum is 100 at $(10,10,0)$ since $z=100+w+2s+2t$.
+\end{solution}
+
 \begin{solution}(Exercise~\ref{ex:dictionary-optimality-conditions})
 The basic solution reads off the constant terms: $x_2 = 1$, $x_4 = 2$, $x_3 = b$, with $x_1 = x_5 = x_6 = 0$.
 
 \begin{enumerate}
-\item \textbf{Feasible and optimal:} feasibility requires every constant term nonnegative, so $b \geq 0$; optimality requires no improving direction, so $c_1 \leq 0$, $c_5 \leq 0$, $c_6 \leq 0$.  The values $a_1, a_2$ may be arbitrary.
+\item $b\ge0$ and $c_1,c_5,c_6\le0$ suffice. Yet for $b=a_1=0$, $a_2=1$, the row $x_3=-x_1-x_5-x_6$ forces every nonbasic variable to zero. Even $c_1=1$ leaves this point optimal.
 \item \textbf{Not feasible:} $b < 0$ (the constants $1$ and $2$ are already nonnegative, so only $x_3$ can fail).
 \item \textbf{Degenerate:} $b = 0$, so that the basic variable $x_3$ sits at value zero.
-\item \textbf{Feasible and unbounded:} we need $b \geq 0$ together with an entering variable whose objective coefficient is positive and whose column never decreases a basic variable.  The variable $x_5$ appears as $-x_5$ in the $x_3$ row and $x_6$ appears as $-x_6$ in the $x_4$ and $x_3$ rows, so the ratio test always stops them.  Only $x_1$ can certify unboundedness: its coefficients are $+1$, $+1$, and $-a_2$, so we need $c_1 > 0$ and $a_2 \leq 0$ (with $b \geq 0$ for feasibility).
+\item $b\ge0$, $c_1>0$ and $a_2\le0$ suffice by increasing $x_1$ alone. Alternatively take $b=a_1=0$, $a_2=-1$, $(c_1,c_5,c_6)=(0,1,0)$. Setting $x_1=x_5=t\ge0$, $x_6=0$ gives $(x_2,x_4,x_3)=(1+t,2+3t,0)$ and unbounded $z=t$.
 \end{enumerate}
 \end{solution}
+\begin{solution}(Exercise~\ref{ex:bfs-graphical-pivot})
+At $D=(0,16/3)$, $N=\{x_1,s_4\}$ and $B=\{x_2,s_1,s_2,s_3\}$. Along $DC$, $x_1$ enters while $s_4$ stays zero. At $C=(7,3)$, $s_3$ leaves.
+\end{solution}
+
 \vspace{1cm}
 
 \begin{solution}(Exercise~\ref{ex:degenerate-tie})
@@ -3130,4 +3162,3 @@ Again a basic variable ($s_1$) equals zero, so this dictionary is degenerate as 
 
 \textbf{(d)} If two rows tie at the minimum ratio, the entering variable stops at a value where \emph{both} corresponding basic variables hit zero simultaneously.  Only one of them leaves the basis; the other remains basic at value zero, so the new dictionary necessarily has a basic variable equal to zero, which is the definition of degeneracy.  Any linear program in which two constraint boundaries pass through the same point of the entering edge works as a construction, for example $\max\ x + y$ subject to $x \leq 3$, $x + 2y \leq 3$, $x, y \geq 0$: entering $x$ gives ratios $3/1 = 3$ and $3/1 = 3$, a tie.
 \end{solution}
-

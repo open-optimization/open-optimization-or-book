@@ -603,7 +603,7 @@ and complementary slackness says $\alpha_k = 0$ for every point strictly outside
 \[
 \alpha_{(4,3)} = 1, \qquad \alpha_{(3,2)} = 1, \qquad \text{all other } \alpha_k = 0,
 \]
-and indeed $\mathbf{w}^* = 1\cdot(+1)\binom{4}{3} + 1\cdot(-1)\binom{3}{2} = \binom{1}{1}$, as stationarity demands. The points with positive multipliers are called \emph{support vectors}: they literally hold up the separating line, the way binding constraints hold up an LP optimum. Delete any non-support point from the dataset and the trained classifier does not change at all; nudge a support vector and the line tilts. Complementary slackness, the same condition that told us unused flour has a zero shadow price in Chapter~\ref{ch:duality}, here tells us which customers actually define the boundary between responders and non-responders. When data are not perfectly separable, the model adds a budget of constraint violations with linear penalties, remaining a QP; that ``soft-margin'' extension is the industrial-strength version.
+and indeed $\mathbf{w}^* = 1\cdot(+1)\binom{4}{3} + 1\cdot(-1)\binom{3}{2} = \binom{1}{1}$, as stationarity demands. The points with positive multipliers are called \emph{support vectors} for this multiplier choice. Complementary slackness forces a positive multiplier to lie on a tight constraint. A tight constraint may still have multiplier zero. When data are not perfectly separable, the model adds a budget of constraint violations with linear penalties, remaining a QP; that ``soft-margin'' extension is the industrial-strength version.
 
 \subsection{The Same Story at Scale: Neural Networks and Beyond}
 \label{sec:nlpml-atscale}
@@ -623,7 +623,7 @@ Optimization ideas you now own run through all of it: convexity as the boundary 
 \label{sec:nlpml-summary}
 
 \begin{itemize}
-\item A program is \emph{nonlinear} when its objective or constraints curve; economies of scale, portfolio variance, and distances are natural examples that no LP can express.
+\item A program is \emph{nonlinear} when its objective or constraints curve; economies of scale, portfolio variance, and Euclidean distances in general are natural examples that no LP can express. Absolute and Manhattan distances can be minimized by LP using auxiliary variables.
 \item \emph{Convexity} is the dividing line: for convex problems every local optimum is global (Theorem~\ref{thm:nlpml-local-global}). Convergence also depends on the algorithm and its assumptions.
 \item At an unconstrained optimum of a differentiable function, $\nabla f = \0$. For gradient descent, a step that is too large can cause divergence, while a small step can slow progress.
 \item The \emph{KKT conditions}, stationarity, primal feasibility, dual feasibility, and complementary slackness, characterize constrained optima of differentiable convex problems under the regularity assumption above. The multipliers act as \emph{shadow prices}. Applied to an LP, KKT reduces exactly to the optimality conditions of Chapter~\ref{ch:duality}.
@@ -644,7 +644,7 @@ Optimization ideas you now own run through all of it: convexity as the boundary 
 \item $f(x_1, x_2) = x_1 x_2$
 \item $f(x) = |x| + e^{x}$
 \end{enumerate}
-For which of the five would you trust gradient descent to find a global \emph{minimum}?
+For each function, does a minimum exist on the stated domain? Is the function differentiable throughout that domain? Which satisfies the smooth convex gradient descent guarantee with an appropriate step size?
 \exrefs{\S\ref{sec:nlpml-convexity}, Definition~\ref{def:nlpml-convex}}
 \end{ex}
 
@@ -675,11 +675,11 @@ For which of the five would you trust gradient descent to find a global \emph{mi
 \label{ex:nlpml-portfolio}
 \stars{2} Two assets have return variances $\sigma_1^2 = 4$ and $\sigma_2^2 = 10$ and covariance $\sigma_{12} = 2$. The minimum-risk fully-invested portfolio solves
 \[
-\min \; 4w_1^2 + 4w_1 w_2 + 10 w_2^2 \quad \st \; w_1 + w_2 = 1 .
+\min \; 4w_1^2 + 4w_1 w_2 + 10 w_2^2 \quad \st \; w_1 + w_2 = 1,\quad w_1,w_2\ge0.
 \]
 \begin{enumerate}
 \item Substitute $w_2 = 1 - w_1$ to obtain a one-variable problem, and solve it by setting the derivative to zero.
-\item Report the optimal weights and the minimum variance.
+\item Report the optimal weights and the minimum variance. Does either no-short-selling bound bind?
 \item The riskier asset still receives a positive weight. Explain in one or two sentences what this says about diversification.
 \end{enumerate}
 \exrefs{\S\ref{sec:nlpml-portfolio-example}, Theorem~\ref{thm:nlpml-first-order}}
@@ -720,7 +720,7 @@ v = (0,\, 1,\, 0,\, 0,\, 1,\, 1,\, 1,\, 1) \text{ for } u = (1, 2, \dots, 8).
 \begin{enumerate}
 \item Adapt the code of Section~\ref{sec:nlpml-logistic} to fit $\widehat p(u) = \sigma(\beta_0 + \beta_1 u)$ to these data. Report $(\beta_0, \beta_1)$ to three decimals.
 \item Compute the decision boundary $-\beta_0/\beta_1$ and the predicted late-probabilities at $u = 2$ and $u = 7$.
-\item The observation $(2, 1)$ is on the ``wrong'' side of the trend. Describe how you can see its influence in the fitted probabilities.
+\item Remove $(2,1)$. Show that a threshold now perfectly separates the classes. Why does unregularized logistic regression then lack a finite minimizer?
 \end{enumerate}
 \exrefs{\S\ref{sec:nlpml-logistic}}
 \end{ex}
@@ -762,7 +762,7 @@ v = (0,\, 1,\, 0,\, 0,\, 1,\, 1,\, 1,\, 1) \text{ for } u = (1, 2, \dots, 8).
 \begin{enumerate}
 \item Plot the points and guess the maximum-margin line by eye. (Look at which feature separates the classes.)
 \item Set up the hard-margin QP of Section~\ref{sec:nlpml-svm} and solve it with \texttt{scipy.optimize.minimize} (SLSQP). Report $\mathbf{w}^*$, $b^*$, the decision line, and the margin width $2/\|\mathbf{w}^*\|$.
-\item Identify the support vectors from the functional margins, and verify the complementary slackness logic: every non-support point's constraint is slack.
+\item Identify the four margin points. Which two multipliers must vanish? Exhibit two valid multiplier vectors and explain why the separating line stays fixed.
 \item One feature received weight (essentially) zero. Give the machine-learning interpretation of a zero weight in $\mathbf{w}^*$.
 \end{enumerate}
 \exrefs{\S\ref{sec:nlpml-svm}, \S\ref{sec:nlpml-kkt}}
@@ -770,9 +770,17 @@ v = (0,\, 1,\, 0,\, 0,\, 1,\, 1,\, 1,\, 1) \text{ for } u = (1, 2, \dots, 8).
 
 \subsubsection*{Selected Solutions}
 
+\begin{solution}(Exercise~\ref{ex:nlpml-classify})
+Items 1, 2 and 4 are smooth. Item 1 is linear and unbounded below. Only item 2 directly satisfies the guarantee, with minimum at $(1/2,0)$. Item 3 is concave and minimized at zero, where no finite derivative exists. Item 4 is indefinite and tends to $-\infty$ along $(t,-t)$. Item 5 is convex and minimized at its kink at zero since the left and right derivatives there are 0 and 2.
+\end{solution}
+
 \begin{solution}(Exercise~\ref{ex:nlpml-critical})
 (a) $\partial f/\partial x_1 = 2x_1 - 4$ and $\partial f/\partial x_2 = 6x_2 - 6$. Setting both to zero gives the unique critical point $(x_1, x_2) = (2, 1)$.
 (b) $f(2,1) = 4 + 3 - 8 - 6 + 2 = -5$. The function is a sum of the convex pieces $x_1^2$, $3x_2^2$, and linear terms, hence convex; by Theorem~\ref{thm:nlpml-first-order} its only critical point is the global minimizer, so the minimum value is $-5$. (Numerical check: \texttt{scipy.optimize.minimize} returns $(2.000, 1.000)$, $-5.000$.)
+\end{solution}
+
+\begin{solution}(Exercise~\ref{ex:nlpml-portfolio})
+The variance $10w_1^2-16w_1+10$ is minimized on $[0,1]$ at $w_1=0.8$, $w_2=0.2$, with variance 3.6. Both bounds are slack. The covariance is below the first variance, so diversification initially reduces risk.
 \end{solution}
 
 \begin{solution}(Exercise~\ref{ex:nlpml-kkt-quadratic})
@@ -795,3 +803,17 @@ The first gives $\beta_0 = 9 - 3\beta_1$; substituting, $135 - 45\beta_1 + 55\be
 % ---------------------------------------------------------------------------
 % Full solutions for all exercises: solutions-manual/ch17.tex
 % ---------------------------------------------------------------------------
+
+\begin{solution}(Exercise~\ref{ex:nlpml-logistic})
+The fit is approximately $(-2.716,0.798)$, with boundary 3.406 and probabilities 0.246 and 0.946 at 2 and 7. After deletion use score $k(u-4.5)$. As $k\to\infty$ the loss tends to zero but stays positive for every finite $k$.
+\end{solution}
+
+
+\pagebreak[4]
+\begin{solution}(Exercise~\ref{ex:nlpml-svm})
+Minimize $\|\mathbf w\|^2/2$ with $y_i(\mathbf w^\top\mathbf x_i+b)\ge1$. The opposite labels at $(5,1)$ and $(2,1)$ force $3w_1\ge2$. Setting $\mathbf w=(2/3,0)$ and $b=-7/3$ attains the norm bound. The line is $x_1=3.5$ and the full width is 3. Margins $(1,1,5/3,1,1,5/3)$ force multipliers 3 and 6 to vanish. Two certificates in data order are
+\[
+(2,0,0,2,0,0)/9,\qquad (4,2,0,3,3,0)/27.
+\]
+Each class has total multiplier $2/9$, and the weighted second coordinates cancel. Thus $\sum_i\alpha_i y_i=0$ and $\sum_i\alpha_i y_i\mathbf x_i=(2/3,0)$. Both satisfy complementary slackness. The margin points fix the same intercept even though the positive multipliers differ.
+\end{solution}

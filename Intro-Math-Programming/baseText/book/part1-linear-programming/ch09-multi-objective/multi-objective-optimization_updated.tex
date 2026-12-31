@@ -22,7 +22,7 @@ To illustrate this, consider a simple inventory and production planning problem 
 
 \textbf{The inventory balance constraint} for each period is:
 \[
-s_t = s_{t-1} + x_t - d_t \quad \text{for all } t = 1,\ldots,T
+s_t = s_{t-1} + x_t - d_t ,\quad x_t,s_t\ge0\quad \text{for all } t = 1,\ldots,T
 \]
 
 \textbf{The objective function} (single-objective version) is to minimize total cost:
@@ -38,8 +38,13 @@ where \(c_r\) is the maximum risk cost and \(\beta\) is a sensitivity parameter.
 
 \begin{figure}[h]
     \centering
-    \altincludegraphics[width=0.65\textwidth]{Figures/risk-plot.pdf}{Plot of the inventory risk function r(s) = c_r(1 - exp(-beta*s)) versus inventory level s: a smooth concave curve rising sharply from zero and saturating toward the maximum risk cost c_r, illustrating that marginal risk diminishes as inventory grows.}
-    \caption{Inventory risk cost as a function of inventory level.}
+\begin{tikzpicture}
+\begin{axis}[width=.68\linewidth,height=5cm,xlabel={Inventory},ylabel={Risk cost},grid=major,ymin=0,ymax=105]
+\addplot[domain=0:50,blue,thick,samples=101] {100*(1-exp(-0.1*x))};
+\end{axis}
+\end{tikzpicture}
+\caption{Inventory risk with $c_r=100$ and $\beta=0.1$.}
+\BookFigureAlt{Risk rises from zero at zero inventory to about 63.2 at ten units and approaches 100 from below.}
 \end{figure}
 
 Now we face a \textbf{multi-objective problem}: we want to minimize both total cost and maximum risk incurred across the planning horizon. These objectives are in tension: reducing risk requires keeping inventory low, which often means producing more frequently at higher cost.
@@ -50,14 +55,24 @@ To explore the trade-off, we solve the problem repeatedly with varying upper bou
     \item The maximum risk experienced across all periods, computed as \( \max_t r(s_t) \).
 \end{itemize}
 
-This sweep is the $\varepsilon$-constraint method, which we define later in the chapter (Section~\ref{sec:pareto-frontier}). The parameter values in this example are illustrative; the computational resources at the end of the chapter (Section~\ref{sec:moo-tools}), such as \texttt{pymoo}, make it easy to experiment with instances of your own.
+For a reproducible $\varepsilon$-constraint sweep use $x_t,s_t\ge0$ and demands
+\[
+d=(5,2,5,4,5,6,5,8,5,10).
+\]
+Production costs 2 per unit in odd periods and 6 in even periods. Set $c^h=1$, $c_r=100$, $\beta=0.1$. For each integer $R=0,\ldots,10$, minimize cost, fix that cost and minimize the actual peak $p$ subject to $s_t\le p$ for $t=1,\ldots,10$. Plot $r(p)$ horizontally and cost vertically.
 
-The resulting plot shows the \emph{Pareto frontier} (defined precisely in Section~\ref{sec:pareto-frontier}) of non-dominated solutions, those for which no other solution achieves both a lower cost and lower risk.
+At $R=0$ initial stock covers period 1 and cost is $20(2)+30(6)=220$. Moving one unit of even-period production back one period saves $6-2-1=3$. Earlier storage adds holding cost without lowering production cost. Thus cost is $220-3\sum_{k=1}^5\min(R,2k)$ and peak stock is $R$ on this sweep. Each plotted point is Pareto optimal because no feasible alternative is no worse in both objectives and strictly better in at least one.
 
 \begin{figure}[h]
     \centering
-    \altincludegraphics[width=0.7\textwidth]{Figures/pareto-curve.pdf}{Pareto frontier curve for the multi-objective inventory problem, plotting total cost (horizontal axis) against maximum inventory risk (vertical axis). The downward-sloping non-dominated trade-off curve shows that lower risk can only be achieved by accepting higher cost.}
-    \caption{Trade-off between total cost and maximum inventory risk.}
+\begin{tikzpicture}
+\begin{axis}[width=.75\linewidth,height=5.7cm,xlabel={Maximum risk},ylabel={Total cost},grid=major]
+\addplot[only marks,blue,mark=*] coordinates {
+(0.0000,220) (9.5163,205) (18.1269,190) (25.9182,178) (32.9680,166) (39.3469,157) (45.1188,148) (50.3415,142) (55.0671,136) (59.3430,133) (63.2121,130)};
+\end{axis}
+\end{tikzpicture}
+\caption{Sampled trade-offs for inventory caps from 0 to 10.}
+\BookFigureAlt{Maximum risk is horizontal and total cost vertical. For caps 0 to 10, risk is 100 times one minus exp of negative cap divided by ten. Costs in order are 220, 205, 190, 178, 166, 157, 148, 142, 136, 133 and 130.}
 \end{figure}
 
 This example illustrates the essence of multi-objective optimization: generating and analyzing a spectrum of solutions that offer different balances between competing goals. In practice, decision makers select among these using domain knowledge, regulatory limits, or stakeholder preferences.
@@ -487,7 +502,7 @@ $f_2$  & 5 & 8 & 4 & 6 & 6 & 3 \\
 
 \vspace{2cm}
 
-\item Sketch (by hand) the points in the $(f_1,f_2)$ plane, indicate dominated points, and draw the Pareto frontier with arrows showing the direction of improvement.
+\item Sketch (by hand) the points in the $(f_1,f_2)$ plane, indicate dominated points, and mark the discrete frontier and show which way each objective improves.
 
 \vspace{6cm}
 \end{enumerate}
@@ -569,9 +584,9 @@ S4 & 70 & 8 \\
 \end{center}
 
 \begin{enumerate}
-\item Plot these points in the objective space. Draw the Pareto frontier.
+\item Treat the four designs as the only feasible options. Plot the discrete frontier without joining the points.
 \item Compute the marginal rate of substitution (trade-off ratio) between each consecutive pair of solutions. Which jump in cost gives the largest reduction in emissions per dollar?
-\item If the firm is willing to spend at most \$50{,}000, which Pareto optimal solution should it choose?
+\item If the firm is willing to spend at most \$50{,}000, which Pareto optimal solution should it choose? How would the answer change if all convex mixtures were feasible and both measures averaged linearly?
 \end{enumerate}
 \exrefs{Section~\ref{sec:pareto-frontier}}
 \end{ex}
@@ -633,6 +648,20 @@ For a problem minimizing $f_1$ and $f_2$ over a feasible set $P$, a point $\math
 (2) A design is a weighted-sum optimum for some $\alpha$ exactly when it lies on the lower-left convex hull of the frontier points.  Plotting $(3,6), (6,5), (7,4), (10,3)$, the lower convex hull is formed by $D$, $C$, and $F$, while $A$ lies above it: $D$ (best $f_1$) and $F$ (best $f_2$) are always obtainable, and $C$ lies on the hull between them, but $A$ sits above the segment from $D$ to $C$ (slope check: from $D$ to $C$, $\Delta = (4, -2)$; $A$ at $(6,5)$ vs.\ the segment value $6 - \tfrac{2}{4}(6-3) = 4.5 < 5$), so $A$ cannot be obtained by any weighted sum.
 
 (3) Choose $\varepsilon = 5$: minimizing $f_1$ subject to $f_2 \leq 5$ selects $A = (6,5)$, the frontier point unreachable by weighted sums.
+
+(4) Filled points are efficient. The two open circles are dominated.
+\begin{center}
+\begin{tikzpicture}[scale=.58]
+\draw[->,thick] (9,7)--(7,7) node[left] {\scriptsize improve};
+\draw[->,thick] (9,7)--(9,5);
+\draw[->] (2,2)--(11,2) node[right] {$f_1$};
+\draw[->] (2,2)--(2,9) node[above] {$f_2$};
+\foreach \x in {3,...,10} \draw (\x,2)--(\x,1.9) node[below] {\scriptsize $\x$};
+\foreach \y in {3,...,8} \draw (2,\y)--(1.9,\y) node[left] {\scriptsize $\y$};
+\foreach \x/\y/\v in {3/6/D,6/5/A,7/4/C,10/3/F} \fill (\x,\y) circle (3pt) node[above right] {$\v$};
+\foreach \x/\y/\v in {4/8/B,5/6/E} \draw (\x,\y) circle (3pt) node[above right] {$\v$};
+\end{tikzpicture}
+\end{center}
 \end{solution}
 
 \begin{solution}(Exercise~\ref{ex:eps-triangle})
@@ -654,6 +683,10 @@ $\varepsilon$ & $x_1$ & $x_2$ & $f_1$ & $f_2$ \\\hline
 (3) Each solution has $f_2 = \varepsilon$ exactly and the largest possible $f_1$ given that, so each is Pareto optimal. The frontier is the edge $x_1 + x_2 = 6$ from $(6,0)$ to $(0,6)$: parametrizing by $x_2 = t$ gives $f_1 = 18 - 2t$ and $f_2 = 6 + 2t$, a one-for-one trade-off between the objectives.
 
 (4) The maximum of $f_2$ over $X$ is $18$, so for $\varepsilon > 18$ the constrained LP is infeasible; the sweep should stop there.
+\end{solution}
+
+\begin{solution}(Exercise~\ref{ex:tradeoff-analysis})
+All four points are efficient. Successive reductions per thousand dollars are $6/5$, $4/10$ and $2/15$ tons, largest on the first step. At \$50,000 choose S2 (14 tons). With mixing, the decreasing marginal savings place all four points on the lower convex hull. Equal shares of S2 and S3 attain 12 tons. The observations alone cannot justify interpolation.
 \end{solution}
 
 \begin{solution}(Exercise~\ref{ex:furniture-weights})

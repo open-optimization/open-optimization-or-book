@@ -1469,6 +1469,7 @@ Find a minimum cost spanning tree on the graph below using Kruskal's algorithm.\
 \draw (F) -- (G) node[midway, edge label] {19};
 
 \end{tikzpicture}\par\captionof{figure}{Undirected weighted graph with six yellow circular vertices A, B, C, E, F, G arranged hexagonally.}\label{fig:graphtheory-dor1-tikz35}% fig-num-auto
+\BookFigureAlt{Undirected graph. Edge costs are AB 11, AC 33, AE 14, AF 41, AG 15, BC 25, BE 43, BF 23, BG 13, CE 17, CF 37, CG 36, EF 16, EG 45 and FG 19.}
 
 \end{center}
 \end{ex}
@@ -1555,9 +1556,8 @@ Using our phone line graph from above, begin with vertex A and grow the tree:\\
 Start at A&&\\
 AB&	\$4&	add AB\\
 AE	&\$5	&add AE\\
-BE	&\$6&	reject -- E already added\\
-DC	&\$7&	add DC\\
-AC&\$8&	add AC\\
+AC & \$8 & add AC\\
+CD & \$7 & add CD\\
 \end{tabular}
 \end{minipage}%
 %
@@ -1591,72 +1591,54 @@ AC&\$8&	add AC\\
 \end{tikzpicture}
 \end{minipage}
 
-The same minimum cost spanning tree is produced, and we stop once all vertices have been added to the tree.
+After $AB$ and $AE$, $BE$ is internal and neither endpoint of $CD$ has been reached. Adding $AC$ makes the cheaper $CD$ eligible. The tree costs $4+5+8+7=\$24$.
 \end{example}
 
 Just like Kruskal's algorithm, Prim’s algorithm is guaranteed to find the optimal minimum spanning tree. However, it grows the tree from a single root and adds the cheapest connecting edge at each step, which makes it especially efficient when implemented with a priority queue (e.g., using a Fibonacci heap for near-linear time in sparse graphs).
 
 \begin{ex}{Prim's Algorithm}{}\label{ex:prim_exercise}
-Use Prim's algorithm to find a minimum cost spanning tree on the same graph as in Exercise~\ref{ex:kruskal_exercise}, starting from vertex A. Show the steps as you add edges and vertices to the growing tree.
+Use Prim's algorithm to find a minimum cost spanning tree on the same graph as in Exercise~\ref{ex:kruskal_exercise}, starting from vertex A. Show the steps as you add edges and vertices to the growing tree. See Figure~\ref{fig:prim-six}.
 \end{ex}
 
 \begin{figure}
 
 \centering
 
-\begin{tikzpicture}[scale=1.8, auto,swap]
+\begin{tikzpicture}[
+  every node/.style={circle, draw, fill=yellow!20, minimum size=6mm, inner sep=1pt},
+  edge label/.style={font=\scriptsize, rectangle, draw = white, fill=white, inner sep=2pt}
+]
 
-  % Draw a 7,11 network
-  
-  % First we draw the vertices
-  
-  \foreach \pos/\name in {{(0,2)/a}, {(2,1)/b}, {(4,1)/c},
-                          {(0,0)/d}, {(3,0)/e}, {(2,-1)/f}, {(4,-1)/g}}
-    \node[circle,fill=black!25,minimum size=20pt,inner sep=0pt] (\name) at \pos {$\name$};
+% Nodes
+\node (A) at (0,0) {A};
+\node (B) at (3,3) {B};
+\node (C) at (3,-3) {C};
+\node (E) at (6,3) {E};
+\node (F) at (6,-3) {F};
+\node (G) at (9,0) {G};
 
-  % Connect vertices with edges and draw weights  
-  \foreach \source/ \dest / \weight in {b/a/7, c/b/8, d/a/5, d/b/9,
-                                       e/b/7, e/c/5, e/d/15,
-                                       f/d/6, f/e/8,
-                                       g/e/9, g/f/11}
-    \path[draw,thick,-] (\source) -- node[font=\small] {$\weight$} (\dest);
+% Edges with separate edge label style
+\draw (A) -- (B) node[midway, edge label] {11};
+\draw (A) -- (C) node[midway, edge label] {33};
+\draw (A) -- (E) node[pos=0.3, edge label] {14};
+\draw (A) -- (F) node[pos=0.3, edge label] {41};
+\draw (A) -- (G) node[pos=0.2, edge label] {15};
 
-% solution edges
+\draw (B) -- (C) node[pos=0.4, edge label] {25};
+\draw (B) -- (E) node[midway, edge label] {43};
+\draw (B) -- (F) node[pos=0.7, edge label] {23};
+\draw (B) -- (G) node[pos=0.7, edge label] {13};
 
-  % Vertex d
-  \node[circle,fill=red!24,minimum size=20pt,inner sep=0pt] at (d) {$d$};
-  
-  \path[draw,line width=5pt,-,red!50] (d.center) -- (a.center);
-  \path[draw,line width=5pt,-,red!50] (d.center) -- (f.center);
-  
-  % Vertex a 
-  \node[circle,fill=red!24,minimum size=20pt,inner sep=0pt] at (a) {$a$};
-  
-  \path[draw,line width=5pt,-,red!50] (a.center) -- (b.center);
+\draw (C) -- (E) node[pos=0.35, edge label] {17};
+\draw (C) -- (F) node[midway, edge label] {37};
+\draw (C) -- (G) node[pos=0.7, edge label] {36};
 
-  % Vertex f
-  \node[circle,fill=red!24,minimum size=20pt,inner sep=0pt] at (f) {$f$};
-
-  % Vertex b
-  \node[circle,fill=red!24,minimum size=20pt,inner sep=0pt] at (b) {$b$};
-  
-  \path[draw,line width=5pt,-,red!50] (b.center) -- (e.center);
-
-  % Vertex e
-  \node[circle,fill=red!24,minimum size=20pt,inner sep=0pt] at (e) {$e$};
-
-  \path[draw,line width=5pt,-,red!50] (e.center) -- (c.center);
-  \path[draw,line width=5pt,-,red!50] (e.center) -- (g.center);
-
-  % Vertex c
-  \node[circle,fill=red!24,minimum size=20pt,inner sep=0pt] at (c) {$c$};
-  
-  % Vertex g
-  \node[circle,fill=red!24,minimum size=20pt,inner sep=0pt] at (g) {$g$};
-
+\draw (E) -- (F) node[pos=0.4, edge label] {16};
+\draw (E) -- (G) node[midway, edge label] {45};
+\draw (F) -- (G) node[midway, edge label] {19};
 \end{tikzpicture}
-
-\caption{Prim's algorithm}
+\caption{Weighted graph for Prim's algorithm starting at A.}\label{fig:prim-six}
+\BookFigureAlt{Start at A. Undirected graph. Edge costs are AB 11, AC 33, AE 14, AF 41, AG 15, BC 25, BE 43, BF 23, BG 13, CE 17, CF 37, CG 36, EF 16, EG 45 and FG 19.}
 
 \end{figure}
 
@@ -1699,19 +1681,23 @@ Find the shortest path between vertices A and G in the graph below.\\
 \draw(6,2)--(6,-2);
 \node at (6.3,0){2};
 \end{tikzpicture}\par\captionof{figure}{Weighted graph with seven vertices A through G for the shortest path exercise.}\label{fig:graphtheory-dor1-tikz39}% fig-num-auto
+\BookFigureAlt{Undirected shortest path graph. Edge lengths are AB 1, AC 4, BD 3, BE 6, CD 2, CF 5, DE 2, DF 4, EF 2, EG 7 and FG 6.}
 
 \end{ex}
 
-\textbf{Skills}
-\begin{enumerate}
+\textbf{Skills}\par
+\noindent\textbf{Assignment crosswalk.} Exercises 14.1--14.4 retain their numbers. In the additional set, old items 1--14 are G1--G14, 15--17 are G15--G17 and 18--19 are G18--G19, in the same order.
+\begin{enumerate}[label=G\arabic*.,ref=G\arabic*,leftmargin=3em]
 \item	To deliver mail in a particular neighborhood, the postal carrier needs to walk along each of the streets with houses (the dots).  Create a graph with edges showing where the carrier must walk to deliver the mail.\\
 
 \altincludegraphics{graph-theory-graphics/GraphExercise1.png}{Exercise diagram: a stylized neighborhood shown as six rectangular blocks in two rows of three. Black squares on the inside borders of each block mark houses; students draw edges along the streets the carrier walks to reach every house.}\\\par\captionof{figure}{Exercise diagram: a stylized neighborhood shown as six rectangular blocks in two rows of three.}\label{fig:GraphExercise1}% fig-num-auto
+\BookFigureAlt{Six blocks in two rows of three. In the upper row, houses line the south and east of the left block, no sides of the middle block and all sides of the right block. Below, houses line the north, east and south of the left block and only the north of the other two blocks.}
 
 
 \item	Suppose that a town has 7 bridges as pictured below.  Create a graph that could be used to determine if there is a path that crosses all bridges once.\\
 
 \altincludegraphics{graph-theory-graphics/GraphExercise2.png}{Exercise map of a fictional town: a teal river divides the area into several land masses, with seven black bars marking bridges. Students convert the map to a graph to test for an Eulerian path crossing each bridge once.}\\\par\captionof{figure}{Exercise map of a fictional town with seven bridges (black bars) over a river.}\label{fig:GraphExercise2}% fig-num-auto
+\BookFigureAlt{Five land regions surround seven bridges. North connects to west, east and the central island. West and east each connect to south. Two bridges connect the island to south.}
 
 
 \item	The table below shows approximate driving times (in minutes, without traffic) between five cities in the Dallas area.  Create a weighted graph representing this data.
@@ -1767,6 +1753,7 @@ Moscow&&&&\$329\\
 \draw(1,1)--(2,1);
 \draw(2,1)--(1,0);
 \end{tikzpicture}\par\captionof{figure}{Five-vertex graph for the degree exercise.}\label{fig:graphtheory-dor1-tikz40}% fig-num-auto
+\BookFigureAlt{Label the two lower vertices A and B and the upper three C, D and E, each from left to right. Edges are AB, BD, BC, CD, DE and BE.}
 
 
 \item	Find the degree of each vertex in the graph below.\\
@@ -1783,6 +1770,7 @@ Moscow&&&&\$329\\
 \draw(-1,1)--(-0.5,2);
 \draw(1,1)--(0.5,2);
 \end{tikzpicture}\par\captionof{figure}{Another five-vertex graph for the degree exercise.}\label{fig:graphtheory-dor1-tikz41}% fig-num-auto
+\BookFigureAlt{A triangle has one bottom vertex and two upper vertices. Each upper vertex connects to a separate leaf above it.}
 
 
 \item	Which of these graphs are connected?\\
@@ -1830,6 +1818,7 @@ Moscow&&&&\$329\\
 &&\\
 \hline
 \end{tabular}\\\par\captionof{figure}{Three five-vertex graphs for the connectedness exercise.}\label{fig:graphtheory-dor1-connected-a}% fig-num-auto
+\BookFigureAlt{Label the two lower vertices A and B and the upper three C, D and E left to right. The three edge lists are AB BD CD BE, then BD BE DE AC, then AB BD CD BE DE AC.}
 
 
 \item Which of these graphs are connected?\\
@@ -1891,6 +1880,7 @@ Moscow&&&&\$329\\
 &&\\
 \hline
 \end{tabular}\\\par\captionof{figure}{Three more graphs for the connectedness exercise.}\label{fig:graphtheory-dor1-connected-b}% fig-num-auto
+\BookFigureAlt{From bottom to top, label each row left to right as ABC, DE and FGH. Edge lists are AB BC DE FG GH, then AB BE DE FD GH EH EC, then AB BE DE FA GH HC FD.}
 
 
 \item	\label{ex:dijkstra-eurail}Travel times by rail for a segment of the Eurail system is shown below with travel times in hours and minutes.  Find path with shortest travel time from Bern to Berlin by applying Dijkstra's algorithm.\\
@@ -1916,7 +1906,7 @@ Moscow&&&&\$329\\
 
 \item	Using the graph from the previous problem, find the path with shortest travel time from Paris to M\"unchen.
 
-\item	Find a minimum cost spanning tree for the graph you created in problem \#3.\\
+\item	Find a minimum cost spanning tree for the graph you created in problem G3.\\
 
 \item	\label{ex:mst-sonet-ring}A company wants to connect its 5 buildings with fiber optic cable.  Costs (in thousands of dollars) to lay cables between pairs of buildings are shown below.  Find a minimum cost spanning tree connecting the buildings.\\
 
@@ -1937,9 +1927,10 @@ Moscow&&&&\$329\\
 \draw[fill] (2,3) circle[radius=.1] node[above]{A};
 \draw[fill] (5,1.5) circle[radius=.1] node[right]{E};
 \end{tikzpicture}\\\par\captionof{figure}{Weighted graph on five vertices, with the cost of each possible cable on its edge.}\label{fig:graphtheory-dor1-tikz49}% fig-num-auto
+\BookFigureAlt{For the spanning tree, cable costs in thousands of dollars are AB 5.9, AC 5.1, AD 4.7, AE 4.4, BC 6.0, BD 4.3, BE 5.2, CD 5.6, CE 4.0 and DE 5.8.}
 
 
-\item \label{ex:dijkstra-warmup-rail}Passenger rail travel times, in minutes, between five Virginia cities and Washington, D.C. are shown below.  Apply Dijkstra's algorithm, exactly as in the worked examples of \S\ref{sec:gt-shortest-path} and in Exercise~\ref{ex:dijkstra-eurail}, to find the route with shortest travel time from Bristol to Washington.  Record the distance labels as they become permanent.\\
+\item \label{ex:dijkstra-warmup-rail}Passenger rail travel times, in minutes, between five Virginia cities and Washington, D.C. are shown below.  Apply Dijkstra's algorithm, exactly as in the worked examples of \S\ref{sec:gt-shortest-path} and in Exercise~\ref{ex:dijkstra-eurail}, to find the route with shortest travel time from Bristol to Washington.  You may label backward from Washington on this undirected graph. Record the distance labels as they become permanent.\\
 
 \begin{tikzpicture}
 \draw[fill] (0,0) circle[radius=.1] node[left]{Bristol};
@@ -1959,13 +1950,13 @@ Moscow&&&&\$329\\
 
 \exrefs{\S\ref{sec:gt-shortest-path}, Exercise~\ref{ex:dijkstra-eurail}}
 
-\item \label{ex:kruskal-airfare}Using Kruskal's algorithm, find a minimum cost spanning tree for the airfare graph you created in problem \#4.  List the edges in the order the algorithm considers them, noting any edge that is rejected because it would close a circuit.  What would an airline alliance use such a tree for?
+\item \label{ex:kruskal-airfare}Using Kruskal's algorithm, find a minimum cost spanning tree for the airfare graph you created in problem G4.  List the edges in the order the algorithm considers them, noting any edge that is rejected because it would close a circuit.  What would an airline alliance use such a tree for?
 \exrefs{\S\ref{subsec:gt-kruskal}}
 \end{enumerate}
 
 \noindent \textbf{Concepts}
 
-\begin{enumerate}[start=15]
+\begin{enumerate}[label=G\arabic*.,ref=G\arabic*,leftmargin=3em,start=15]
 \item Can a graph have one vertex with odd degree?  If not, are there other values that are not possible?  Why?\\
 
 \item \label{ex:mst-greedy}Kruskal's algorithm is \emph{greedy}: at every step it grabs the cheapest edge available, with no regard for what comes later.  Explain informally why this shortsightedness never costs anything for spanning trees.  Suppose the algorithm's tree $T$ skipped some edge $e$ that belongs to a cheaper spanning tree; use the fact that adding $e$ to $T$ closes exactly one circuit to argue that the cheaper tree can be repaired, one edge at a time, into Kruskal's tree without ever increasing the cost.  Would the same reasoning work if some edge costs were negative?
@@ -1978,7 +1969,7 @@ Moscow&&&&\$329\\
 
 \noindent \textbf{Explorations}
 
-\begin{enumerate}[start=18]
+\begin{enumerate}[label=G\arabic*.,ref=G\arabic*,leftmargin=3em,start=18]
 \item Social networks such as Facebook and LinkedIn can be represented using graphs in which vertices represent people and edges are drawn between two vertices when those people are ``friends.''   The table below shows a friendship table, where an X shows that two people are friends.
 \begin{center}
 \begin{tabular}{|c|c|c|c|c|c|c|c|c|c|}
@@ -2029,6 +2020,7 @@ H& \cellcolor{yellow}& \cellcolor{yellow}& \cellcolor{yellow}& \cellcolor{yellow
 \item  A circuit\\
 \end{enumerate}
 
+\item[Exercise~\ref{ex:prim_exercise}] From A add $AB,BG,AE,EF,EC$ in order. The total is $11+13+14+16+17=71$.
 \item[Exercise~\ref{ex:shortest-path}] The shortest path is ABDEG, with length 13.\\
 
 \item[Exercise~\ref{ex:kruskal_exercise}] \hspace{.2in}\\
@@ -2040,7 +2032,7 @@ AG: Skip, would create circuit ABGA\\
 EF: Add, cost 16\\
 EC: Add, cost 17\\
 
-\noindent This completes the spanning tree.\\
+\noindent The tree costs 71.\\
 \end{minipage}%
 \begin{minipage}{0.54\linewidth}
 \begin{tikzpicture}
@@ -2101,6 +2093,10 @@ Sorting the airfares from cheapest to most expensive, Kruskal's algorithm accept
 \begin{solution}(Exercise~\ref{ex:mst-greedy})
 Let $T$ be Kruskal's tree and $T^*$ any other spanning tree. Pick an edge $e$ of $T^*$ outside $T$. When Kruskal skipped $e$, its endpoints were already connected by a path of accepted edges, each costing at most as much as $e$. Delete $e$ from $T^*$. Its endpoints now lie in different components, so that accepted path must cross the cut between them. Choose a crossing edge $f$ on the path. Adding $f$ reconnects the components without creating a cycle or increasing the cost. The resulting tree shares one more edge with $T$. Repeating gives $T$, so $T$ has minimum cost. Only the ordering of costs mattered, so negative costs cause no problem here.
 \end{solution}
+\begin{solution}(Exercise~\ref{ex:dijkstra-nonneg})
+With nonnegative weights, every path through an unsettled vertex costs at least the smallest tentative label at its first crossing into the unsettled set. For a counterexample take $s\to a$ of cost 1, $s\to b$ of cost 2 and $b\to a$ of cost $-2$. Settling $a$ at 1 misses the path through $b$ of cost zero.
+\end{solution}
+
 
 \ifdefined \old
 

@@ -189,7 +189,7 @@ The figure below shows a small example. There are:
 \item Two distribution centers (D1, D2),
 \item Three stores (S1, S2, S3) that need 20, 15, and 15 units, respectively,
 \item Arc costs labeled in black,
-\item Node demands/supplies shown in blue next to each node.
+\item Net demands in blue, negative for supply.
 \end{itemize}
 
 \vspace{-1em}
@@ -220,13 +220,14 @@ The figure below shows a small example. There are:
 \draw[->] (D2) -- (S3) node[midway, below] {\scriptsize 2};
 
 % Supply/demand
-\node[blue] at (-0.4,2.5) {\scriptsize +30};
-\node[blue] at (-0.4,0.5) {\scriptsize +20};
-\node[blue] at (6.6,2.5) {\scriptsize -20};
-\node[blue] at (6.6,1) {\scriptsize -15};
-\node[blue] at (6.6,-0.5) {\scriptsize -15};
+\node[blue] at (-0.4,2.5) {\scriptsize $-30$};
+\node[blue] at (-0.4,0.5) {\scriptsize $-20$};
+\node[blue] at (6.6,2.5) {\scriptsize $+20$};
+\node[blue] at (6.6,1) {\scriptsize $+15$};
+\node[blue] at (6.6,-0.5) {\scriptsize $+15$};
 
-\end{tikzpicture}\par\captionof{figure}{Transshipment network with supply nodes W1 and W2, transshipment nodes D1 and D2, demand nodes S1, S2, and S3, and unit costs on the arcs.}\label{fig:modeling-sums-continued-tikz03}% fig-num-auto
+\end{tikzpicture}\par\captionof{figure}{Transshipment network with supply nodes W1 and W2, transshipment nodes D1 and D2, demand nodes S1, S2, and S3, and unit costs on the arcs.}\label{fig:modeling-sums-continued-tikz03}% fig-num-auto%
+\BookFigureAlt{Net demands are minus 30 at W1, minus 20 at W2, zero at D1 and D2 and 20, 15, 15 at S1, S2, S3. Shipping to D1 and D2 costs 4 and 5 from W1, 6 and 4 from W2. D1 to S1 and S2 costs 2 and 3. D2 to S2 and S3 costs 1 and 2.}
 
 \end{center}
 
@@ -242,7 +243,7 @@ The figure below shows a small example. There are:
 \begin{itemize}
 \item \( c_{ij} \): cost per unit shipped on arc \( (i, j) \in A \)
 \item \( u_{ij} \): maximum capacity of arc \( (i, j) \in A \)
-\item \( d_i \): net supply at node \( i \in V \) (positive = supply at the warehouses, negative = demand at the stores)
+\item $d_i$: net demand at node $i$ (negative at warehouses, positive at stores). A warehouse supplying 20 has inflow minus outflow $d_i=-20$, or outflow minus inflow $b_i=-d_i=20$.
 \end{itemize}
 
 \smallskip \modelhead{Variables} \\
@@ -252,7 +253,7 @@ The figure below shows a small example. There are:
 \begin{align*}
 \min \quad & \sum_{(i,j) \in A} c_{ij} \cdot x_{ij} \\
 \st \quad
-& \sum_{j : (k,j) \in A} x_{kj} - \sum_{i : (i,k) \in A} x_{ik} = d_k &&\quad \text{for all } k \in V   \tag{flow balance} \\
+& \sum_{i:(i,k)\in A} x_{ik}-\sum_{j:(k,j)\in A}x_{kj}=d_k && k\in V \tag{flow balance}\\
 & 0 \leq x_{ij} \leq u_{ij} &&\quad \text{for all } (i,j) \in A   \tag{capacity constraints}
 \end{align*}
 
@@ -313,7 +314,8 @@ A = \{ (b,a), (a,c), (d,b), (b,e), (c,e), (c,f), (h,d), (g,e), (e,h), (g,f) \}
     \draw[->] (e) -- (h) node[midway, above,  red] {4};
     \draw[->] (g) -- (f) node[midway, below,  red] {3};
     
-\end{tikzpicture}\par\captionof{figure}{Directed network with eight nodes labeled a through h arranged left to right.}\label{fig:modeling-sums-continued-tikz04}% fig-num-auto
+\end{tikzpicture}\par\captionof{figure}{Directed network with eight nodes labeled a through h arranged left to right.}\label{fig:modeling-sums-continued-tikz04}% fig-num-auto%
+\BookFigureAlt{Demands at a and d are 10 and 5. Nodes b, g and h each supply 5. The others are balanced. Directed arc costs are b to a 5, a to c 2, d to b 3, b to e 4, c to e 1, c to f 6, h to d 2, g to e 7, e to h 4 and g to f 3.}
 
 \end{center}
 \begin{table}[h]
@@ -344,7 +346,7 @@ A = \{ (b,a), (a,c), (d,b), (b,e), (c,e), (c,f), (h,d), (g,e), (e,h), (g,f) \}
         \centering
         \begin{tabular}{|c|c|}
             \hline
-            \textbf{Node} & \textbf{Net Flow} \\
+            \textbf{Node} & \textbf{Net demand} \\
             \hline
             a & {\color{blue}+10} \\
             b & {\color{blue}-5} \\
@@ -356,7 +358,7 @@ A = \{ (b,a), (a,c), (d,b), (b,e), (c,e), (c,f), (h,d), (g,e), (e,h), (g,f) \}
             h & {\color{blue}-5} \\
             \hline
         \end{tabular}
-        \caption{Net Flow at Each Node}
+        \caption{Net Demand at Each Node}
         \label{tab:net_flow}
     \end{minipage}
 \end{table}
@@ -1368,17 +1370,17 @@ where rows are workers 1 through 5 and columns are jobs 1 through 5.  Certificat
 \begin{enumerate}
 \item Add the flow-balance constraints over all nodes $k \in V$.  Show that every variable $x_{ij}$ cancels, and conclude that the model can only be feasible when $\sum_{k \in V} d_k = 0$, that is, when total supply equals total demand.
 \item Explain in words why the balance constraint at an intermediate node (one with $d_k = 0$) means flow cannot vanish or appear there, so every unit that leaves a supply node must arrive at some demand node.
-\item Exercise~\ref{ex:relief-max-flow} asked you not to leave inventory at the warehouses, yet writing the warehouse constraints as equalities makes that problem infeasible.  Use parts 1 and 2 to explain the conflict, and describe a standard fix (inequality supply constraints, or a dummy node that absorbs the surplus at zero cost).
+\item Exercise~\ref{ex:relief-max-flow} requires the distribution centers to pass on all incoming flow. Keep that rule. What would go wrong if the warehouses also had to empty? Use parts 1 and 2 to explain.
 \end{enumerate}
 \exrefs{\S\ref{sec:min-cost-network-flow}}
 \end{ex}
 
 \begin{ex}{Integer Answers for Free}{}
 \label{ex:assignment-integrality-concept}
-\stars{2} The assignment problem is stated with binary variables, but Section~\ref{sec:assignment-problem} notes that solving its LP relaxation (replace $x_{ij} \in \{0,1\}$ with $x_{ij} \geq 0$) still returns a binary assignment.
+\stars{2} Relax the binary assignment variables in Section~\ref{sec:assignment-problem} to $x_{ij}\ge0$.
 \begin{enumerate}
-\item The reason, stated informally, is that the assignment constraint matrix is \emph{totally unimodular}: this guarantees that every corner point of the LP feasible region has integer coordinates, and the simplex method always returns a corner point.  Restate this in your own words.  No proof is expected.
-\item The transportation problem of Section~\ref{sec:transportation-problem} has the same network structure.  What can you conclude about the optimal shipments when all supplies and demands are integers?
+\item Total unimodularity with integer right-hand sides gives integral vertices. What does this guarantee about an optimal extreme point? With equal costs, average two different assignment matrices. Must every optimum be binary?
+\item For a feasible transportation problem with finite integer supplies and demands, what does the same argument guarantee about an optimal extreme point?
 \item The max-min fair formulation in Section~\ref{sec:assignment-problem} adds the constraints $z \leq \sum_j C_{ij} x_{ij}$.  Using the two-team example given there, explain why that formulation no longer has the integrality property.
 \end{enumerate}
 \exrefs{\S\ref{sec:assignment-problem}, \S\ref{sec:transportation-problem}}
@@ -1428,7 +1430,11 @@ There are three families of constraints.  Each arc has a truck capacity, $x_{ij}
 x_{W_1,D_1} + x_{W_2,D_1} + x_{W_4,D_1} = x_{D_1,D_2} + x_{D_1,\text{Hub}},
 \]
 and similarly at $D_2$ and $D_3$.  Finally, each warehouse can ship at most what it has on hand: the total flow leaving warehouse $W_i$ is at most its inventory.
-One caution about the ``leave no inventory behind'' request: writing the warehouse constraints as equalities makes the model infeasible, since for instance $W_1$ holds 200 units but its only outgoing route has capacity 100.  So treat inventory as an upper bound on warehouse outflow and let the objective push as much through the network as the capacities allow.
+The arcs into the hub limit delivery to $200+180+160=540$. In warehouse order, send the following triples to $(D_1,D_2,D_3)$:
+\[
+(100,0,0),\quad(110,70,0),\quad(0,100,0),\quad(0,0,100),\quad(0,0,60).
+\]
+Transfer 10 from $D_1$ to $D_2$ and send $(200,180,160)$ to the hub. All other flows are zero. This meets the upper bound. Requiring $W_1$ to ship all 200 would exceed its outgoing capacity of 100.
 \end{solution}
 
 \begin{solution}(Exercise~\ref{ex:max-flow-explicit})
@@ -1474,5 +1480,3 @@ which is doubly stochastic and gives every team an expected satisfaction of exac
 % conservation at nodes 4 and 5.  If a worked min-cost-flow example is wanted
 % here, regenerate the figures from actual solver output.  The TikZ code is in
 % git history at commit 8c97ba9 (lines 1219-1278).
-
-

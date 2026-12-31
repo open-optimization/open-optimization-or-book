@@ -2186,7 +2186,7 @@ a five-cycle together with the chord $\{A,C\}$.
 \end{itemize}
 At least one of these two constraints must hold (the machine operates in one of the two modes; the big-$M$ formulation enforces at least one, which is what the model requires). The objective is to maximize $5x_1 + 4x_2$ with $x_1, x_2 \geq 0$.
 
-Introduce a binary variable and a big-$M$ parameter to formulate this either-or constraint as a mixed-integer program.
+Introduce a binary variable and a big-$M$ parameter to formulate this either-or constraint as a mixed-integer program. Derive a valid relaxation bound for each row from the opposite mode.
 \exrefs{\S\ref{subsec:either-or}}
 \end{ex}
 
@@ -2218,8 +2218,8 @@ Introduce a binary variable and a big-$M$ parameter to formulate this either-or 
 \label{ex:bigM-size}
 \stars{2} In Exercise~\ref{ex:either-or-modes}, the value $M = 10^6$ is perfectly valid: the resulting mixed-integer program has the same optimal solution as with $M = 20$.
 \begin{enumerate}
-\item Explain what such a huge $M$ does to the LP relaxation: how much does a tiny fractional value of $\delta$, say $\delta = 10^{-5}$, relax each mode constraint?  Why does this weaken the bounds a solver gets from the relaxation?
 \item Derive the tightest valid constants for that exercise.  When mode B is active, the constraint $x_1 + 3x_2 \leq 12$ bounds $2x_1 + x_2$; when mode A is active, $2x_1 + x_2 \leq 10$ bounds $x_1 + 3x_2$.  Show that $M_1 = 14$ and $M_2 = 18$ suffice.
+\item Explain what such a huge $M$ does to the LP relaxation: how much does a tiny fractional value of $\delta$, say $\delta = 10^{-5}$, relax each mode constraint?  Why does this weaken the bounds a solver gets from the relaxation?
 \item Name one numerical (floating-point) hazard of very large $M$ values mentioned in the text.
 \end{enumerate}
 \exrefs{Choosing Big-M Values paragraph in \S\ref{par:choosing-big-M}, Exercise~\ref{ex:either-or-modes}}
@@ -2299,7 +2299,7 @@ The chromatic number is $3$.  Lower bound: vertices $A$, $B$, $C$ are pairwise a
 \end{solution}
 
 \begin{solution}(Exercise~\ref{ex:either-or-modes})
-Introduce $\delta \in \{0,1\}$, where $\delta = 0$ selects mode~A and $\delta = 1$ selects mode~B.  Valid big-$M$ values can be read from the problem: relaxing each constraint by $M = 20$ (any upper bound on the left-hand sides over reasonable production levels works).  The formulation is
+Introduce $\delta \in \{0,1\}$, where $\delta = 0$ selects mode~A and $\delta = 1$ selects mode~B. In mode B, $2x_1+x_2\le2(x_1+3x_2)\le24$, attained at $(12,0)$. In mode A, $x_1+3x_2\le3(2x_1+x_2)\le30$, attained at $(0,10)$. The smallest row bounds are $24-10=14$ and $30-12=18$. A common $M=18$ suffices and 20 also works.
 \[
 \begin{aligned}
 \max\quad & 5x_1 + 4x_2\\
@@ -2322,6 +2322,15 @@ Let $x \geq 0$ be the production quantity and $y \in \{0,1\}$ indicate whether p
 \]
 The linking constraint $x \leq 200y$ plays two roles: if $y = 0$ it forces $x = 0$ (no production without paying the startup cost), and if $y = 1$ it enforces the capacity limit of $200$ units.  Since producing at capacity earns $7(200) - 500 = 900 > 0$, the optimal solution is $y = 1$, $x = 200$.
 \end{solution}
+\begin{solution}(Exercise~\ref{ex:flowshop})
+Let $p_{jk}$ denote processing times. Minimize $C$ with $s_{jk}\ge0$, $s_{j,k+1}\ge s_{jk}+p_{jk}$ for $k=1,2$, and $s_{j3}+p_{j3}\le C\le18$. Serial processing takes 18, so this horizon preserves an optimum. For each machine use $\delta_k\in\{0,1\}$ and
+\[
+s_{1k}+p_{1k}\le s_{2k}+18\delta_k,\qquad
+s_{2k}+p_{2k}\le s_{1k}+18(1-\delta_k).
+\]
+Job 1 goes first on every machine. Start jobs 1 and 2 at $(0,3,5)$ and $(3,5,9)$ respectively. Machine 3 cannot start before hour 5 and needs $4+3=7$ hours. The schedule attains the lower bound 12.
+\end{solution}
+
 
 \begin{tryit}
 \vizlink{branch-bound}{Branch-and-Bound Tree Explorer}: how solvers actually solve the integer programs in this chapter; watch branching, bounding, and fathoming on small examples.

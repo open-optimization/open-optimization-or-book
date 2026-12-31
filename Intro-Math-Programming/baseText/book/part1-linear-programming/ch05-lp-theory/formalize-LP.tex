@@ -533,7 +533,7 @@ Let \( P \subseteq \mathbb{R}^n \) be a polyhedron. Then, a point \( \mathbf{v} 
 \begin{proof}
 \textbf{(If \( \mathbf{v} \) is not a vertex, then it is not an extreme point):}
 
-Suppose \( \mathbf{v} \in P \) is not a vertex. By definition, this means \( \mathbf{v} \) is not the unique solution to any subset of \( n \) linearly independent constraints active at \( \mathbf{v} \). Let \( A' \mathbf{x} = \mathbf{b}' \) represent the active constraints at \( \mathbf{v} \), where \( A' \in \mathbb{R}^{m' \times n} \) (\( m' \leq n \)) is the matrix of active constraints, and assume the rows of \( A' \) are linearly independent. Since \( \mathbf{v} \) is not a vertex, the null space of \( A' \), denoted \( \mathcal{N}(A') \), is nontrivial, i.e., there exists a nonzero direction \( \mathbf{d} \in \mathbb{R}^n \) such that:
+Let $A'\mathbf{x}=\mathbf{b}'$ collect all rows tight at $\mathbf{v}$, including any equalities. If $\mathbf{v}$ is not a vertex then $\operatorname{rank}(A')<n$, since $n$ independent tight rows would determine it uniquely. Thus some nonzero $\mathbf{d}$ satisfies
 \[
 A' \mathbf{d} = \mathbf{0}.
 \]
@@ -544,7 +544,7 @@ A' (\mathbf{v} + \epsilon \mathbf{d}) = A' \mathbf{v} + \epsilon A' \mathbf{d} =
 \]
 Similarly, \( A' (\mathbf{v} - \epsilon \mathbf{d}) = \mathbf{b}' \).
 
-For sufficiently small \( \epsilon > 0 \), the perturbed points also satisfy all other constraints defining \( P \). This is because \( P \) is a polyhedron, and the constraints are continuous linear inequalities that remain satisfied under small perturbations of \( \mathbf{v} \).
+Every inactive inequality has strictly positive slack. By continuity each remains feasible for sufficiently small perturbations in both directions. There are finitely many rows, so one positive $\epsilon$ works for all of them.
 
 Now, we express \( \mathbf{v} \) as a strict convex combination of \( \mathbf{v} + \epsilon \mathbf{d} \) and \( \mathbf{v} - \epsilon \mathbf{d} \):
 \[
@@ -598,20 +598,7 @@ Suppose, for the sake of contradiction, that \( \mathbf{v} \) is not an extreme 
 \]
 where \( \mathbf{x}_1 \neq \mathbf{v} \) and \( \mathbf{x}_2 \neq \mathbf{v} \).
 
-We claim that both \( \mathbf{x}_1 \) and \( \mathbf{x}_2 \) must satisfy \( A'\mathbf{x} = \mathbf{b}' \).  To see this, 
-let $\mathbf{a}$ be a row of $A'$ and $b$ be the corresponding right hand side value in $\mathbf{b}'$
-By Lemma~\ref{lemma:objective_bound}, the value of \( \mathbf{a}^\top \mathbf{v} \) satisfies:
-\[
-\min\{\mathbf{a}^\top\mathbf{x}_1, \mathbf{a}^\top\mathbf{x}_2\} \leq \mathbf{a}^\top\mathbf{v} \leq \max\{\mathbf{a}^\top\mathbf{x}_1, \mathbf{a}^\top\mathbf{x}_2\}.
-\]
-Since \( \mathbf{v} \) satisfies \( \mathbf{a}^\top\mathbf{v} = b\), this implies:
-\[
-\mathbf{a}^\top\mathbf{v} = \lambda \mathbf{a}^\top\mathbf{x}_1 + (1-\lambda) \mathbf{a}^\top\mathbf{x}_2 = b.
-\]
-
-If either \( \mathbf{a}^\top\mathbf{x}_1 \neq b \) or \( \mathbf{a}^\top\mathbf{x}_2 \neq b\), the equation above cannot hold. Hence, both \( \mathbf{x}_1 \) and \( \mathbf{x}_2 \) must satisfy \( \mathbf{a}^\top\mathbf{x} = b \).
-
-Since \( \mathbf{v} \) satisfies \( A'\mathbf{x} = \mathbf{b}' \), both \( \mathbf{x}_1 \) and \( \mathbf{x}_2 \) must also satisfy \( A'\mathbf{x} = \mathbf{b}' \), as \( A'\mathbf{x} = \mathbf{b}' \) defines an affine subspace. However, this contradicts the assumption that \( \mathbf{v} \) is the unique solution to \( A'\mathbf{x} = \mathbf{b}' \).
+Write each active inequality as $\mathbf{a}^\top\mathbf{x}\le b$. Both endpoints satisfy it. If the left side were strictly below $b$ at one endpoint, the positive weights would give $\mathbf{a}^\top\mathbf{v}<b$, contradicting tightness. Equalities already hold at both endpoints. Thus both solve $A'\mathbf{x}=\mathbf{b}'$. Uniqueness forces both endpoints to equal $\mathbf v$, a contradiction.
 
 Therefore, \( \mathbf{v} \) cannot be expressed as a strict convex combination of distinct points in \( P \), and \( \mathbf{v} \) is an extreme point.
 
@@ -764,7 +751,7 @@ One solution is \(\lambda_1 = 1/2\), \(\lambda_2 = 1/4\), \(\lambda_3 = 1/4\): t
 & 2x_1 + x_2 \leq 4\\
 & x_1, x_2 \geq 0.
 \end{align*}
-Write this LP in the standard form \( \max\{ \mathbf{c}^\top \mathbf{x} : A\mathbf{x} \leq \mathbf{b} \} \) used in this chapter: give the vector \( \mathbf{c} \), the \( 4 \times 2 \) matrix \( A \), and the vector \( \mathbf{b} \). (Write each nonnegativity constraint \( x_i \geq 0 \) as \( -x_i \leq 0 \).) Then verify that the point \( \mathbf{x} = (1.2, 1.6) \) satisfies \( A\mathbf{x} \leq \mathbf{b} \).
+Write this LP in the inequality representation \( \max\{ \mathbf{c}^\top \mathbf{x} : A\mathbf{x} \leq \mathbf{b} \} \) used in this chapter: give the vector \( \mathbf{c} \), the \( 4 \times 2 \) matrix \( A \), and the vector \( \mathbf{b} \). (Write each nonnegativity constraint \( x_i \geq 0 \) as \( -x_i \leq 0 \).) Then verify that the point \( \mathbf{x} = (1.2, 1.6) \) satisfies \( A\mathbf{x} \leq \mathbf{b} \).
 \exrefs{\S\ref{sec:math-preliminaries}, \S\ref{sec:algebraic-vertex-proof}}
 \end{ex}
 
@@ -781,12 +768,12 @@ Write this LP in the standard form \( \max\{ \mathbf{c}^\top \mathbf{x} : A\math
 \exrefs{\S\ref{sec:convexity}}
 \end{ex}
 
-\begin{ex}{Halfspace Geometry and Convexity}{}
+\begin{ex}{Halfspace Geometry and Convexity}{}\label{ex:halfspace-general}
 \stars{2}Consider the halfspace \( H = \{ \mathbf{x} \in \mathbb{R}^2 : x_1 + 2x_2 \leq 4 \} \).
 \begin{enumerate}
     \item Plot the halfspace and the boundary.
     \item Is the point \( (2,1) \) in \( H \)? What about \( (1,2) \)?
-    \item Verify that the set is convex by checking whether the midpoint between \( (0,0) \) and \( (2,1) \) lies in \( H \).
+\item Check that the midpoint of $(0,0)$ and $(2,1)$ belongs to $H$. Then prove convexity for arbitrary $u,v\in H$ and $0\le\lambda\le1$ by bounding the defining expression at $\lambda u+(1-\lambda)v$.
 \end{enumerate}
 \exrefs{\S\ref{sec:convexity}, Theorem~\ref{thm:polyhedra_convex}}
 \end{ex}
@@ -852,6 +839,10 @@ is convex. Explain why this result, applied to halfspaces, gives another proof o
 
 \subsubsection*{Selected Solutions}
 
+\begin{solution}(Exercise~\ref{ex:halfspace-general})
+Shade $x_2\le2-x_1/2$ including the boundary. The point $(2,1)$ is on it and $(1,2)$ lies outside. The midpoint $(1,1/2)$ gives $2\le4$. For any $u,v\in H$ and $0\le\lambda\le1$, the expression at the convex combination is $\lambda(u_1+2u_2)+(1-\lambda)(v_1+2v_2)\le4\lambda+4(1-\lambda)=4$.
+\end{solution}
+
 \begin{solution}(Exercise~\ref{ex:vector-operations})
 Working componentwise:
 \begin{enumerate}
@@ -889,4 +880,3 @@ and \( (1, 7/4) \) is a convex combination of the extreme points. No extreme dir
     \item If one set contains the other, say \( C_1 \subseteq C_2 \), then \( C_1 \cup C_2 = C_2 \), which is convex. Nesting is sufficient but not necessary: with \( C_1 = \{ \mathbf{x} : x_2 \geq 0 \} \) and \( C_2 = \{ \mathbf{x} : x_2 \leq 0 \} \), neither halfplane contains the other, yet \( C_1 \cup C_2 = \mathbb{R}^2 \) is convex.
 \end{enumerate}
 \end{solution}
-

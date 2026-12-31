@@ -1464,10 +1464,10 @@ A student creates the product mix problem with \texttt{LpProblem("Product\_Mix",
 
 \begin{ex}{Profit as a Function of Labor}{}
 \stars{3}\label{ex:pulp-rhs-sweep}
-Write a loop that solves the product mix example for labor availability $b \in \{100, 110, 120, \ldots, 190\}$ (the other data unchanged), records the optimal profit for each $b$, and plots or tabulates profit versus $b$.
+Write a loop that solves the product mix example for labor availability $b \in \{100, 110, 120, \ldots, 190\}$ (the other data unchanged), records the optimal profit for each $b$, and plots or tabulates profit versus $b$. Include $119,121,167,168,169$ as well.
 \begin{enumerate}
-\item Report the ten optimal profits. The resulting curve is piecewise linear and concave; identify the values of $b$ where its slope changes.
-\item Print the labor constraint's dual value \texttt{c.pi} at each $b$ and explain the slopes of the curve using these shadow prices.
+\item Report the fifteen optimal profits. The resulting curve is piecewise linear and concave; identify the values of $b$ where its slope changes.
+\item Print the labor constraint's dual value \texttt{c.pi} at each $b$ and explain the slopes of the curve using these shadow prices. Compare two solver runs at 120, changing solver or presolve settings. Compare left and right differences at 120 and 168 as in the sensitivity range exercise.
 \item Why does the curve become flat for large $b$? Answer in terms of which constraints are binding, and connect your findings to the sensitivity analysis chapter.
 \end{enumerate}
 \exrefs{Section~\ref{sec:pulp-product-mix}, Chapter~\ref{ch:sensitivity}}
@@ -1510,20 +1510,23 @@ Machine dual = -0.0 slack = 20.0
 \end{solution}
 
 \begin{solution}(Exercise~\ref{ex:pulp-rhs-sweep})
-Wrapping the model in a function of $b$ and looping gives:
+One possible set of prices alongside the optimal profits follows.
 \begin{verbatim}
 b = 100: profit = 75.0   labor dual = 0.75
 b = 110: profit = 82.5   labor dual = 0.75
+b = 119: profit = 89.25  labor dual = 0.75
 b = 120: profit = 90.0   labor dual = 0.75
+b = 121: profit = 90.25  labor dual = 0.25
 b = 130: profit = 92.5   labor dual = 0.25
 b = 140: profit = 95.0   labor dual = 0.25
 b = 150: profit = 97.5   labor dual = 0.25
 b = 160: profit = 100.0  labor dual = 0.25
+b = 167: profit = 101.75 labor dual = 0.25
+b = 168: profit = 102.0  labor dual = 0.0
+b = 169: profit = 102.0  labor dual = 0.0
 b = 170: profit = 102.0  labor dual = 0.0
 b = 180: profit = 102.0  labor dual = 0.0
 b = 190: profit = 102.0  labor dual = 0.0
 \end{verbatim}
-(1) The slope changes at $b = 120$ and $b = 168$ (between the printed points 160 and 170).
-(2) The slope of the profit curve at each $b$ equals the shadow price of the labor constraint. For $b \leq 120$ only labor limits production (the plan is $(b/4, 0)$) and each labor hour is worth $0.75$; for $120 \leq b \leq 168$ material and labor are both binding and an extra hour is worth only $0.25$; the decreasing slopes are exactly why the curve is concave.
-(3) At $b = 168$ the plan reaches $(18, 24)$, where material and machine are binding and labor is no longer scarce. Beyond that, extra labor has shadow price $0$ and profit stays at \$102: buying more of a non-binding resource is worthless. This is the RHS sensitivity behavior of Chapter~\ref{ch:sensitivity}, computed by brute force.
+For $b\ge0$, profit is $\min\{0.75b,60+0.25b,102\}$. At 120 both labor and material bind. The last hour adds \$0.75 and the next adds \$0.25. At 168 the plan $(18,24)$ exhausts material and machine capacity. The last hour adds \$0.25 and the next adds nothing. At each kink a valid labor price can lie anywhere between the two one-sided slopes. Away from the kinks the price equals the slope. Beyond 168 additional labor has no value.
 \end{solution}
