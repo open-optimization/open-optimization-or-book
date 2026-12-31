@@ -290,7 +290,7 @@ Finally, we present a version that has the same variables, but the constraints m
 \caption{Combined Data for Distribution Centers and Stores}
 \begin{tabular}{lcc|cccc}
 \toprule
- & \(\mathbf{f_i}\) & \(\mathbf{u_i}\) & \multicolumn{4}{c}{\(\mathbf{c_{ij}}\) (Cost to Serve a Store)} \\
+ & \(\mathbf{f_i}\) & \(\mathbf{u_i}\) & \multicolumn{4}{c}{\(\mathbf{c_{ij}}\) (Cost per Unit)} \\
 \cmidrule(lr){4-7}
 \textbf{Center} & (\$) & (units) & Store 1 & Store 2 & Store 3 & Store 4 \\
 \midrule
@@ -306,7 +306,7 @@ Center 3 & 180,000 & 90  & \$65 & \$80 & \$40 & \$60 \\
 \textbf{Model Formulation:}
 The capacitated facility location model described earlier can be applied to this scenario with the given data to determine the optimal number and location of distribution centers to open, and which stores each center should serve.
 \begin{center}
-\includegraphicbook[scale = 0.75]{facility-location}\par\captionof{figure}{A network diagram for facility location: three potential distribution centers connected to stores.}\label{fig:facility-location}% fig-num-auto
+\altincludegraphics[scale=0.75]{optimization/figures/figures-static/facility-location.pdf}{All three centers can supply all four stores. Capacities of 100, 80 and 90 total 270 units against demand of 1150. Costs per unit are in the accompanying table.}\par\captionof{figure}{A network diagram for facility location: three potential distribution centers connected to stores.}\label{fig:facility-location}% fig-num-auto
 
 \end{center}
 \end{examplewithcode}
@@ -593,16 +593,17 @@ $$
 \min & \sum_{j=1}^n w_j \\
 & \sum_{j=1}^n x_{i j}=1 \quad \forall i \in V, \\
 & x_{i j}+x_{k j} \leq w_j \quad \forall\{i, k\} \in E, \quad 1 \leq j \leq n, \\
+& x_{ij}\le w_j \quad \forall i\in V,\ 1\le j\le n, \\
 & x_{i j} \in\{0,1\} \quad \forall i \in V, 1 \leq j \leq n\\
 & w_j \in\{0,1\} \quad 1 \leq j \leq n .
 \end{aligned}
 $$
-
+The link $x_{ij}\le w_j$ counts a color even when vertex $i$ has no incident edges. Check the model on a single vertex, a single edge, and a triangle. Their minimum color counts are 1, 2, and 3.
 
 This basic model is highly symmetric: relabeling the colors in any feasible coloring produces a different solution with the same objective value, and a branch-and-bound solver may waste effort exploring all of these copies.  We present two strengthened formulations from~\cite{MENDEZDIAZ2008159} that attack this symmetry; their paper goes further, adding several families of cutting planes.
 
 \textbf{ Color order model:}
-A coloring that uses $k$ colors can be encoded in many interchangeable ways---any $k$ labels chosen from $\{1, \ldots, n\}$ will do.  To keep a single representative from each such family, we force the labels to be consumed in numerical order: color $j$ is available only once color $j-1$ appears somewhere in the graph.  Every coloring that skips a label, or that uses a label larger than the number of colors it needs, is thereby cut off.  Two extra constraint families accomplish this:
+A coloring that uses $k$ colors can be encoded in many interchangeable ways---any $k$ labels chosen from $\{1, \ldots, n\}$ will do.  To eliminate gaps in the labels, we force the labels to be consumed in numerical order: color $j$ is available only once color $j-1$ appears somewhere in the graph.  Every coloring that skips a label, or that uses a label larger than the number of colors it needs, is thereby cut off.  Two extra constraint families accomplish this:
 $$
 \begin{aligned}
 & w_j \leq \sum_{i \in V} x_{i j} \quad \forall 1 \leq j \leq n, \\
@@ -700,14 +701,13 @@ z_i \in \{0, 1\} \text{ for } i = 1, 2,3.
 \end{example}
 
 
-We can also model variable increases at different amounts.  \begin{example}{Discount for buying more}{}
-Suppose you can choose to buy 1, 2, or 3 units of a product, each with a decreasing cost.  The first unit is \$10, the second is \$5, and the third unit is \$3.
-\begin{align*}
-x=10z_1 +5z_2 +3z_3\\
- z_1\geq z_2 \geq z_3\\
-z_i \in \{0, 1\} \text{ for } i = 1, 2,3.
-\end{align*}
-Here, $z_i$ represents if we buy the $i$th unit.  The inequality constraints impose that if we buy unit $j$, then we must buy all units $i$ with $i < j$.
+\begin{example}{Discount for buying more}{}
+You must buy one, two, or three units. The first costs \$10, the second \$5, and the third \$3. Let $z_i$ indicate whether you buy unit $i$. Write $q$ for the quantity and $C$ for total cost in dollars.
+\[
+ q=z_1+z_2+z_3,\qquad C=10z_1+5z_2+3z_3,\qquad
+ 1=z_1\ge z_2\ge z_3,\quad z_i\in\{0,1\}.
+\]
+The possible pairs $(q,C)$ are $(1,10)$, $(2,15)$ and $(3,18)$. To allow no purchase, drop $z_1=1$ and retain the ordering.
 \end{example}
 
 

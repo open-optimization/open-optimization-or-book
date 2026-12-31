@@ -5,30 +5,17 @@
 % This is Book 1 of a two-book series.
 % Book 2 covers Integer Programming and Nonlinear Programming. 
  
-%% ============================================================================
-%% ACCESSIBILITY: DocumentMetadata MUST come BEFORE \documentclass
-%% This enables PDF tagging for screen readers and automatic math alt text.
-%% Requires TeX Live 2022 (with updates) or TeX Live 2023+
-%%
-%% To enable: Uncomment the \DocumentMetadata block below.
-%% Benefits:
-%%   - Tagged PDF structure for screen readers
-%%   - Automatic alt text for math equations
-%%   - PDF/UA compliance for accessibility 
-%% ============================================================================
-%% TEMPORARILY DISABLED: PDF tagging has conflicts with amsmath/align environments
-%% in TeX Live 2025. The accessible image macros will still work.
-%% Re-enable once tagpdf package is updated.
-%\DocumentMetadata{
-%   lang=en-US,
-%   pdfversion=2.0,
-%   testphase={phase-II}
-%}
-
-\documentclass[letter,12pt]{book}
+% Use build-book1.command for PDF structure and figure descriptions.
+% The TeX Live 2025 phase-II tagging hooks conflict with the book's footnotes.
+\documentclass[letterpaper,12pt]{book}
 
 % Load shared preamble
+\usepackage[utf8]{inputenc}
+\PassOptionsToPackage{defernumbers=true}{biblatex}
+\def\BookOneReferences{1}
 \input{../packages-and-commands}
+% Use PDF drawing commands for the original LaTeX picture diagrams.
+\usepackage{pict2e}
 
 % Accessibility wrapper for \includegraphics (defines \altincludegraphics).
 \input{preamble/preamble-accessibility}
@@ -87,13 +74,27 @@
 \@ifundefined{theHequation}{}{\renewcommand{\theHequation}{\theHchapter.\arabic{equation}}}
 \makeatother
 
+% Number plain and code-linked examples together. General boxes retain their own counter.
+\makeatletter
+\let\c@exo\c@example
+\newcounter{bookgeneral}[chapter]
+\patchcmd{\general}{\refstepcounter{exo}}{\refstepcounter{bookgeneral}}{}{\PackageError{book1}{General counter patch failed}{}}
+\def\theHALG@line{\arabic{algorithm}.\arabic{ALG@line}}
+\makeatother
+\hypersetup{pdflang=en-US}
+\input{preamble/book1-accessibility}
 \begin{document}
+\frontmatter
+\hypersetup{pageanchor=false}
 
 %=============================================================================
 % FRONT MATTER
 %=============================================================================
 \input{frontmatter/cover.tex}
+\cleardoublepage
+\hypersetup{pageanchor=true}
 \input{frontmatter/LP-front-matter.tex}
+\pdfbookmark[0]{Preface}{bookpreface}
 \input{frontmatter/preface.tex}
 
 \cleardoublepage
@@ -221,6 +222,8 @@
 %=============================================================================
 % APPENDICES
 %=============================================================================
+\cleardoublepage
+\pdfbookmark[-1]{Appendices and back matter}{bookappendices}
 \appendix
 
 % Appendix: Equations and Lines
@@ -282,6 +285,9 @@
 % (LyryxOpenTexts.tex) was removed 2026-07-21.
 \input{appendices/linear-algebra/license.tex}
 \input{frontmatter/contributors-foundations.tex}
+
+\cleardoublepage
+\printbibliography[heading=bibintoc,title={References}]
 
 % Index
 \cleardoublepage

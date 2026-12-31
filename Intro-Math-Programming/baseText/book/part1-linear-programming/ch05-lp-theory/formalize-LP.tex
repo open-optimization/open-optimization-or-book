@@ -512,30 +512,18 @@ Therefore, the value of \(\mathbf{c}^\top \mathbf{z}\) is bounded above by \(\ma
 
 \begin{theorem}{Optimal Solution at an Extreme Point}
 \label{thm:extreme_point_optimum}
-Let \(C \subseteq \mathbb{R}^n\) be a bounded, closed, and convex set. Let the objective be to maximize \(\mathbf{c}^\top \mathbf{x}\) over \(C\). Then, there exists an optimal solution \(\mathbf{x}^* \in C\) such that \(\mathbf{x}^*\) is an extreme point of \(C\).
+Let \(C \subseteq \mathbb{R}^n\) be a nonempty, bounded, closed, convex set. Let the objective be to maximize \(\mathbf{c}^\top \mathbf{x}\) over \(C\). Then, there exists an optimal solution \(\mathbf{x}^* \in C\) such that \(\mathbf{x}^*\) is an extreme point of \(C\).
 \end{theorem}
 
 \begin{proof}
-Since \(C\) is bounded and closed, it is compact in \(\mathbb{R}^n\). The linear function \(\mathbf{c}^\top \mathbf{x}\) is continuous, and by the Extreme Value Theorem, it attains its maximum value on the compact set \(C\). Let \(\mathbf{x}^* \in C\) be such that:
+Since $C$ is nonempty and compact and the objective is continuous, the maximum is attained. The set $F$ of maximizers is a closed subset of $C$, so it too is compact. Choose $p\in F$ maximizing $\|p\|^2$ over $F$.
+
+Suppose $p=\lambda u+(1-\lambda)v$ for distinct $u,v\in C$ and $0<\lambda<1$. Neither endpoint can have a higher objective value than $p$. By linearity their weighted average attains the maximum, so both endpoints must attain it. Thus $u,v\in F$. Expanding the square gives
 \[
-\mathbf{c}^\top \mathbf{x}^* = \max \{ \mathbf{c}^\top \mathbf{x} : {\mathbf{x} \in C} \}
+ \|p\|^2=\lambda\|u\|^2+(1-\lambda)\|v\|^2
+ -\lambda(1-\lambda)\|u-v\|^2 < \|p\|^2,
 \]
-
-Suppose \(\mathbf{x}^*\) is not an extreme point of \(C\). Then, \(\mathbf{x}^*\) can be expressed as a convex combination of two distinct points \(\mathbf{x}, \mathbf{y} \in C\):
-\[
-\mathbf{x}^* = \lambda \mathbf{x} + (1-\lambda) \mathbf{y}, \quad \text{where } \lambda \in (0, 1).
-\]
-
-By Lemma~\ref{lemma:objective_bound}, the value \(\mathbf{c}^\top \mathbf{x}^*\) satisfies:
-\[
-\min\{\mathbf{c}^\top \mathbf{x}, \mathbf{c}^\top \mathbf{y}\} \leq \mathbf{c}^\top \mathbf{x}^* \leq \max\{\mathbf{c}^\top \mathbf{x}, \mathbf{c}^\top \mathbf{y}\}.
-\]
-
-Since \(\mathbf{x}^*\) maximizes \(\mathbf{c}^\top \mathbf{x}\) over \(C\), it must be that \(\mathbf{c}^\top \mathbf{x} = \mathbf{c}^\top \mathbf{x}^*\) and \(\mathbf{c}^\top \mathbf{y} = \mathbf{c}^\top \mathbf{x}^*\). Thus, both \(\mathbf{x}\) and \(\mathbf{y}\) also maximize \(\mathbf{c}^\top \mathbf{x}\) over \(C\).
-
-If \(\mathbf{x}^*\) is not an extreme point, we can repeat this argument for \(\mathbf{x}\) and \(\mathbf{y}\), expressing them as convex combinations of other points in \(C\). When \(C\) is a polyhedron, this process must terminate after a finite number of steps because each step moves to a face of strictly smaller dimension and a polyhedron has only finitely many faces; at that point we reach an extreme point that maximizes \(\mathbf{c}^\top \mathbf{x}\). (For a general compact convex set, termination requires a more careful argument, for instance induction on the dimension of \(C\); we omit the details.)
-
-Hence, there exists an optimal solution at an extreme point of \(C\).
+where the inequality uses the choice of $p$ and $u\ne v$. This contradiction proves that $p$ is an extreme point.
 \end{proof}
 
 \begin{theorem}{Extreme Points and Vertices of a Polyhedron}
@@ -639,15 +627,18 @@ A ray in \(\mathbb{R}^n\) is a set of points:
 \]
 where \(\mathbf{\bar x}\) is the starting point and \(\mathbf{d}\) is the direction. Rays describe unbounded feasible regions in linear programming models.
 
-\textbf{Extreme Directions:}  
-An extreme direction is one that cannot be written as a positive combination of other directions. In linear programming, extreme directions help characterize unbounded solutions.
+A \emph{recession direction} $d$ satisfies $x+td\in P$ for every $x\in P$ and $t\ge0$. These directions form the recession cone. A nonzero direction $d$ generates an \emph{extreme ray}\index{extreme ray} if every decomposition $d=u+v$ into recession directions requires both $u$ and $v$ to be nonnegative multiples of $d$.
 
-\medskip
-With these notions in hand, we can state a structural result: every point of a polyhedron \( P \) can be built from the extreme points and extreme directions of \( P \).
+A polyhedron is \emph{pointed}\index{pointed polyhedron} if it contains no entire line. A polyhedron contained in the nonnegative orthant is pointed, even when it is unbounded.
 
 \begin{theorem}{Representation Theorem}
 \label{thm:representation}
- Let \( P \subseteq \mathbb{R}^n \) be a nonempty polyhedron, let $\mathbf{x}^1, \mathbf{x}^2,\cdots \mathbf{x}^k$ be the set of extreme points of $P$, and if $P$ is unbounded, $\mathbf{d}^1, \mathbf{d}^2,\cdots \mathbf{d}^l$ be the set of extreme directions. Then any $\mathbf{x} \in P$ is equal to a convex combination of the extreme points and a non-negative linear combination of the extreme directions: $\mathbf{x} = \sum_{j=1}^k \lambda_j \mathbf{x}^j + \sum_{j=1}^l \mu_j \mathbf{d}^j$, where $\sum_{j=1}^k \lambda_j = 1$, $\lambda_j \ge 0,~\forall  j=1,2,\cdots,k$, and $\mu_j \ge 0,~\forall j=1,2,\cdots,l$.
+Let $P\subseteq\mathbb{R}^n$ be a nonempty pointed polyhedron with vertices $x^1,\ldots,x^k$. Choose one nonzero generator $d^j$ for each extreme ray of its recession cone. Every $x\in P$ has a representation
+\[
+ x=\sum_{j=1}^k\lambda_j x^j+\sum_{j=1}^{\ell}\mu_j d^j,
+ \qquad \sum_{j=1}^k\lambda_j=1,\quad \lambda_j,\mu_j\ge0.
+\]
+For bounded $P$ the second sum is empty.
  \end{theorem}
 
 As an illustration, consider the LP below, whose feasible region \( P \) is drawn on the right (in the \((x_1,x_2)\)-plane, with the slack variables \(s_1, s_2, s_3\) eliminated). This feasible region is unbounded, extending without limit to the upper right, which is why the theorem must allow for extreme directions. Its extreme points are \((0,0)\), \((0,1)\), and \((2,3)\), marked in the figure.
@@ -842,6 +833,7 @@ Why are no extreme directions needed to represent this point?
 \begin{enumerate}
     \item Point to the exact step of the proof where boundedness is used, and explain what could go wrong without it.
     \item Let \( P = \{ \mathbf{x} \in \mathbb{R}^2 : 0 \leq x_2 \leq 1 \} \) and consider maximizing \( -x_2 \) over \( P \). Show that \( P \) has no vertex at all, that the LP nevertheless has optimal solutions, and describe the set of optima. Which hypothesis of the theorem fails, and why does this example not contradict the theorem?
+    \item Why does this strip also fail the pointedness hypothesis of Theorem~\ref{thm:representation}? Explain why no convex combination of its vertices can represent the origin.
 \end{enumerate}
 \exrefs{\S\ref{sec:algebraic-vertex-proof}}
 \end{ex}

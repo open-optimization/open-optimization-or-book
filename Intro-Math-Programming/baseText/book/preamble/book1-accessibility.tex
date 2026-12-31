@@ -1,0 +1,45 @@
+% The build helper uses these marked-content boundaries to create the PDF
+% structure tree. They are valid marked content even without that final step.
+\ifdefined\pdfliteral
+  \renewcommand{\altincludegraphics}[3][]{%
+    \begingroup
+    \pdfstringdef\BookAlt{#3}%
+    \leavevmode\pdfliteral page{/Figure << /Alt (\BookAlt) >> BDC}%
+    \includegraphics[#1]{#2}%
+    \pdfliteral page{EMC}%
+    \endgroup}
+  % Lyryx uses titlesec's explicit display headings. Wrap the title text.
+  \makeatletter
+  \patchcmd{\endpicture}{\mbox{\box\@picbox}}%
+    {\mbox{\pdfliteral page{/BookPic BMC}\box\@picbox\pdfliteral page{EMC}}}{}%
+    {\PackageError{book1}{Cannot mark a picture box}{}}
+  \newcommand{\BookTagHeading}[2]{%
+    \expandafter\patchcmd\csname ttlf@#1\endcsname
+      {\hspace*{0pt}}{\hspace*{0pt}\pdfliteral page{/#2 BMC}}{}{\PackageError{book1}{Missing #1 heading start}{}}%
+    \expandafter\patchcmd\csname ttlf@#1\endcsname
+      {\rule}{\pdfliteral page{EMC}\rule}{}{\PackageError{book1}{Missing #1 heading end}{}}}
+  \BookTagHeading{chapter}{H1}
+  \BookTagHeading{chapter/*}{H1}
+  \BookTagHeading{section}{H2}
+  \BookTagHeading{section/*}{H2}
+  \BookTagHeading{subsection}{H3}
+  \BookTagHeading{subsection/*}{H3}
+  \BookTagHeading{subsubsection}{H4}
+  \BookTagHeading{subsubsection/*}{H4}
+  \makeatother
+\fi
+
+% Keep picture boundaries in the box so they move with the art. These markers
+% let the optional structure pass pair diagrams with numbered descriptions.
+\ifdefined\pdfliteral
+  \makeatletter
+  \patchcmd{\pgfsys@typesetpicturebox}{\hskip-\pgf@picminx}{\pdfliteral page{/BookPic BMC}\hskip-\pgf@picminx}{}%
+    {\PackageError{book1}{Cannot mark the beginning of a PGF picture}{}}
+  \patchcmd{\pgfsys@typesetpicturebox}{\lower\pgf@picminy\box#1}{\lower\pgf@picminy\box#1\pdfliteral page{EMC}}{}%
+    {\PackageError{book1}{Cannot mark the end of a PGF picture}{}}
+  \makeatother
+  \makeatletter
+  \DeclareCaptionLabelFormat{bookfig}{\ifdefstring{\@captype}{figure}{\pdfliteral page{/BookFig.\thefigure\space MP}}{}#1~#2}
+  \makeatother
+  \captionsetup[figure]{labelformat=bookfig}
+\fi

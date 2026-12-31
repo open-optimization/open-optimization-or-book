@@ -383,21 +383,20 @@ The graph below shows 5 cities.  The weights on the edges represent the airfare 
 \begin{itemize}
 \item \href{https://www.youtube.com/watch?v=EFg3u_E6eHU&ab_channel=SpanningTree}{How Dijkstra's algorithm works}
 \item \href{https://youtu.be/EFg3u_E6eHU}{YouTube Video of Dijkstra's Algorithm}
-\item \href{https://github.com/open-optimization/open-optimization-or-book/blob/master/instructive-code/networkx%20example%20-%20Dijkstra's%20Algorithm.ipynb}{Python Example using Networkx and also showing Dijkstra's algorithm}
+\item \href{https://github.com/open-optimization/open-optimization-or-book/blob/rebuild-book1-formats/instructive-code/networkx%20example%20-%20Dijkstra's%20Algorithm.ipynb}{Python Example using Networkx and also showing Dijkstra's algorithm}
 \end{itemize}
 \end{resource}
 When you visit a website like Google Maps or use your Smartphone to ask for directions from home to your Aunt's house in Pasadena, you are usually looking for a shortest path between the two locations.  These computer applications use representations of the street maps as graphs, with estimated driving times as edge weights.
 
-While often it is possible to find a shortest path on a small graph by guess-and-check, our goal in this chapter is to develop methods to solve complex problems in a systematic way by following \textbf{algorithms}.  An algorithm is a step-by-step procedure for solving a problem.  Dijkstra's (pronounced dike-stra) algorithm will find the shortest path between two vertices.
+Dijkstra's algorithm\index{Dijkstra's algorithm} finds shortest paths when edge weights are nonnegative. We first work backward from the destination, so labels estimate the remaining distance. On a directed graph, follow incoming arcs in this version. The forward version starts at the source and follows outgoing arcs.
 
 \newcommand{\ph}{\phantom{$\infty$}}
 
 \begin{algorithm}{Dijkstra's Algorithm}{}{}
-{\Large \textbf{Dijkstra's Algorithm} } \\
-\hspace{3in}
+Assume all edge weights are nonnegative. We seek a shortest path from the start to the destination.
 
 \begin{enumerate}
-\item	Mark the ending vertex with a distance of zero.  Designate this vertex as current.
+\item Give the destination label zero and all other vertices label $\infty$. Make the destination current.
 
 \begin{center}
 \begin{tikzpicture}[scale=1.7,
@@ -438,13 +437,13 @@ While often it is possible to find a shortest path on a small graph by guess-and
 \draw (A) -- (MR) node[midway, above, edgeLabel] {79};
 \draw (MR) -- (P) node[midway, left, edgeLabel] {27};
 \draw (MR) -- (Y) node[midway, above, edgeLabel] {96};
-\end{tikzpicture}\par\captionof{figure}{Initial state for Dijkstra's algorithm: the ending vertex Y has distance 0 and every other vertex has distance $\infty$.}\label{fig:graphtheory-dor1-tikz15}% fig-num-auto
+\end{tikzpicture}\par\captionof{figure}{Initial state for Dijkstra's algorithm: the ending vertex Y has distance 0 and every other vertex has distance $\infty$.}\label{fig:graphtheory-dor1-tikz15}\ifdefined\pdfliteral\pdfliteral page{/BookFig.\thefigure\space MP}\fi% fig-num-auto
 
 \end{center}
 
-\item Find all vertices leading to the current vertex.  Calculate their distances to the end.  Since we already know the distance the current vertex is from the end, this will just require adding the most recent edge.  Don't record this distance if it is longer than a previously recorded distance.
-\item	Mark the current vertex as visited.  We will never look at this vertex again.
-\item	Mark the vertex with the smallest distance as current, and repeat from step 2.
+\item For each unvisited predecessor $u$ of the current vertex $v$, compare its label with $w(u,v)+d(v)$, where $d(v)$ is the current label of $v$. If this is smaller, update $d(u)$ and record $v$ as the next vertex from $u$.
+\item Mark $v$ visited. If it is the start, follow the recorded next vertices to the destination and stop.
+\item Choose an unvisited vertex of least label as current. If none has a finite label, the start cannot reach the destination. Otherwise repeat from step 2.
 \end{enumerate}
  \end{algorithm}
 
@@ -712,12 +711,12 @@ If we make the same computation for MR, we'd calculate $76+27 = 103$.  Since thi
 From this, we know that the shortest path from Tacoma to Yakima will take 160 minutes.  Tracking which sequence of edges yielded 160 minutes, we see the shortest path is T-A-NB-Y.
 \end{example}
 
-Dijkstra's algorithm is an \textbf{optimal algorithm}, meaning that it always produces the actual shortest path, not just a path that is pretty short, provided one exists.  This algorithm is also \textbf{efficient}, meaning that it can be implemented in a reasonable amount of time.  Dijkstra's algorithm takes around V$^2$ calculations, where V is the number of vertices in a graph\footnote{It can be made to run faster through various optimizations to the implementation.}.  A graph with 100 vertices would take around 10,000 calculations.  While that would be a lot to do by hand, it is not a lot for a computer to handle.  It is because of this efficiency that your car's GPS unit can compute driving directions in only a few seconds.  
+With nonnegative edge weights, Dijkstra's algorithm is an \textbf{optimal algorithm}, meaning that it always produces the actual shortest path, not just a path that is pretty short, provided one exists.  This algorithm is also \textbf{efficient}, meaning that it can be implemented in a reasonable amount of time.  Dijkstra's algorithm takes around V$^2$ calculations, where V is the number of vertices in a graph\footnote{It can be made to run faster through various optimizations to the implementation.}.  A graph with 100 vertices would take around 10,000 calculations.  While that would be a lot to do by hand, it is not a lot for a computer to handle.  It is because of this efficiency that your car's GPS unit can compute driving directions in only a few seconds.
  
 In contrast, an \textbf{inefficient} algorithm might try to list all possible paths then compute the length of each path.  Trying to list all possible paths could easily take 10$^{25}$ calculations to compute the shortest path with only 25 vertices; that's a 1 with 25 zeros after it!  To put that in perspective, the fastest computer in the world would still spend over 1000 years analyzing all those paths.
 
 \begin{example}{Dijkstra's algorithm example}
-We would like to find a shortest path in the graph from node a to node g.  See \href{https://github.com/open-optimization/open-optimization-or-book/blob/master/instructive-code/networkx%20example%20-%20Dijkstra's%20Algorithm.ipynb}{Code}
+We would like to find a shortest path in the graph from node a to node g.  See \href{https://github.com/open-optimization/open-optimization-or-book/blob/rebuild-book1-formats/instructive-code/networkx%20example%20-%20Dijkstra's%20Algorithm.ipynb}{Code}
 for python code to solve this problem and create these graphics.\\
 \begin{center}
 \altincludegraphics[scale = 0.5]{graph-theory-graphics/dijkstra0.png}{Weighted undirected graph for the Dijkstra example. Seven vertices a-g are joined by edges with weights a-b=2, a-c=6, c-d=8, b-d=5, d-e=10, d-f=15, e-f=6, e-g=2, f-g=6. No vertex is yet marked visited.}\\\par\captionof{figure}{Weighted undirected graph for the Dijkstra example.}\label{fig:dijkstra0}% fig-num-auto
@@ -1213,7 +1212,7 @@ The minimum cost spanning tree is the spanning tree with the smallest total edge
     \item \textbf{Subroutines in Approximation Algorithms:} The MCST is used as a key subroutine in approximation algorithms for NP-hard problems, such as the Traveling Salesperson Problem (TSP). For instance, the 2-approximation for metric TSP begins by constructing a minimum spanning tree to guide tour construction.
 \end{enumerate}
 
-\subsection{Kruskal's Algorithm for Minimum Cost Spanning Tree}
+\subsection{Kruskal's Algorithm for Minimum Cost Spanning Tree}\index{Kruskal's algorithm}
 \label{subsec:gt-kruskal}
 Kruskal's algorithm is a surprisingly simple algorithm.  It builds a spanning tree one edge at a time by choosing the cheapest next edge to add.  But!  It skips the edge if this edge would create a cycle.
 
@@ -1515,59 +1514,7 @@ G.add_weighted_edges_from(edges)
 
 \end{ex}
 
-\section{Exercise Answers}
-\begin{enumerate}[label={}, leftmargin=3.5em, labelwidth=3em, align=left]
-\item[Learning Checkpoint~\ref{lc:graph-5cities}] \begin{enumerate}
-\item 5 vertices, 10 edges
-\item Yes, it is connected.
-\item The vertex is degree 4.
-\item A path
-\item  A circuit\\
-\end{enumerate}
-
-\item[Exercise~\ref{ex:shortest-path}] The shortest path is ABDEG, with length 13.\\
-
-\item[Exercise~\ref{ex:kruskal_exercise}] \hspace{.2in}\\
-\begin{minipage}{0.47\textwidth}
-AB: Add, cost 11\\
-BG: Add, cost 13\\
-AE: Add, cost 14\\
-AG: Skip, would create circuit ABGA\\
-EF: Add, cost 16\\
-EC: Add, cost 17\\
-
-\noindent This completes the spanning tree.\\
-\end{minipage}
-%
-\begin{minipage}{0.47\textwidth}
-\begin{tikzpicture}
-\draw[fill] (0,0) circle[radius=.1] node[left]{A};
-\draw[fill] (2,2) circle[radius=.1] node[above]{B};
-\draw[fill] (2,-2) circle[radius=.1] node[below]{C};
-\draw[fill] (4,2) circle[radius=.1] node[above]{E};
-\draw[fill] (4,-2) circle[radius=.1] node[below]{F};
-\draw[fill] (6,0) circle[radius=.1] node[right]{G};
-\draw[very thick, red](0,0) to node[above]{11} (2,2);
-\draw(0,0) to node[below]{33}(2,-2);
-\draw[very thick, red](0,0) to node[pos=0.3, fill=white]{14}(4,2);
-\draw(0,0) to node[pos=0.3, fill=white]{41}(4,-2);
-\draw(0,0) to node[near start, fill=white]{15}(6,0);
-\draw(2,2) to node[pos=0.37, fill=white]{25}(2,-2);
-\draw(2,2) to node[above]{43}(4,2);
-\draw(2,2) to node[pos=0.7, fill=white]{23}(4,-2);
-\draw[very thick, red](2,2) to node[pos=0.7, fill=white]{13}(6,0);
-\draw[very thick, red](2,-2) to node[pos=0.35, fill=white]{17} (4,2);
-\draw(2,-2) to node[below]{37}(4,-2);
-\draw(2,-2) to node[pos=0.7, fill=white]{36}(6,0);
-\draw[very thick, red](4,2) to node[pos=0.38, fill=white]{16}(4,-2);
-\draw(4,2) to node[above]{45}(6,0);
-\draw(4,-2) to node[below]{19}(6,0);
-\end{tikzpicture}
-
-\end{minipage}
-\end{enumerate}
-
-\subsection{Prim's Algorithm for Minimum Cost Spanning Tree}
+\subsection{Prim's Algorithm for Minimum Cost Spanning Tree}\index{Prim's algorithm}
 
 \begin{algorithm}[H]
 \caption{Prim's Algorithm (Descriptive Version)}
@@ -2024,7 +1971,7 @@ Moscow&&&&\$329\\
 \item \label{ex:mst-greedy}Kruskal's algorithm is \emph{greedy}: at every step it grabs the cheapest edge available, with no regard for what comes later.  Explain informally why this shortsightedness never costs anything for spanning trees.  Suppose the algorithm's tree $T$ skipped some edge $e$ that belongs to a cheaper spanning tree; use the fact that adding $e$ to $T$ closes exactly one circuit to argue that the cheaper tree can be repaired, one edge at a time, into Kruskal's tree without ever increasing the cost.  Would the same reasoning work if some edge costs were negative?
 \exrefs{\S\ref{subsec:gt-kruskal}}
 
-\item \label{ex:dijkstra-nonneg}Dijkstra's algorithm permanently marks the unvisited vertex with the smallest recorded distance and never revisits it.  Explain why this is justified when all edge weights are nonnegative.  Then construct a graph with three vertices, one of which has a negative edge weight, on which the algorithm returns a wrong answer.
+\item \label{ex:dijkstra-nonneg}Why is it safe to settle the unvisited vertex with the smallest tentative distance when all edge weights are nonnegative? Construct a directed acyclic graph on three vertices with one negative arc on which the forward algorithm settles a vertex with an incorrect distance.
 \exrefs{\S\ref{sec:gt-shortest-path}}
 
 \end{enumerate}
@@ -2072,7 +2019,59 @@ H& \cellcolor{yellow}& \cellcolor{yellow}& \cellcolor{yellow}& \cellcolor{yellow
 
 \end{enumerate}
 
-\subsubsection*{Selected Solutions}
+\section{Exercise Answers}
+\begin{enumerate}[label={}, leftmargin=3.5em, labelwidth=3em, align=left]
+\item[Learning Checkpoint~\ref{lc:graph-5cities}] \begin{enumerate}
+\item 5 vertices, 10 edges
+\item Yes, it is connected.
+\item The vertex is degree 4.
+\item A path
+\item  A circuit\\
+\end{enumerate}
+
+\item[Exercise~\ref{ex:shortest-path}] The shortest path is ABDEG, with length 13.\\
+
+\item[Exercise~\ref{ex:kruskal_exercise}] \hspace{.2in}\\
+\begin{minipage}{0.47\textwidth}
+AB: Add, cost 11\\
+BG: Add, cost 13\\
+AE: Add, cost 14\\
+AG: Skip, would create circuit ABGA\\
+EF: Add, cost 16\\
+EC: Add, cost 17\\
+
+\noindent This completes the spanning tree.\\
+\end{minipage}
+%
+\begin{minipage}{0.47\textwidth}
+\begin{tikzpicture}
+\draw[fill] (0,0) circle[radius=.1] node[left]{A};
+\draw[fill] (2,2) circle[radius=.1] node[above]{B};
+\draw[fill] (2,-2) circle[radius=.1] node[below]{C};
+\draw[fill] (4,2) circle[radius=.1] node[above]{E};
+\draw[fill] (4,-2) circle[radius=.1] node[below]{F};
+\draw[fill] (6,0) circle[radius=.1] node[right]{G};
+\draw[very thick, red](0,0) to node[above]{11} (2,2);
+\draw(0,0) to node[below]{33}(2,-2);
+\draw[very thick, red](0,0) to node[pos=0.3, fill=white]{14}(4,2);
+\draw(0,0) to node[pos=0.3, fill=white]{41}(4,-2);
+\draw(0,0) to node[near start, fill=white]{15}(6,0);
+\draw(2,2) to node[pos=0.37, fill=white]{25}(2,-2);
+\draw(2,2) to node[above]{43}(4,2);
+\draw(2,2) to node[pos=0.7, fill=white]{23}(4,-2);
+\draw[very thick, red](2,2) to node[pos=0.7, fill=white]{13}(6,0);
+\draw[very thick, red](2,-2) to node[pos=0.35, fill=white]{17} (4,2);
+\draw(2,-2) to node[below]{37}(4,-2);
+\draw(2,-2) to node[pos=0.7, fill=white]{36}(6,0);
+\draw[very thick, red](4,2) to node[pos=0.38, fill=white]{16}(4,-2);
+\draw(4,2) to node[above]{45}(6,0);
+\draw(4,-2) to node[below]{19}(6,0);
+\end{tikzpicture}
+
+\end{minipage}
+\end{enumerate}
+
+\subsection*{Selected Solutions}
 
 \begin{solution}(Exercise~\ref{ex:dijkstra-eurail})
 Run Dijkstra's algorithm from Bern.  The vertices become permanently labeled in the order: Bern (0:00), Lyon (3:50), Frankfurt (3:55), Paris (5:45, via Lyon), M\"unchen (7:05, via Frankfurt), Amsterdam (7:10, via Paris), Berlin (12:50, via M\"unchen).  The shortest route is
@@ -2101,7 +2100,7 @@ Sorting the airfares from cheapest to most expensive, Kruskal's algorithm accept
 \end{solution}
 
 \begin{solution}(Exercise~\ref{ex:mst-greedy})
-Suppose a spanning tree $T^*$ uses an edge $e$ that Kruskal's tree $T$ skipped.  Kruskal's algorithm rejected $e$ only because, at the moment $e$ was examined, $e$ closed a circuit with edges already accepted; since edges are examined from cheapest to most expensive, every edge on that circuit costs no more than $e$.  That circuit must contain some edge $f \notin T^*$ (a tree cannot contain a whole circuit).  Replacing $e$ by $f$ in $T^*$ yields another spanning tree that is no more expensive, and which agrees with $T$ on one more edge.  Repeating this exchange turns $T^*$ into $T$ without ever increasing the cost, so $T$ is at least as cheap as any spanning tree.  The argument never used the sign of the costs, only their order, so it works with negative edge costs too; note the contrast with Dijkstra's algorithm, which does rely on nonnegative weights (Exercise~\ref{ex:dijkstra-nonneg}).
+Let $T$ be Kruskal's tree and $T^*$ any other spanning tree. Pick an edge $e$ of $T^*$ outside $T$. When Kruskal skipped $e$, its endpoints were already connected by a path of accepted edges, each costing at most as much as $e$. Delete $e$ from $T^*$. Its endpoints now lie in different components, so that accepted path must cross the cut between them. Choose a crossing edge $f$ on the path. Adding $f$ reconnects the components without creating a cycle or increasing the cost. The resulting tree shares one more edge with $T$. Repeating gives $T$, so $T$ has minimum cost. Only the ordering of costs mattered, so negative costs cause no problem here.
 \end{solution}
 
 \ifdefined \old
@@ -3517,11 +3516,10 @@ Find the circuit produced by the Sorted Edges algorithm using the graph below.\\
 
 \fi
 
-\subsection{Notes}
+\section*{Notes and Resources}
 
 Dijkstra's algorithm was introduced by Edsger W. Dijkstra in his 1959 paper ``A note on two problems in connexion with graphs,'' \textit{Numerische Mathematik} 1, 269--271. The algorithm finds the shortest path between two nodes; a common variant finds the shortest paths from a single source node to every other node in the network.
 
-\subsection*{Notes, References, and Resources}
 \begin{resource}
 \href{https://www.youtube.com/watch?v=09_LlHjoEiY}{Youtube!  Video of many graph algorithms by Google engineer (6+ hours)}
 \end{resource}

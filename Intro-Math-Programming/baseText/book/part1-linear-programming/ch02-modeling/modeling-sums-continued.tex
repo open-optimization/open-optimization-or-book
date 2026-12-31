@@ -917,9 +917,9 @@ This problem can be efficiently solved using specialized algorithms such as:
 {https://github.com/open-optimization/open-optimization-or-book/tree/master/Intro-Math-Programming/baseText/optimization/optimization-examples/multi_period_investment_gurobi.ipynb}
 \label{ex:multi-period-capital-investment}
 
-You are managing a multi-period investment fund with \$50,000 to start. Over the course of four periods, you can allocate capital to a set of investment opportunities. Each investment requires an upfront cost and offers an expected payout at the beginning of the following period, which can then be reinvested. The goal is to maximize the total funds available at the end of the fourth period.
+A fund starts with \$50,000. At the start of each of four periods you can select any affordable subset of that period's projects. Each project is indivisible and can be chosen once. Its payout arrives at the start of the next period. In the first model, unused funds expire at the end of each period. Maximize the payout received at the start of period 5.
 
-The following table lists the available investments, the required initial investment for each period, and their respective payouts for the next period. Formulate an LP to determine the optimal investment strategy over the four periods.
+Formulate a binary integer program using the following data. How would your model change if you could keep unspent cash?
 
 \end{examplewithallcode}
 
@@ -954,13 +954,9 @@ Period & Investment & Investment Required (\$) & Payout in Next Period (\$) \\
 \begin{solution}
 
 \modelhead{Variables} \\
-$x_{i,t}$: whether to invest in opportunity $i$ during period $t$, where $x_{i,t} = 1$ if investment $i$ is chosen in period $t$, and $x_{i,t} = 0$ otherwise.
+$x_i\in\{0,1\}$ equals 1 if project $i$ is selected in its listed period and 0 otherwise.
 
-\modelhead{Parameters} \\
-$c_{i,t}$: investment required for opportunity $i$ in period $t$. \\
-$p_{i,t}$: payout from investment $i$ in the next period.
-
-\smallskip \modelhead{Objective} The cash on hand at the end of period 4 is the payout of the period-4 investments:
+\smallskip \modelhead{Objective} Maximize the period-4 projects' combined payout.
 \[
 \max \quad z = 10{,}000\,x_{J} + 22{,}000\,x_{K} + 16{,}000\,x_{L}.
 \]
@@ -985,16 +981,18 @@ $p_{i,t}$: payout from investment $i$ in the next period.
 \]
 \item \textbf{Binary decision variables:}
 \[
-x_{i,t} \in \{0,1\}, \quad \forall i,\; \forall t.
+x_i \in \{0,1\}, \quad i\in\{A,\ldots,L\}.
 \]
 \end{itemize}
 
-This model makes two simplifying assumptions, which we state explicitly: cash that is not invested in a period is \emph{not} carried forward (each period's budget is exactly the previous period's payouts), and the objective counts only the period-4 payouts. A more realistic model would introduce a cash-balance variable for each period that carries un-invested funds forward and adds them to the final total; we leave that extension as an exercise.
+The maximum payout is \$48,000. Selecting all projects is one of 44 optimal selections. For example, omitting project H still leaves \$48,000 for the \$36,000 needed in period 4.
 
-% TODO(author): the 0--1 formulation above assumes each investment opportunity
-% can be chosen at most once. Consider whether a continuous (LP) formulation
-% with $x_{i,t} \in [0,1]$ or an unbounded investment level would be preferred
-% for this example, and add the resulting numerical solution / interpretation.
+\textbf{Allowing cash to carry forward.} Let $I_t$ contain the projects offered in period $t$, with costs $c_i$ and payouts $p_i$. Set $B_1=50{,}000$ and maximize $B_5$ subject to
+\[
+ \sum_{i\in I_t}c_ix_i\le B_t,\qquad
+ B_{t+1}=B_t+\sum_{i\in I_t}(p_i-c_i)x_i,\qquad t=1,\ldots,4.
+\]
+Keep the binary restrictions. All projects now fit and each has a positive net return. Buying all of them gives successive balances of \$50,000, \$72,000, \$96,000, \$113,000 and \$125,000. If fractional participation is allowed, replacing the binary restrictions by $0\le x_i\le1$ gives an LP.
 
 \end{solution}
 
