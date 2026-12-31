@@ -10,11 +10,11 @@ import { Tex } from "./math.jsx";
 
 const TOPICS = [
   { key: "what",     name: "1. What IS a model?",      body: () => <WhatSection /> },
-  { key: "build",    name: "2. Build one — bakery",    body: () => <BuildSection /> },
+  { key: "build",    name: "2. Practice · Sam’s Bakery",    body: () => <BuildSection /> },
   { key: "patterns", name: "3. Common patterns",       body: () => <PatternsSection /> },
   { key: "vars",     name: "4. Variable types",        body: () => <VarsSection /> },
   { key: "pitfalls", name: "5. Common pitfalls",       body: () => <PitfallsSection /> },
-  { key: "solver",   name: "6. From model to solver",  body: () => <SolverSection /> },
+  { key: "solver",   name: "6. After Ch. 4 · Solvers",  body: () => <SolverSection /> },
   { key: "practice", name: "7. Practice problems",     body: () => <PracticeSection /> },
 ];
 
@@ -277,34 +277,29 @@ x_C, x_K &\\ge 0
       </div>
       <P>
         This is a linear program (LP). Two variables, three resource
-        constraints, two non-negativity bounds. A solver returns the optimal
+        constraints, two non-negativity bounds. A solver can find the optimum
         in microseconds.
       </P>
 
       <H3>Step 5 — Solve and sanity-check</H3>
       <P>
-        Solving by hand or with any LP solver gives{" "}
+        Try the feasible plan{" "}
         <Tex>{`x_C = 4,\\; x_K = 4`}</Tex> with profit{" "}
         <Tex>{`4(4) + 3(4) = 28`}</Tex>. Plug back into the constraints to
         make sure they hold:
       </P>
       <ul style={list}>
         <li>Flour: <Tex>{`3(4) + 2(4) = 20 \\le 24`}</Tex>. OK (4 cups slack).</li>
-        <li>Eggs: <Tex>{`2(4) + 1(4) = 12 \\le 12`}</Tex>. Tight — the binding constraint.</li>
+        <li>Eggs: <Tex>{`2(4) + 1(4) = 12 \\le 12`}</Tex>. Binding at this trial plan.</li>
         <li>Cakes-sold: <Tex>{`4 \\le 5`}</Tex>. OK (1 cake slack).</li>
       </ul>
       <P>
-        The egg constraint is the bottleneck. If Sam wants more profit,
-        getting more eggs would help; getting more flour would not (yet).
-        This kind of "what's binding?" reading is the first step of
-        sensitivity analysis.
+        Can you beat $28? Try zero cakes and twelve trays. That plan earns <b>$36</b> and uses all 24 cups of flour and all 12 eggs.
+        Since <Tex>{String.raw`4x_C+3x_K=3(2x_C+x_K)-2x_C\le36`}</Tex>, this is optimal.
+        More eggs alone cannot help either. Flour gives the independent bound <Tex>{String.raw`4x_C+3x_K\le1.5(3x_C+2x_K)\le36`}</Tex>.
       </P>
 
-      <H3>The same model in code</H3>
-      <P>
-        Once the math is settled, every modeling library is a thin
-        translator. Here's the same problem in <Code>pyomo</Code>.
-      </P>
+      <details><summary>After Chapter 4 · See the Pyomo version</summary>
       <CodeBlock title="bakery LP — pyomo" code={`import pyomo.environ as pyo
 
 m = pyo.ConcreteModel()
@@ -328,7 +323,7 @@ m.demand = pyo.Constraint(expr = m.x_C <= 5)
 pyo.SolverFactory("glpk").solve(m)
 print(f"x_C = {pyo.value(m.x_C):.2f}, x_K = {pyo.value(m.x_K):.2f}")
 print(f"profit = {pyo.value(m.profit):.2f}")
-`} />
+`} /></details>
 
       <Tip>
         Almost every model you'll write in this course follows the same

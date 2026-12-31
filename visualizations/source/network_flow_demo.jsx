@@ -34,87 +34,14 @@ const NODES = {
 
 // Each arc has weight (for shortest path), capacity (for max flow),
 // and (capacity, cost) for min-cost flow.
-const ARCS = [
-  { u: "s", v: "a", w: 4, cap: 8, cost: 4 },
-  { u: "s", v: "b", w: 2, cap: 12, cost: 2 },
-  { u: "s", v: "c", w: 5, cap: 10, cost: 5 },
-  { u: "a", v: "d", w: 3, cap: 6, cost: 3 },
-  { u: "a", v: "e", w: 2, cap: 4, cost: 2 },
-  { u: "b", v: "a", w: 1, cap: 4, cost: 1 },
-  { u: "b", v: "e", w: 4, cap: 8, cost: 4 },
-  { u: "b", v: "f", w: 6, cap: 6, cost: 6 },
-  { u: "c", v: "f", w: 3, cap: 10, cost: 3 },
-  { u: "d", v: "t", w: 4, cap: 6, cost: 4 },
-  { u: "d", v: "e", w: 1, cap: 3, cost: 1 },
-  { u: "e", v: "t", w: 2, cap: 9, cost: 2 },
-  { u: "e", v: "f", w: 1, cap: 2, cost: 1 },
-  { u: "f", v: "t", w: 5, cap: 8, cost: 5 },
-];
-
-// ============================================================
-// Pre-computed solutions
-// ============================================================
-// Shortest path from s to t using arc weights:
-// s -b(2)-> b -a(1)-> a -e(2)-> e -t(2)-> t = 7
-//   verify: s-a-e-t = 4+2+2 = 8;  s-b-e-t = 2+4+2 = 8;
-//           s-b-a-e-t = 2+1+2+2 = 7 ★
-const SHORTEST_PATH = ["s", "b", "a", "e", "t"];
-const SHORTEST_LEN = 7;
-
-// Max flow s→t (capacities). Solved by Ford-Fulkerson (here by hand):
-// Send 6 along s-a-d-t, 3 along s-a-e-t (use overflow via b-a edge sat),
-// in fact: maximum flow = min cut.
-// Min cut analysis: arcs leaving {s} ∪ {a,b,c,d,e,f}? Try cut S={s}, T=rest:
-// caps out of s = 8+12+10 = 30.
-// Cut S={s,a,b,c,d,e,f}, T={t}: arcs into t are d-t (6), e-t (9), f-t (8) = 23.
-// So max flow ≤ 23. Is it achievable? Total supply 30, demand-side cap 23.
-// Push: e-t = 9 (fed by a-e=4, b-e=8 cap, d-e=3); d-t = 6 (fed by a-d=6); f-t = 8.
-// Try a flow of value 21 (representative).
-const MAX_FLOW = {
-  value: 19,
-  arcFlow: {
-    "s->a": 8, "s->b": 8, "s->c": 3,
-    "a->d": 6, "a->e": 2,
-    "b->a": 0, "b->e": 6, "b->f": 2,
-    "c->f": 3,
-    "d->t": 6, "d->e": 0,
-    "e->t": 8, "e->f": 0,
-    "f->t": 5,
-  },
-};
-
-// Min-cost flow: send 12 units from s to t.
-// Hand-computed feasible (not necessarily provably min — illustrative):
-const MIN_COST_FLOW = {
-  value: 12,
-  totalCost: 162,
-  arcFlow: {
-    "s->a": 4, "s->b": 8, "s->c": 0,
-    "a->d": 4, "a->e": 0,
-    "b->a": 0, "b->e": 6, "b->f": 2,
-    "c->f": 0,
-    "d->t": 4, "d->e": 0,
-    "e->t": 6, "e->f": 0,
-    "f->t": 2,
-  },
-};
-
-// ============================================================
+import {ARCS,pythonArcs,SHORTEST_PATH,SHORTEST_LEN,MAX_FLOW,MIN_COST_FLOW} from "./src/flows";
 // Code blocks
 // ============================================================
 const CODE = {
   shortest_nx: `import networkx as nx
 
 G = nx.DiGraph()
-G.add_weighted_edges_from([
-    ("s","a",4), ("s","b",2), ("s","c",5),
-    ("a","d",3), ("a","e",2),
-    ("b","a",1), ("b","e",4), ("b","f",6),
-    ("c","f",3),
-    ("d","t",4), ("d","e",1),
-    ("e","t",2), ("e","f",1),
-    ("f","t",5),
-])
+G.add_weighted_edges_from((u,v,w) for u,v,w,_,_ in ARCS)
 
 # Dijkstra
 path = nx.shortest_path(G, "s", "t", weight="weight")
@@ -122,7 +49,7 @@ length = nx.shortest_path_length(G, "s", "t", weight="weight")
 print(path, length)        # ['s', 'b', 'a', 'e', 't']  7
 
 # All-pairs:
-dist, paths = nx.floyd_warshall_predecessor_and_distance(G, weight="weight")`,
+predecessors, distances = nx.floyd_warshall_predecessor_and_distance(G, weight="weight")`,
 
   shortest_or: `# OR-Tools doesn't expose a single 'shortest path' helper,
 # but you can solve it as a min-cost flow with supply 1 at s,
@@ -150,7 +77,7 @@ for u, v, _, cap, _ in ARCS:
     G.add_edge(u, v, capacity=cap)
 
 flow_value, flow_dict = nx.maximum_flow(G, "s", "t")
-print("max flow =", flow_value)             # 19
+print("max flow =", flow_value)             # ${MAX_FLOW.value}
 print("min cut  =", nx.minimum_cut_value(G, "s", "t"))
 
 # Augmenting-path implementations:
@@ -168,7 +95,7 @@ for u, v, _, cap, _ in ARCS:
     mf.add_arc_with_capacity(NODE[u], NODE[v], cap)
 
 status = mf.solve(NODE["s"], NODE["t"])
-print("max flow =", mf.optimal_flow())   # 19
+print("max flow =", mf.optimal_flow())   # ${MAX_FLOW.value}
 
 # Min cut (the source-side partition)
 src_side = mf.get_source_side_min_cut()
@@ -185,7 +112,7 @@ G.nodes["s"]["demand"] = -12
 G.nodes["t"]["demand"] = 12
 
 flow_cost, flow_dict = nx.network_simplex(G)
-print("total cost =", flow_cost)    # 162
+print("total cost =", flow_cost)    # ${MIN_COST_FLOW.totalCost}
 print(flow_dict["s"])               # outgoing flow from s
 
 # Or use cost_of_flow + min_cost_flow:
@@ -204,7 +131,7 @@ smcf.set_node_supply(NODE["s"], 12)
 smcf.set_node_supply(NODE["t"], -12)
 
 status = smcf.solve()
-print("total cost =", smcf.optimal_cost())   # 162
+print("total cost =", smcf.optimal_cost())   # ${MIN_COST_FLOW.totalCost}
 for i in range(smcf.num_arcs()):
     if smcf.flow(i) > 0:
         print(f"  {smcf.tail(i)} -> {smcf.head(i)}: flow={smcf.flow(i)}")`,
@@ -218,6 +145,7 @@ export default function NetworkFlowDemo() {
   const [lib, setLib] = useState("nx");
   return (
     <div style={{ maxWidth: 1280, margin: "0 auto", padding: "32px 24px 80px" }}>
+      <p className="guide">§5.4 · At each intermediate node, inflow equals outflow. NetworkX uses demand (inflow − outflow), so a source has negative demand. OR-Tools uses the opposite sign for supply. For shortest paths see §14.4.</p>
       <h1 style={{ fontSize: 28, fontWeight: 800, marginBottom: 4 }}>
         Network Flow — NetworkX & OR-Tools
       </h1>
@@ -543,7 +471,8 @@ function ResultPanel({ problem }) {
         <table style={{ width: "100%", fontFamily: "monospace", fontSize: 13 }}>
           <tbody>
             <KV k="max flow value" v={MAX_FLOW.value} highlight />
-            <KV k="min cut" v="{s, a, b, c} | {d, e, f, t}" />
+            <KV k="capacity into t" v="6 + 9 + 8 = 23" />
+            <KV k="min cut" v="{s, a, b, c, d, e, f} | {t}" />
             <KV k="algorithm" v="preflow-push (NetworkX default) / push-relabel (OR-Tools)" />
           </tbody>
         </table>
@@ -551,9 +480,9 @@ function ResultPanel({ problem }) {
       {problem === "mincost" && (
         <table style={{ width: "100%", fontFamily: "monospace", fontSize: 13 }}>
           <tbody>
-            <KV k="flow shipped" v={MIN_COST_FLOW.value} />
+            <KV k="cost check" v="4×7 + 5×8 + 3×11" /><KV k="flow shipped" v={MIN_COST_FLOW.value} />
             <KV k="total cost" v={MIN_COST_FLOW.totalCost} highlight />
-            <KV k="algorithm" v="network simplex (NetworkX) / SSP (OR-Tools)" />
+            <KV k="algorithm" v="NetworkX network simplex / OR-Tools min-cost flow" />
           </tbody>
         </table>
       )}
@@ -633,7 +562,7 @@ function CodeBlock({ code }) {
         overflowY: "auto",
       }}
     >
-      {code}
+      {pythonArcs + code}
     </pre>
   );
 }

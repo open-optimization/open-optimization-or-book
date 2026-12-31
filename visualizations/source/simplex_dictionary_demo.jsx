@@ -1,3 +1,5 @@
+import {activate} from "./src/activate";
+import {bakery,optimalRow,tied} from "./src/models";
 import React, { useState, useMemo } from "react";
 import { Terminal, RotateCcw } from "lucide-react";
 import { Tex } from "./math.jsx";
@@ -104,9 +106,8 @@ function reducedCosts(T, m) {
   return T[m].map((v) => -v);
 }
 
-function isOptimal(T, m, n) {
-  for (let j = 0; j < n; j++) if (T[m][j] < -1e-9) return false;
-  return true;
+function isOptimal(T,m) {
+  return optimalRow(T,m);
 }
 
 function varLabel(idx, n) {
@@ -188,6 +189,12 @@ function gcd(a, b) {
 // ============================================================
 // Main component
 // ============================================================
+function linear(row) {
+  return row.flatMap((v, j) => v === 0 ? [] : [
+    `${v < 0 ? "-" : "+"} ${Math.abs(v) === 1 ? "" : Math.abs(v)} x_{${j+1}}`
+  ]).join(" ").replace(/^\+ /, "") || "0";
+}
+
 function DictionaryPivoter({ c, A, b }) {
   const initial = useMemo(() => buildInitial(c, A, b), [c, A, b]);
 
@@ -263,12 +270,12 @@ function DictionaryPivoter({ c, A, b }) {
       if (practiceMode)
         setFeedback({
           ok: false,
-          msg: `Row ${i + 1} has coefficient ${T[i][enteringCol].toFixed(2)} for ${varLabel(enteringCol, n)} — not positive. Bumping ${varLabel(enteringCol, n)} doesn't decrease ${varLabel(basis[i], n)}.`,
+          msg: `Row ${i + 1} has coefficient ${T[i][enteringCol].toFixed(2)} for ${varLabel(enteringCol, n)} — in the tableau. Bumping ${varLabel(enteringCol, n)} doesn't decrease ${varLabel(basis[i], n)}.`,
         });
       return;
     }
-    const { minRow } = ratioTest(T, m, enteringCol);
-    if (practiceMode && i !== minRow) {
+    const { minRow,ratios } = ratioTest(T, m, enteringCol);
+    if (!tied(ratios,i,minRow)) {
       setFeedback({
         ok: false,
         msg: `Row ${i + 1}'s ratio isn't the minimum. Ratio test says row ${minRow + 1} leaves first (its basic variable hits zero soonest).`,
@@ -303,14 +310,16 @@ function DictionaryPivoter({ c, A, b }) {
 
       <div style={problemBox}>
         <Tex block>
-          {String.raw`\begin{aligned} \max\;\; & 3 x_1 + 5 x_2 \\ \text{s.t.}\;\; & 2 x_1 + x_2 \le 8 \\ & x_1 + 3 x_2 \le 6 \\ & x_1, x_2 \ge 0 \end{aligned}`}
+          {String.raw`\begin{aligned}
+          \max\quad & ${linear(c)} \\
+          \text{s.t.}\quad & ${A.map((row,i) => String.raw`${linear(row)} \le ${b[i]}`).join(String.raw` \\ & `)} \\
+          & ${c.map((_,j) => `x_{${j+1}}`).join(", ")} \ge 0
+          \end{aligned}`}
         </Tex>
         <div style={{ fontSize: 13, color: "#444", marginTop: 6 }}>
-          Add slacks{" "}
-          <Tex>{`s_1, s_2 \\ge 0`}</Tex> to get equalities:{" "}
-          <Tex>{`2 x_1 + x_2 + s_1 = 8`}</Tex>,{" "}
-          <Tex>{`x_1 + 3 x_2 + s_2 = 6`}</Tex>. The initial dictionary
-          has <Tex>{`s_1, s_2`}</Tex> basic.
+          Add a nonnegative slack <Tex>{"s_i"}</Tex> to the left side of each
+          constraint i to get an equality. These slacks form the initial basis.
+          {" "}<a href="#matrix-explorer">Explore the bakery basis in matrix form</a>.
         </div>
       </div>
 
@@ -330,7 +339,7 @@ function DictionaryPivoter({ c, A, b }) {
           <RotateCcw size={14} /> Reset
         </button>
         <button
-          onClick={() => setStepIdx(Math.max(0, stepIdx - 1))}
+          onClick={() => {setStepIdx(Math.max(0,stepIdx-1));setEnteringCol(null);setFeedback(null)}}
           disabled={stepIdx === 0}
           style={btn}
         >
@@ -452,7 +461,7 @@ function Dictionary({
       {Array.from({ length: m }, (_, i) => {
         const rInfo = ratioInfo?.ratios[i];
         const eligible = rInfo && rInfo.ok;
-        const isMinRatio = rInfo && eligible && i === ratioInfo.minRow;
+        const isMinRatio = rInfo && eligible && tied(ratioInfo.ratios,i,ratioInfo.minRow);
         return (
           <ConstraintRow
             key={i}
@@ -500,7 +509,7 @@ function ObjectiveRow({ T, n, m, basis, enteringCol, suggestedCol, practiceMode,
           return (
             <button
               key={t.col}
-              onClick={() => onVarClick(t.col)}
+              onClick={()=>onVarClick(t.col)}
               style={{
                 padding: "4px 10px",
                 border: t.isEntering ? "1px solid #1f4e3d" : "1px solid #ccc",
@@ -565,7 +574,7 @@ function ConstraintRow({
   const tex = constraintTex(parts, enteringCol);
   return (
     <div
-      onClick={() => eligible && onRowClick(rowIdx)}
+      {...activate(() => eligible && onRowClick(rowIdx))}
       style={{
         padding: "8px 12px",
         marginBottom: 4,
@@ -591,7 +600,7 @@ function ConstraintRow({
         >
           {eligible
             ? `ratio = ${T[rowIdx][T[0].length - 1].toFixed(3)} / ${T[rowIdx][enteringCol].toFixed(3)} = ${ratio.toFixed(3)}${isMinRatio ? "  ★ minimum → this row leaves" : ""}`
-            : `coefficient on ${varLabel(enteringCol, n)} is ${T[rowIdx][enteringCol].toFixed(3)} ≤ 0 → ratio test skips this row`}
+            : `signed dictionary coefficient is ${(-T[rowIdx][enteringCol]).toFixed(3)} ≥ 0 → ratio test skips this row`}
         </div>
       )}
     </div>
@@ -648,14 +657,14 @@ function StatusPanel({ T, basis, n, m, optimal }) {
                 style={{
                   padding: "2px 6px",
                   textAlign: "right",
-                  color: values[j] > 1e-9 ? "#c8311c" : "#888",
-                  fontWeight: values[j] > 1e-9 ? 700 : 400,
+                  color: basis.includes(j) ? "#c8311c" : "#888",
+                  fontWeight: basis.includes(j) ? 700 : 400,
                 }}
               >
                 {fmtDec(values[j])}
               </td>
               <td style={{ padding: "2px 6px", color: "#666", fontStyle: "italic" }}>
-                {values[j] > 1e-9 ? "(basic)" : "(non-basic)"}
+                {basis.includes(j) ? "(basic)" : "(non-basic)"}
               </td>
             </tr>
           ))}
@@ -777,15 +786,15 @@ function PivotWalkthrough({ T, basis, n, m, enteringCol }) {
           <Tex>{`\\bar c_{${enteringName.replace("_", "_{")}}} = ${(-T[m][enteringCol]).toFixed(3)}`}</Tex>.
         </p>
         <p style={{ margin: "4px 0" }}>
-          <b>Ratio test:</b> For each basic-variable equation with a positive coefficient on{" "}
-          <Tex>{enteringName}</Tex>, compute{" "}
-          <Tex>{`\\text{ratio} = \\dfrac{\\text{constant}}{\\text{coeff on ${enteringName}}}`}</Tex>.
+          <b>Ratio test:</b> For each basic-variable equation that decreases as{" "}
+          <Tex>{enteringName}</Tex> increases, compute{" "}
+          <Tex>{`\\text{ratio} = \\dfrac{\\text{constant}}{\\text{absolute coefficient}}`}</Tex>.
           The smallest ratio identifies the leaving variable.
         </p>
         <div style={{ marginTop: 6 }}>
           {eligible.length === 0 ? (
             <div style={{ color: "#c8311c" }}>
-              No row has a positive coefficient on {enteringName}. The LP is UNBOUNDED —{" "}
+              No basic variable decreases as {enteringName} increases. The LP is UNBOUNDED —{" "}
               {enteringName} can be increased forever without violating any constraint.
             </div>
           ) : (
@@ -796,7 +805,7 @@ function PivotWalkthrough({ T, basis, n, m, enteringCol }) {
                   fontFamily: "monospace",
                   fontSize: 12,
                   padding: "3px 6px",
-                  background: r.row === minRow ? "#e8f5e9" : "#fafafa",
+                  background: tied(ratioInfo.ratios,r.row,minRow) ? "#e8f5e9" : "#fafafa",
                   border: "1px solid #eee",
                   borderRadius: 4,
                   marginBottom: 2,
@@ -804,7 +813,7 @@ function PivotWalkthrough({ T, basis, n, m, enteringCol }) {
               >
                 {varLabel(basis[r.row], n)}: {T[r.row][T[0].length - 1].toFixed(3)} /{" "}
                 {T[r.row][enteringCol].toFixed(3)} = <b>{r.ratio.toFixed(3)}</b>
-                {r.row === minRow && (
+                {tied(ratioInfo.ratios,r.row,minRow) && (
                   <span style={{ color: "#1f4e3d", marginLeft: 6 }}>← smallest → leaves</span>
                 )}
               </div>
@@ -869,7 +878,7 @@ function TableauSideBySide({ T, basis, n, m, enteringCol }) {
             {Array.from({ length: m }, (_, i) => {
               const r = ratioInfo?.ratios[i];
               const eligible = r && r.ok;
-              const isMinRatio = eligible && i === ratioInfo.minRow;
+              const isMinRatio = eligible && tied(ratioInfo.ratios,i,ratioInfo.minRow);
               return (
                 <tr
                   key={i}
@@ -965,8 +974,7 @@ function PedagogicalNotes() {
           basis. That's algebraically what a tableau pivot does.
         </li>
         <li>
-          <b>Unboundedness in dictionary form.</b> If NO basic-variable
-          equation has a positive coefficient on the entering variable,
+          <b>Unboundedness in dictionary form.</b> If no basic variable decreases as the improving variable increases,
           you can raise it to infinity without violating anything. The
           LP is unbounded.
         </li>
@@ -1022,15 +1030,7 @@ const PRESETS = [
     b: DEFAULT_B,
   },
   {
-    id: "bakery",
-    label: "Bakery example from the book (max 2x + 3y)",
-    c: [2, 3],
-    A: [
-      [1, 1],
-      [2, 1],
-      [1, 2],
-    ],
-    b: [9, 16, 14],
+    ...bakery, id:"bakery", label:"Book · Bakery (x₁ loaves, x₂ cakes)",
   },
   {
     id: "threevar",
@@ -1062,7 +1062,7 @@ function parseMat(str) {
 }
 
 export default function SimplexDictionaryDemo() {
-  const [presetId, setPresetId] = useState("default");
+  const [presetId, setPresetId] = useState("bakery");
   const [custom, setCustom] = useState(null);
   const [showEditor, setShowEditor] = useState(false);
   const [cStr, setCStr] = useState("3, 5");

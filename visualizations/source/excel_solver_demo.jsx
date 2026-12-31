@@ -21,9 +21,9 @@ import { Tex } from "./math.jsx";
    ============================================================ */
 
 const TABS = [
-  { key: "lp", label: "LP — Production planning", color: "#1f4e3d" },
-  { key: "ip", label: "IP — 0/1 Knapsack", color: "#0b3da0" },
-  { key: "nlp", label: "NLP — Curve fit", color: "#7a3da0" },
+  { key: "lp", label: "Exercise 3.4 · Production", color: "#1f4e3d" },
+  { key: "ip", label: "Ch. 15 · 0/1 Knapsack", color: "#0b3da0" },
+  { key: "nlp", label: "Ch. 17 · Curve fit", color: "#7a3da0" },
 ];
 
 // ============================================================
@@ -141,21 +141,11 @@ function EnableSolverPanel() {
 // LP example
 // ============================================================
 function LPExample() {
-  // Sheet layout:
-  //   B  C  D
-  //   ----------
-  // 2 |    chair  table   (headers)
-  // 3 |  x  3.0   2.0     (decision variables)
-  // 4 |  c  3     5       (profit per unit)
-  // 5 |  Total profit:    =SUMPRODUCT(C3:D3, C4:D4)   →  19  (target)
-  // 7 |    constraint  used   limit
-  // 8 |    wood        =2*C3 + 1*D3   8
-  // 9 |    labor       =1*C3 + 3*D3   6
   return (
     <>
       <div style={problemBox}>
         <Tex block>
-          {String.raw`\max\;\; 3\,x_{\text{chair}} + 5\,x_{\text{table}} \;\;\text{s.t.}\;\; 2 x_{\text{c}} + x_{\text{t}} \le 8,\;\; x_{\text{c}} + 3 x_{\text{t}} \le 6,\;\; x \ge 0`}
+          {String.raw`\max\;8x_1+6x_2\quad 2x_1+x_2\le40,\quad x_1+2x_2\le30,\quad x\ge0`}
         </Tex>
       </div>
 
@@ -164,14 +154,14 @@ function LPExample() {
           <Spreadsheet
             cells={[
               ["", "B", "C", "D", "E"],
-              ["1", "", "chair", "table", ""],
+              ["1", "", "widget", "gadget", ""],
               ["2", "x  (decision)", "0", "0", "← change cells"],
-              ["3", "c  (profit/unit)", "3", "5", ""],
-              ["4", "Profit (target)", "=SUMPRODUCT(C2:D2, C3:D3)", "0", ""],
+              ["3", "c  (profit/unit)", "8", "6", ""],
+              ["4", "Profit (target)", "=SUMPRODUCT(C2:D2, C3:D3)", "", ""],
               ["5", "", "", "", ""],
               ["6", "constraint", "LHS (formula)", "≤", "RHS"],
-              ["7", "wood", "=2*C2 + 1*D2", "≤", "8"],
-              ["8", "labor", "=1*C2 + 3*D2", "≤", "6"],
+              ["7", "machine hours", "=2*C2 + D2", "≤", "40"],
+              ["8", "material (kg)", "=C2 + 2*D2", "≤", "30"],
             ]}
             highlight={{
               decision: { rows: [2], cols: [2, 3] },
@@ -193,19 +183,19 @@ function LPExample() {
             ]}
             method="Simplex LP"
           />
-          <ResultBlock
+          <details><summary>Predict the result, then check</summary><ResultBlock
             title="After clicking Solve"
             result={[
-              ["x_chair", "3.6"],
-              ["x_table", "0.8"],
-              ["Profit", "14.8 ★"],
-              ["wood used", "8 (binding)"],
-              ["labor used", "6 (binding)"],
+              ["widgets", "50/3"],
+              ["gadgets", "20/3"],
+              ["Profit", "520/3 ≈ 173.33"],
+              ["machine hours", "40 (binding)"],
+              ["material (kg)", "30 (binding)"],
             ]}
-          />
+          /></details>
           <Notes
             title="Why SUMPRODUCT?"
-            body={`Because it scales gracefully with the number of variables. The same cell formula =SUMPRODUCT(decision_range, coefficient_range) works for 2 variables or 200. Avoid =3*C2+5*D2 — you'd have to re-edit it every time you add a variable.`}
+            body={`Because it scales gracefully with the number of variables. The same cell formula =SUMPRODUCT(decision_range, coefficient_range) works for 2 variables or 200. Avoid =8*C2+6*D2 — you'd have to re-edit it every time you add a variable.`}
           />
           <Notes
             title="Sensitivity Report"
@@ -228,8 +218,8 @@ function IPExample() {
           {String.raw`\max\;\; \sum_i v_i\, x_i \;\;\text{s.t.}\;\; \sum_i w_i\, x_i \le W,\;\; x_i \in \{0, 1\}`}
         </Tex>
         <div style={{ fontSize: 13, color: "#444", marginTop: 4 }}>
-          Six items, weight cap 50. Optimal: pick items 2, 3, 5 (value
-          = 220, weight = 50).
+          Six items, weight cap 50. Optimal: pick items 1, 2, 5, 6 (value
+          = 240, weight = 50).
         </div>
       </div>
 
@@ -267,19 +257,19 @@ function IPExample() {
             method="Simplex LP"
             note="Adding 'bin' (binary) constraint forces 0/1 — Simplex LP handles this with branch-and-bound automatically."
           />
-          <ResultBlock
+          <details><summary>Predict the result, then check</summary><ResultBlock
             title="After Solve"
             result={[
-              ["item 1", "0"],
+              ["item 1", "1"],
               ["item 2", "1"],
-              ["item 3", "1"],
+              ["item 3", "0"],
               ["item 4", "0"],
               ["item 5", "1"],
-              ["item 6", "0"],
-              ["Total value", "220 ★"],
+              ["item 6", "1"],
+              ["Total value", "240 ★"],
               ["Total weight", "50 / 50"],
             ]}
-          />
+          /></details>
           <Notes
             title="Binary integer constraints"
             body={`In the Solver dialog, click Add → choose 'bin' from the operator dropdown → leave Constraint blank. Excel writes it as $E$2:$E$7 = binary. For general integers use 'int' instead. Simplex LP solves these with branch-and-bound; for thousands of integers it can be slow (Excel Solver limit: 200 vars / 100 cons in the free version).`}
@@ -318,12 +308,12 @@ function NLPExample() {
               ["4", "c", "0.0", "", ""],
               ["5", "", "", "", ""],
               ["6", "x", "y_obs", "y_pred", "(y−ŷ)²"],
-              ["7", "0", "5.1", "=$C$2*EXP(-$C$3*A7)+$C$4", "=(B7-C7)^2"],
-              ["8", "1", "3.4", "=$C$2*EXP(-$C$3*A8)+$C$4", "=(B8-C8)^2"],
-              ["9", "2", "2.2", "=$C$2*EXP(-$C$3*A9)+$C$4", "=(B9-C9)^2"],
-              ["10", "3", "1.5", "=$C$2*EXP(-$C$3*A10)+$C$4", "=(B10-C10)^2"],
-              ["11", "4", "1.0", "=$C$2*EXP(-$C$3*A11)+$C$4", "=(B11-C11)^2"],
-              ["12", "SSE", "", "", "=SUM(D7:D11)"],
+              ["7", "0", "5.1", "=$C$2*EXP(-$C$3*B7)+$C$4", "=(C7-D7)^2"],
+              ["8", "1", "3.4", "=$C$2*EXP(-$C$3*B8)+$C$4", "=(C8-D8)^2"],
+              ["9", "2", "2.2", "=$C$2*EXP(-$C$3*B9)+$C$4", "=(C9-D9)^2"],
+              ["10", "3", "1.5", "=$C$2*EXP(-$C$3*B10)+$C$4", "=(C10-D10)^2"],
+              ["11", "4", "1.0", "=$C$2*EXP(-$C$3*B11)+$C$4", "=(C11-D11)^2"],
+              ["12", "SSE", "", "", "=SUM(E7:E11)"],
             ]}
             highlight={{
               decision: { rows: [2, 3, 4], cols: [2] },
@@ -333,29 +323,29 @@ function NLPExample() {
         </div>
         <div>
           <SolverDialog
-            target="$D$12"
+            target="$E$12"
             sense="Min"
             changing="$C$2:$C$4"
             constraints={[]}
             method="GRG Nonlinear"
             note="GRG handles smooth nonlinear unconstrained problems via reduced gradient. For nonsmooth or discontinuous (e.g. with IF in your formulas), switch to Evolutionary."
           />
-          <ResultBlock
+          <details><summary>Predict the result, then check</summary><ResultBlock
             title="Converged values"
             result={[
-              ["a", "5.123"],
-              ["b", "0.488"],
-              ["c", "0.085"],
-              ["SSE", "0.0027 ★"],
-              ["RMSE", "0.0233"],
+              ["a", "5.042918"],
+              ["b", "0.421542"],
+              ["c", "0.064088"],
+              ["SSE", "0.002147"],
+              ["RMSE", "0.02072"],
             ]}
-          />
+          /></details>
           <Notes
             title="GRG vs Evolutionary"
             body={`GRG = Generalized Reduced Gradient — a smooth-NLP method. Fast, accurate, but only finds LOCAL optima and needs derivatives. Evolutionary works on any problem (non-smooth, discontinuous, with IFs and CHOOSEs) but is slow and stochastic. For curve fitting → GRG. For combinatorial / scheduling → Evolutionary.`}
           />
           <Notes
-            title="Use Multistart for global"
+            title="Try several starting points"
             body={`In the Solver Options → GRG tab, check 'Multistart'. It runs GRG from many random starts and keeps the best. Effectively a basin-hopping search — much more robust on nonconvex problems with multiple local minima.`}
           />
         </div>
@@ -398,7 +388,11 @@ function Spreadsheet({ cells, highlight = {} }) {
                     else if (highlight.objective?.rows.includes(i) && highlight.objective?.cols.includes(j))
                       bg = "#d4edda";
                     else if (highlight.constraints?.rows.includes(i) && highlight.constraints?.cols.includes(j))
-                      bg = "#f8d7da";
+                      bg = "#d4edda";
+                  }
+                  if (!isColHeader && !isRowLabel && !isHighlighted && c!=="") {
+                    if (String(c).startsWith("=")) bg="#d4edda";
+                    else if (Number.isFinite(Number(c))) bg="#dbeafe";
                   }
                   return (
                     <td
@@ -431,11 +425,11 @@ function Spreadsheet({ cells, highlight = {} }) {
         </span>
         <span>
           <span style={{ background: "#d4edda", padding: "2px 8px" }}>green</span>
-          &nbsp;= objective (target cell)
+          &nbsp;= formulas
         </span>
         <span>
-          <span style={{ background: "#f8d7da", padding: "2px 8px" }}>red</span>
-          &nbsp;= constraint LHS
+          <span style={{ background: "#dbeafe", padding: "2px 8px" }}>blue</span>
+          &nbsp;= input data
         </span>
       </div>
     </div>
@@ -621,8 +615,7 @@ function PedagogicalNotes() {
       <ul style={{ margin: 0, paddingLeft: 22, lineHeight: 1.6, fontSize: 14, color: "#3d2f00" }}>
         <li>
           <b>Three blocks per model.</b> Decision variables (highlighted
-          yellow), objective formula (green), and constraint LHS formulas
-          (red). Keeping them visually separated makes the model
+          yellow), numerical data (blue), and formula cells (green). Keeping them visually separated makes the model
           self-documenting and lets students verify the dialog at a
           glance.
         </li>

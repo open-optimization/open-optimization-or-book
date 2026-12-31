@@ -1,3 +1,4 @@
+import {activate} from "./src/activate";
 import React, { useState, useMemo } from "react";
 import { Terminal, RotateCcw, Download, AlertTriangle, ArrowDown } from "lucide-react";
 import { Tex } from "./math.jsx";
@@ -30,7 +31,7 @@ import { Tex } from "./math.jsx";
 // Cols: 0..n-1 decision vars, n..n+m-1 slack vars, last = RHS.
 // ============================================================
 
-// Wood/Labor + Gomory-style cut x1 <= 3 added to (3.6, 0.8) optimum.
+// Wood/Labor + branch bound x1 <= 3 added to (3.6, 0.8) optimum.
 // Original optimal tableau:
 //   z   0  0  4/5  7/5  | 14.8
 //  x1   1  0  3/5 -1/5  |  3.6
@@ -38,9 +39,9 @@ import { Tex } from "./math.jsx";
 // Cut: x1 + s3 = 3. Eliminate x1 -> -3/5 s1 + 1/5 s2 + s3 = -0.6
 const PRESET_AFTER_CUT = {
   key: "after_cut",
-  name: "After adding a cut (Gomory-style)",
+  name: "Branch bound · x₁ ≤ 3",
   blurb:
-    "The wood/labor LP max 3x1 + 5x2 s.t. 2x1+x2<=8, x1+3x2<=6 has optimum (3.6, 0.8) with z* = 14.8. We add the cut x1 <= 3 (the Gomory floor of 3.6). At the previous basis, x1 = 3.6 violates the new cut, so the basis is primal-INFEASIBLE. But it's still dual-feasible — the cut didn't touch the z-row's reduced costs. Dual simplex will repair feasibility in one pivot, ending at (3, 1) with z = 14.",
+    "The wood/labor LP max 3x1 + 5x2 s.t. 2x1+x2<=8, x1+3x2<=6 has optimum (3.6, 0.8) with z* = 14.8. In the left branch we impose x1 ≤ 3. The right branch x1 ≥ 4 retains (4,0). This bound applies only in one child. A valid Gomory cut must preserve every integer feasible point. At the previous basis, x1 = 3.6 violates the new bound, so the basis is primal-INFEASIBLE. But it's still dual-feasible — the bound didn't touch the z-row's reduced costs. Dual simplex will repair feasibility in one pivot, ending at (3, 1) with z = 14.",
   n: 2, m: 3,
   basis: [0, 1, 4],
   T: [
@@ -90,7 +91,7 @@ const PRESET_DIRECT = {
   hint: "Leaving row: s2 (RHS = -4, the most negative). Eligible entering columns: those with NEGATIVE coef in the s2 row — that is, x1 (coef -2) and x2 (coef -1). Dual min-ratio test: z_x1/|coef| = 2/2 = 1, z_x2/|coef| = 3/1 = 3. Min is x1.",
 };
 
-const PRESETS = [PRESET_AFTER_CUT, PRESET_AFTER_RHS, PRESET_DIRECT];
+const PRESETS = [PRESET_AFTER_RHS, PRESET_AFTER_CUT, PRESET_DIRECT];
 
 // ============================================================
 // Tableau helpers — same shape as simplex_tableau_demo
@@ -212,7 +213,7 @@ export default function DualSimplexDemo() {
   const [history, setHistory] = useState([initial]);
   const [stepIdx, setStepIdx] = useState(0);
   const [pivotLog, setPivotLog] = useState([]);
-  const cur = history[stepIdx];
+  const cur = history[stepIdx].m===initial.m ? history[stepIdx] : initial;
   const { T, basis, n, m } = cur;
 
   const [hoverRow, setHoverRow] = useState(null);
@@ -220,7 +221,7 @@ export default function DualSimplexDemo() {
   const [feedback, setFeedback] = useState(null);
   const [lastPivot, setLastPivot] = useState(null);
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     setHistory([initial]);
     setStepIdx(0);
     setHoverRow(null);
@@ -561,7 +562,7 @@ function IntroPanel() {
       <div style={{ marginTop: 10, padding: "10px 12px", background: "#fff8e1", border: "1px solid #f5d68d", borderRadius: 6, fontSize: 13, color: "#3d2f00" }}>
         <b>Bottom line:</b> primal simplex starts at a feasible-but-bad
         BFS and walks UP toward the optimum. Dual simplex starts at an
-        infeasible-but-dual-optimal point and walks DOWN through
+        primal-infeasible, dual-feasible basis and walks DOWN through
         successively-less-optimistic estimates until primal feasibility
         is restored. Both terminate at the same place — strong duality.
       </div>
@@ -671,7 +672,7 @@ function Tableau({ T, basis, n, m, hoverRow, onRowClick, onColumnClick, optimal,
               return (
                 <th
                   key={j}
-                  onClick={() => onColumnClick(j)}
+                  {...activate(() => onColumnClick(j))}
                   style={{
                     ...th,
                     cursor: hoverRow !== null ? "pointer" : "default",
@@ -720,7 +721,7 @@ function Tableau({ T, basis, n, m, hoverRow, onRowClick, onColumnClick, optimal,
             return (
               <tr
                 key={i}
-                onClick={() => onRowClick(i)}
+                {...activate(() => onRowClick(i))}
                 style={{ background: rowBg, cursor: isNeg ? "pointer" : "default" }}
               >
                 <td style={{ ...tdLabel, color: isNeg ? "#c8311c" : "#555" }}>

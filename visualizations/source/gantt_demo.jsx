@@ -44,45 +44,6 @@ const JOBS = [
 ];
 
 // One optimal schedule (makespan = 11). Many equally-optimal alternatives.
-// Tasks indexed by (job, k); start times computed below in EVENTS.
-const SCHEDULE = {
-  // (jobId, k): start
-  "0,0": 0, // J0 task 0 on M0: [0, 3]
-  "0,1": 3, // J0 task 1 on M1: [3, 5]
-  "0,2": 5, // J0 task 2 on M2: [5, 7]
-  "1,0": 3, // J1 task 0 on M0: [3, 5]
-  "1,1": 7, // J1 task 1 on M2: [7, 8]
-  "1,2": 7, // J1 task 2 on M1: [7, 11]   (waits for J0's M1 task to finish)
-  "2,0": 0, // J2 task 0 on M1: [0, 4]   (uses M1 first)
-  "2,1": 8, // J2 task 1 on M2: [8, 11]
-};
-
-// Wait — J2's task 0 on M1 [0,4] conflicts with J0's task 1 on M1 [3,5]: overlap.
-// Let me recompute manually a feasible schedule of makespan ≤ 11.
-//
-// Actually let me hand-construct a clean schedule. The instance:
-//   J0 = [(M0,3), (M1,2), (M2,2)]
-//   J1 = [(M0,2), (M2,1), (M1,4)]
-//   J2 = [(M1,4), (M2,3)]
-//
-// One known-optimal schedule with makespan 11:
-//   M0:  J0[0]=[0,3], J1[0]=[3,5]
-//   M1:  J2[0]=[0,4], J0[1]=[4,6], J1[2]=[7,11]
-//   M2:  J0[2]=[6,8], J1[1]=[5,6] (oh wait, J1[1] follows J1[0] which ends 5)
-//
-// Let me try again with cleaner placements:
-//   M0:  J0[0] [0,3], J1[0] [3,5]
-//   M1:  J2[0] [0,4], J0[1] [4,6], J1[2] [6,10]
-//   M2:  J1[1] [5,6], J0[2] [6,8], J2[1] [8,11]
-// Checks:
-//   J0 chain: M0[0,3] → M1[4,6] (gap of 1) → M2[6,8]. OK; J0 done at 8.
-//   J1 chain: M0[3,5] → M2[5,6] → M1[6,10]. OK; J1 done at 10.
-//   J2 chain: M1[0,4] → M2[8,11]. OK; J2 done at 11.
-//   M0 disjoint: [0,3], [3,5] — touching, OK.
-//   M1 disjoint: [0,4], [4,6], [6,10] — touching, OK.
-//   M2 disjoint: [5,6], [6,8], [8,11] — touching, OK.
-// Makespan = 11 ✓
-
 const SCHEDULE_FIXED = {
   "0,0": { start: 0, dur: 3, machine: 0 },
   "0,1": { start: 4, dur: 2, machine: 1 },
@@ -290,8 +251,7 @@ export default function GanttDemo() {
         Job-Shop Gantt Chart (CP-SAT)
       </h1>
       <p style={{ color: "#666", marginBottom: 18, maxWidth: 880 }}>
-        The numerical answer from the CP-SAT job-shop demo turned into a
-        picture. Three jobs, three machines, eight tasks total, makespan
+        One optimal schedule. CP-SAT may return another schedule with the same makespan. Three jobs, three machines, eight tasks total, makespan
         eleven. Hover any block to see the precedence chain it belongs to;
         switch views to see the schedule organized by machine vs by job.
       </p>
@@ -868,9 +828,7 @@ function CriticalChain() {
         But machine-disjunction conflicts force waiting time. The chain
         J2.0 (M1, [0,4]) → J0.1 (M1, [4,6]) → J1.2 (M1, [6,10])
         keeps M1 busy for 10 units, and J2.1 (M2, [8,11]) extends total
-        time to 11. CP-SAT proves no schedule is shorter by enumerating
-        possible orderings on each machine and propagating the
-        no-overlap edge-finding rules.
+        time to 11. The OPTIMAL status means the solver also proved that no shorter schedule exists.
       </div>
     </div>
   );
@@ -990,10 +948,7 @@ function PedagogicalNotes() {
           + NoOverlap) doesn't change.
         </li>
         <li>
-          <b>Big instances.</b> This 8-task toy solves in 14 ms. Real
-          job-shop benchmarks (Demirkol's 50×20 instances, 1000+ tasks)
-          are open problems — CP-SAT is currently the world record holder
-          on most.
+          <b>Big instances.</b> With many more jobs, try a time limit and compare the best schedule found with the solver’s lower bound.
         </li>
       </ul>
     </div>
