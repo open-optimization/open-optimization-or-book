@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>ISE 2404 · 13 · Finding a first basis</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1c1e22;font-family:"Public Sans","Avenir Next","Segoe UI",system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#deck{width:1280px;height:720px;background:#fdfcfa;position:relative;flex:none;transform-origin:center center;box-shadow:0 10px 40px rgba(0,0,0,.5);border-radius:6px;overflow:hidden}
+.slide{position:absolute;inset:0;display:none;flex-direction:column;padding:40px 64px 38px;font-size:22px;color:#26282e;line-height:1.42}
+.slide.active{display:flex;animation:slidein .5s cubic-bezier(.16,.8,.3,1)}
+.slide h1{font-size:48px;color:#861F41;margin:0}
+.slide h2{font-size:31px;color:#861F41;margin:0 0 14px;padding-bottom:7px;border-bottom:3px solid #E5751F}
+.slide ul{margin:6px 0}
+.slide li{margin:6px 0}
+.frag{opacity:0;transform:translateY(10px);transition:opacity .35s,transform .35s}
+.frag.on{opacity:1;transform:none}
+.cols{display:flex;gap:34px;align-items:flex-start}
+.col{flex:1;min-width:0}
+.box{border-left:5px solid #861F41;background:#f4eef0;padding:9px 15px;border-radius:0 8px 8px 0;margin:9px 0}
+.box.orange{border-color:#E5751F;background:#fdf3ea}
+.box.blue{border-color:#33658a;background:#eef3f7}
+.small{font-size:18px}.tiny{font-size:15px}
+.center{text-align:center}
+table.nice{border-collapse:collapse;margin:8px auto;font-size:18px}
+table.nice th,table.nice td{border-bottom:1px solid #ccc;padding:4px 12px;text-align:center}
+table.nice th{background:#861F41;color:#fff}
+#progress{position:absolute;top:0;left:0;height:5px;background:#E5751F;width:0;z-index:50;transition:width .2s}
+#counter{position:absolute;bottom:10px;right:16px;font-size:14px;color:#757575;cursor:pointer;z-index:50}
+#brand{position:absolute;bottom:10px;left:16px;font-size:13px;color:#b9b2a9;z-index:50}
+#toc{position:fixed;top:0;left:0;bottom:0;width:380px;background:#26282e;color:#eee;transform:translateX(-100%);transition:.25s;z-index:400;overflow-y:auto;padding:18px}
+#toc.open{transform:none}
+#toc h3{margin:4px 0 10px;color:#E5751F}
+#toc ul{list-style:none;margin:0;padding:0}
+#toc li{padding:6px 10px;cursor:pointer;border-radius:6px;font-size:14.5px}
+#toc li:hover{background:#3a3d45}
+#ink{position:fixed;inset:0;z-index:300;pointer-events:none}
+#pentools{position:fixed;top:12px;right:14px;z-index:500;display:none;gap:8px;background:#26282e;padding:8px 10px;border-radius:10px;align-items:center}
+#pentools button{width:32px;height:32px;border:none;border-radius:50%;cursor:pointer;font-size:13px}
+#pentools .pcol{border:2px solid #fff}
+.widget{background:#fff;border:1px solid #ddd;border-radius:10px;padding:13px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+button.btn{background:#861F41;color:#fff;border:none;border-radius:7px;padding:6px 13px;font-size:15px;cursor:pointer}
+button.btn:hover{background:#a33257}
+button.btn.sec{background:#e8e2da;color:#333}
+.kbd{display:inline-block;border:1px solid #bbb;border-bottom-width:2px;border-radius:5px;padding:0 7px;font-family:monospace;background:#f4f4f4;font-size:15px}
+input[type=range]{accent-color:#E5751F}
+input[type=number]{width:58px;font-size:15px;padding:2px}
+select{font-size:15px}
+.readout{font-family:monospace;font-size:18px}
+.good{color:#1a7d3c;font-weight:600}.bad{color:#b3261e;font-weight:600}.mid{color:#b25a12;font-weight:600}
+.derive .step{display:none;margin:2px 0}
+.derive .step.shown{display:block}
+.derive .dctl{display:flex;align-items:center;gap:12px;margin-top:6px}
+.derive .dots{display:flex;gap:6px}
+.derive .dot{width:11px;height:11px;border-radius:50%;background:#d5cdc4;cursor:pointer}
+.derive .dot.here{background:#E5751F}
+.derive .dnote{margin-top:7px;font-size:17.5px;color:#5a4634;background:#fdf3ea;border-left:4px solid #E5751F;padding:7px 12px;border-radius:0 6px 6px 0;min-height:46px}
+.crow{display:flex;align-items:center;gap:5px;margin:3px 0;font-size:15px}
+.vtab{font-size:14px;border-collapse:collapse;width:100%}
+.vtab td,.vtab th{padding:2px 7px;border-bottom:1px solid #eee;text-align:center}
+.vtab tr.opt{background:#e7f4ea;font-weight:700}
+
+/* ===== polish pass ===== */
+@keyframes slidein{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+.slide h1,.slide h2{font-family:"Fraunces",Georgia,serif}
+.slide h1{letter-spacing:-.5px}
+.kicker{font-size:14px;letter-spacing:3px;color:#E5751F;font-weight:700;text-transform:uppercase;margin-bottom:4px}
+.slide.title{justify-content:center;align-items:center;text-align:center;background:radial-gradient(1100px 620px at 78% 112%,#f6e3d0 0%,#fdfcfa 58%)}
+.title-art{position:absolute;right:-30px;bottom:-34px;width:500px;pointer-events:none}
+#help{position:fixed;inset:0;background:rgba(20,22,26,.82);z-index:600;display:none;align-items:center;justify-content:center;cursor:pointer}
+#help.open{display:flex}
+#help .card{background:#fdfcfa;border-radius:14px;padding:26px 36px;max-width:580px;font-size:17px;line-height:2.1;box-shadow:0 18px 60px rgba(0,0,0,.5)}
+#help h3{margin:0 0 8px;color:#861F41;font-family:"Fraunces",Georgia,serif}
+.chip{display:inline-block;background:#f4eef0;color:#861F41;border-radius:20px;padding:1px 12px;font-size:14px;font-weight:600;margin-right:6px}
+iframe.embed{border:none;border-radius:10px;background:#fff}
+.widget{transition:box-shadow .25s}
+.widget:hover{box-shadow:0 4px 16px rgba(0,0,0,.1)}
+#counter{background:#f1ece6;border-radius:14px;padding:2px 12px;color:#7a736b}
+
+/* ===== handout / laser / checkpoint ===== */
+body.handout{overflow:auto}
+body.handout #stage{position:static;display:block;height:auto}
+body.handout #deck{transform:none!important;margin:24px auto;height:auto;box-shadow:none}
+body.handout .slide{position:relative;display:flex;inset:auto;width:1280px;height:720px;animation:none;border-bottom:3px solid #e5ded6;overflow:hidden}
+body.handout #progress,body.handout #counter,body.handout #brand{display:none}
+body.handout .frag{opacity:1;transform:none}
+#laser{position:fixed;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#ff4040 0%,rgba(255,64,64,.4) 55%,transparent 72%);box-shadow:0 0 14px 5px rgba(255,64,64,.55);pointer-events:none;z-index:700;display:none;transform:translate(-50%,-50%)}
+#cp{position:fixed;inset:0;background:transparent;z-index:620;display:none;pointer-events:none}
+#cp.open{display:block}
+#cp .cpcard{position:absolute;left:18px;bottom:18px;pointer-events:auto;background:#fdfcfa;border-radius:16px;padding:18px 24px;max-width:560px;min-width:420px;box-shadow:0 18px 60px rgba(0,0,0,.5);border:1.5px solid #d8cfc4}
+#cp .cpcard .kicker{cursor:move;user-select:none;-webkit-user-select:none}
+#cpQ{font-size:23px;margin:6px 0 14px;line-height:1.45}
+#cpOpts{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+#cpOpts button{text-align:left;font-size:18px;padding:9px 14px}
+#cpFb{min-height:52px;font-size:17px;margin-bottom:8px}
+@media print{
+  @page{size:1280px 720px;margin:0}
+  html,body{background:#fff!important;overflow:visible;height:auto}
+  #stage{position:static;display:block;height:auto}
+  #deck{transform:none!important;box-shadow:none;height:auto;border-radius:0}
+  .slide{position:relative;display:flex!important;inset:auto;width:1280px;height:718px;page-break-after:always;break-after:page;animation:none;border:none;overflow:hidden}
+  .frag{opacity:1!important;transform:none!important}
+  #toc,#ink,#pentools,#help,#progress,#counter,#brand,#laser,#cp,#touchbar,#handoutbar,.printskip{display:none!important}
+}
+#mxGrid{display:grid;grid-template-columns:repeat(4,72px);gap:7px;justify-content:center}
+#mxGrid .mxc{height:56px;display:flex;align-items:center;justify-content:center;font-family:monospace;font-size:19px;background:#f6f3ef;border:2px solid #ddd;border-radius:9px;cursor:pointer;transition:.15s}
+#mxGrid .mxc.rowhl{background:#f4dee6;border-color:#861F41}
+#mxGrid .mxc.colhl{background:#dfe9f1;border-color:#33658a}
+#mxGrid .mxc.pick{background:#E5751F;color:#fff;border-color:#b25a12;font-weight:700}
+#ink{touch-action:pinch-zoom;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.penmode,body.penmode *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+body.handout #ink{display:none}
+#touchbar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:520;display:none;gap:10px;background:rgba(38,40,46,.88);padding:9px 13px;border-radius:16px}
+#touchbar button{width:48px;height:48px;border:none;border-radius:11px;font-size:21px;background:#3a3d45;color:#fff}
+#touchbar button.on{background:#E5751F}
+canvas.inkprint{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:40}
+.slide.whiteboard{background:repeating-linear-gradient(to bottom,#fdfcfa 0 44px,#ebe7e1 44px 45px);padding:20px 40px}
+.wbhead{display:flex;justify-content:space-between;align-items:center}
+body.handout .printskip{display:none!important}
+#pentools button.on,#touchbar button.on{outline:3px solid #E5751F}
+/* guided proof workshop */
+.gproof{display:flex;flex-direction:column}
+.gphead{display:flex;gap:10px;margin-bottom:8px}
+.gpbox{flex:1;background:#f6f3ef;border-radius:8px;padding:5px 12px;font-size:14px}
+.gpbox b{color:#861F41;font-size:12.5px;letter-spacing:1.5px;text-transform:uppercase}
+.gpassume,.gpshow{font-size:15.5px;min-height:22px}
+.gpsteps{overflow-y:auto;flex:1;min-height:100px;max-height:270px}
+.gpstep{border-left:4px solid #d5cdc4;padding:3px 12px;margin:5px 0;font-size:17px;opacity:.7}
+.gpstep.latest{border-color:#E5751F;opacity:1;background:#fdf8f2;border-radius:0 8px 8px 0}
+.gpq{font-size:17px;font-weight:600;color:#861F41;margin:6px 0}
+.gpopts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.gpopts button{text-align:left}
+.gpctl{display:flex;align-items:center;gap:12px;margin-top:6px}
+.gpnote{margin-top:6px;font-size:15.5px;color:#5a4634;background:#fdf3ea;border-left:4px solid #E5751F;padding:6px 12px;border-radius:0 6px 6px 0;min-height:40px}
+#handoutbar{display:none;position:fixed;top:12px;right:14px;z-index:530;gap:10px}
+body.handout #handoutbar{display:flex}
+/* ===== accessibility (additive) ===== */
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid #33658a;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.kicker{color:#a4520e}
+.slide{padding:34px 60px 70px;font-size:25px}.slide h2{font-size:39px;margin-bottom:20px}.kicker{font-size:16px;letter-spacing:2px;color:#9d4610}.lead{font-size:30px;line-height:1.4}.question{font-size:34px;line-height:1.3;font-weight:600;color:#721837;margin:22px 0}
+.pad{flex:1;background:radial-gradient(#d8d3cd 1px,transparent 1px) 0 0/24px 24px;margin-top:15px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:30px;flex:1}.slot{border-top:2px solid #cfc0b9;margin-top:22px;padding-top:12px;color:#08686e;font-size:19px;font-weight:bold}
+.row{display:flex;align-items:center;gap:16px}#drag{accent-color:#861f41}#figure svg{display:block;height:340px;margin:auto}#readout{color:#861f41;font-size:21px}.widget{padding:10px 24px;background:#fff}.widget output{min-width:60px}
+#touchbar{bottom:6px;padding:5px 8px;gap:5px;max-width:100vw}#touchbar button{width:clamp(25px,6vw,41px);height:38px;font-size:17px;cursor:pointer}.slide .small{font-size:20px}
+body.handout #touchbar,body.handout #pentools,body.handout .printskip{display:none!important}
+@media print{#touchbar,.slide.printskip{display:none!important}body.handout #deck{margin:0!important}body.handout .slide{height:719px;border:0}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.slide{font-size:29px;line-height:1.4;padding:42px 66px 78px}
+.slide h2,.opening h1{font-family:Fraunces,Georgia,serif;font-weight:bold;letter-spacing:-.025em}
+.slide h2{font-size:45px;padding-bottom:12px}
+.slide p{margin:14px 0}
+.slide .ask{margin-top:auto;font-weight:650;color:#861f41;font-size:28px}
+.math{font-size:33px;color:#075f64}
+mjx-container[display="true"]{margin:.62em 0!important}
+.model2404{font-size:30px;margin:auto}
+.opening{background:#351827;color:white;justify-content:center}
+.opening img{position:absolute;top:0;right:0;height:100%;width:57%;object-fit:cover;object-position:54%}
+.opening h1{font-size:55px;color:white;line-height:1.03;margin:38px 0 20px}
+.opening p{width:420px;font-size:27px}
+.opening .kicker,.opening small{color:#ffbf85}
+.opening small{margin-top:30px;font-size:19px}
+#brand,#counter{border:none;color:#653146;background:#f3e9eb;cursor:pointer;padding:4px 11px;border-radius:6px;font:600 15px system-ui;bottom:13px}
+
+
+
+
+.shop,.graph{display:grid;align-items:center;gap:46px;background:transparent;padding:8px 0;border:0;box-shadow:none}
+.shop{grid-template-columns:1fr 1.1fr;margin:auto 0}
+.graph{grid-template-columns:568px 1fr;font-size:25px}
+.shop input,.graph input{display:block;width:100%;margin:14px 0 26px;accent-color:#861f41;cursor:pointer}
+.shop output{float:right;color:#861f41;font-weight:bold}
+.shop button,.graph button,#dismiss{font:600 20px system-ui;border:none;background:#861f41;color:white;padding:10px 18px;border-radius:6px;cursor:pointer}
+.shop button:disabled{opacity:.5;cursor:default}
+#reset,#again{background:#f1e3e8;color:#721934}
+#resources{font-size:23px}
+#resources b{float:right}
+#resources div{margin-bottom:10px}
+#resources span{display:block;height:9px;background:#e2e6e5;margin:7px 0 14px}
+#resources i{display:block;height:100%}
+#mixout{min-height:126px;font-size:24px}
+#plot{width:100%;height:468px}
+.book{font-size:19px;color:#075f64;width:max-content}
+body.handout .opening small{display:none}
+@media print{.opening small{display:none!important}}
+.slide .widget.graph{box-shadow:none}
+#mixout{min-height:114px}
+.graph p{margin-top:0}
+#plot text{font-weight:500}
+#plot text.hint{font-weight:700}
+
+
+.slide .case{font-size:26px}
+.case th,.case td{padding:10px 24px;text-align:right;border-bottom:1px solid #dfd6cd;font-variant-numeric:tabular-nums}
+.case th:first-child,.case td:first-child{text-align:left}
+.case th{color:#861f41}
+.case{border-collapse:collapse;margin:16px auto;width:100%}
+.case .focus{background:#e4f2ef;color:#075f64}
+.slide .recipe{font-size:27px;display:grid;grid-template-columns:40% 55%;gap:5%;margin-top:24px;background:transparent;border:none;box-shadow:none;padding:0}
+.recipe input{width:100%;accent-color:#861f41;display:block;margin:8px 0 17px}
+.recipe label{display:block}
+.recipe output{float:right;color:#075f64;font-weight:bold}
+.recipe button{background:#861f41;color:white;padding:9px 15px;font:600 19px system-ui;border-radius:6px;border:none;cursor:pointer}
+.recipe button+button{background:#f1e3e8;color:#76163a}
+.recipe .case{margin:0 0 14px}
+.recipe td,.recipe th{padding:9px 15px}
+.recipe strong{display:block;margin-top:14px}
+.formula{font-size:29px;color:#075f64}
+.slide .smaller{font-size:25px}
+@media print{.recipe button,.graph button,.shop button{visibility:hidden}}
+.kicker a{font-size:16px;letter-spacing:.4px;color:#08686e}.opening .kicker a{color:#ffc387}
+.slide h2{font-size:42px}.slide .ask{font-size:27px}
+.slide .widget{box-shadow:none;border:none;background:transparent;padding:0}
+.build{font-size:25px;display:grid;grid-template-columns:55% 45%;margin-top:8px}
+.build>div{padding:17px 15px;border-bottom:1px solid #ded6cf}
+.build>div:nth-child(even){color:#075f64;font-size:28px}
+.build>div:has(+.frag:not(.on)):first-child,.build>.on+div:has(+.frag:not(.on)){background:#f9e9d8;color:#802144;font-weight:bold}
+.vote{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:26px 0}
+.vote button{font:26px system-ui;text-align:left;border:1px solid #b8a9a7;background:#fff;padding:22px 13px;color:#132f43;cursor:pointer}
+.vote b{color:#861f41;padding:0 17px}.vote button[aria-pressed=true]{background:#ffe9de}
+.response{color:#7f1f40;font-size:26px;font-weight:600}
+.artside{display:grid;grid-template-columns:450px 1fr;gap:48px;align-items:center}.artside img{width:450px}.artside p{font-size:27px;margin:0 0 25px}
+.explorer{display:grid;grid-template-columns:568px 1fr;gap:38px;font-size:21px}
+.explorer #plot{touch-action:none;cursor:crosshair;display:block;height:453px}
+.explorer #mixout{min-height:0;font-weight:700;font-size:25px;margin:18px 0}
+.inputs,.limits>div{display:flex;align-items:center;justify-content:space-between}
+.explorer input[type=number]{width:88px;font-size:21px;border:1px solid #baada9;padding:5px;color:inherit}
+.explorer input[type=checkbox]{accent-color:#861f41;width:20px;height:20px}
+.explorer button,.rota select{font:600 20px system-ui;padding:10px 16px;border:1px solid #ddd;cursor:pointer}
+.explorer #best{background:#861f41;color:white}
+.limits{margin:17px 0}.limits>div{padding:7px 4px}.limits label{flex:1}.limits span{margin-right:12px}.limits .over{color:#ad2031;background:#ffece6;font-weight:bold}
+#days{display:flex;gap:6px;margin-top:23px}#days div{flex:1;text-align:center;background:#eeeae7;padding:20px 4px;font-size:24px}#days .work{background:#075f64;color:white}
+.rota{margin:22px 0}.rota select{margin-left:12px}
+#tools{position:absolute;bottom:13px;left:260px;z-index:54;border:0;background:#f3e9eb;padding:4px 11px;color:#653146;font:600 15px system-ui;cursor:pointer;border-radius:6px}
+.handout #tools,.handout .response{display:none}
+.handout .vote button[aria-pressed]{background:white!important}
+.handout .build>div{background:none!important}
+.handout [data-extra]{display:none!important}
+#toc{overflow:auto;max-height:90vh}
+@media print{#tools,.explorer button{display:none!important}}
+.handout [data-inkkey="hoodie-check"] .frag,.handout [data-inkkey="blend-model"] .frag{visibility:hidden}
+.handout [data-inkkey="hoodie-check"] .formula,.handout [data-inkkey="blend-model"] .formula{visibility:visible;color:transparent;background:repeating-linear-gradient(transparent 0 49px,#aaa 49px 50px)}
+.handout [data-inkkey="hoodie-check"] .formula>*,.handout [data-inkkey="blend-model"] .formula>*{visibility:hidden}
+.handout .opening small{display:none}
+#touchbar{bottom:6px}
+.saleslab{display:grid;grid-template-columns:42% 1fr;gap:55px;align-items:center;margin:14px 0}
+.saleslab input{display:block;width:100%;accent-color:#861f41;margin-top:15px}
+.saleslab output{color:#861f41;font-weight:bold}
+#receipt{font-size:25px;line-height:1.6;font-variant-numeric:tabular-nums}
+#receipt strong{color:#075f64}
+[data-inkkey="sales"] .formula{font-size:31px}
+.limits label{font-size:19px}
+</style>
+<style>
+#tools{left:145px}.opening h1{max-width:454px;font-size:53px}.opening p{font-size:25px}.opening a{color:#ffbe8a}.slide h2{font-size:40px}
+.slide .bodycopy{font-size:31px;line-height:1.42;margin:18px 0}.slide .panel{border-left:6px solid #d7742b;background:#fcf3e9;padding:19px 28px;font-size:30px;margin:15px 0}
+.panel mjx-container[display=true]{margin:10px 0!important}.vote{grid-template-columns:1fr;margin:15px 0}.vote button{padding:14px;font-size:25px}
+.slide pre.panel{font:26px/1.4 Menlo,monospace}.slide table.gridcase{font-size:24px;width:100%;border-collapse:collapse;margin:18px 0}
+.gridcase td,.gridcase th{text-align:center;padding:8px;border-bottom:2px solid #c2d1cc;height:49px}.gridcase th{background:#163946;color:white}.gridcase td:first-child{background:#f9efe5}
+.slide .widget input[type=range]{width:98%;display:block;accent-color:#861f41;height:34px}.slide .widget output{font-weight:bold;color:#861f41}
+.slide .ask{font-size:26px}.slide .figure{width:600px;height:313px;margin:auto}.figure svg{height:100%;width:100%}
+.handout .vote button[aria-pressed=true]{background:white!important}
+.slide .side{display:grid;grid-template-columns:1fr 1fr;gap:32px}.slide .side img{width:100%;height:355px;object-fit:cover;border-radius:10px}
+.entry{height:30px;font:22px system-ui;width:100%;min-width:58px;border:none;border-bottom:1px dashed #829794;color:#163946;background:transparent}.entry:focus{outline:2px solid #861f41}
+.record{border:1px solid #861f41;color:#861f41;background:white;font:20px system-ui;cursor:pointer;padding:3px 8px;border-radius:4px}
+.handout .record{font-size:18px;color:#314242;border:0;background:transparent}
+.slide:has(.record) .ask{font-size:23px}.slide:has(.record) .bodycopy{font-size:27px;margin:8px 0}
+.slide .gridcase td:first-child{min-width:130px}.slide .gridcase td{padding:6px 10px}
+</style></head>
+<body>
+<div id="stage"><div id="deck">
+<div id="progress"></div>
+<button id="tools" aria-expanded="false">Tools (T)</button><button id="brand" title="Show controls">? &nbsp; Controls</button><div id="counter"></div><section class="slide opening" data-inkkey="public13-1"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 01 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h1>Finding a first basis</h1><img src="assets/bakery.jpg" alt=""><p>A contract requires at least three units. Line X can supply only two. How can simplex start when zero violates the contract?</p><small>Press → to begin &nbsp; · &nbsp; M for menu</small></section><section class="slide " data-inkkey="public13-2"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 02 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Meet a minimum order</h2><p class="bodycopy">Line X costs $2 per unit and supplies at most two. Line Y costs $1 and has no upper limit. Together they must supply at least three units.</p><div class="pad"></div><div class="ask">Can a slack variable alone make zero production a feasible start?</div></section><section class="slide " data-inkkey="public13-3"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 03 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Finding a feasible start</h2><p class="bodycopy">A surplus measures excess above a minimum. A temporary artificial variable can supply a starting column. Phase I minimizes the sum of these temporary quantities.</p><div class="panel">\[w=\sum_i a_i,\qquad a_i\ge0\]</div></section><section class="slide " data-inkkey="public13-4"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 04 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Set up the case</h2><p class="bodycopy">Track production, excess, unused capacity and temporary shortage separately. Start at zero production, then try increasing Y. In Phase I try increasing Y first.</p><div class="pad"></div><div class="ask">Use a temporary variable to find a feasible basis or prove none exists.</div></section><section class="slide " data-inkkey="public13-16"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 05 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Compare three trials</h2><table class="gridcase"><tr><th>Scenario</th><th>Units from X</th><th>Minimum artificial value</th><th>Original feasible</th></tr><tr><td>0</td><td></td><td></td><td></td></tr><tr><td>3</td><td></td><td></td><td></td></tr><tr><td>6</td><td></td><td></td><td></td></tr></table><div class="pad"></div><div class="ask">Required units with Y unavailable · Check which trials are admissible.</div></section><section class="slide " data-inkkey="public13-5"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 06 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>What sign belongs on excess s in the equality?</h2><div class="widget vote"><button aria-pressed="false"><b>A</b>Positive</button><button aria-pressed="false"><b>B</b>Either</button><button aria-pressed="false"><b>C</b>Negative</button></div><div class="ask">Choose a response and explain your reasoning to a partner.</div></section><section class="slide " data-inkkey="public13-6"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 07 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Apply the method</h2><p class="bodycopy">Determine whether the temporary columns can be removed. Restore the actual cost only after establishing feasibility. Repeat with Y unavailable.</p><div class="pad"></div><div class="ask">Show your calculation and label the quantities you use.</div></section><section class="slide " data-inkkey="public13-7"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 08 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Plan an experiment</h2><p class="bodycopy">Which contracts can X satisfy alone?</p><div class="panel">Required units with Y unavailable &nbsp; · &nbsp; 0 to 6</div><div class="pad"></div><div class="ask">Select a baseline and two alternatives. Predict the change before calculating.</div></section><section class="slide " data-inkkey="public13-8"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 09 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>The two objectives</h2><p class="bodycopy">The first objective measures how far the auxiliary plan relies on artificial variables. The second uses the original costs. Keep separate copies of both rows.</p><div class="panel">\[w=\mathbf{1}^Ta,\qquad z=c^Tx\]</div></section><section class="slide " data-inkkey="public13-9"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 10 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Check your understanding</h2><p class="bodycopy">What must be checked if an artificial variable is basic with value zero?</p><div class="pad"></div><div class="ask">Use a temporary variable to find a feasible basis or prove none exists.</div></section><section class="slide " data-inkkey="public13-10"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 11 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>What does zero Phase I cost establish?</h2><div class="widget vote"><button aria-pressed="false"><b>A</b>Feasibility</button><button aria-pressed="false"><b>B</b>Uniqueness</button><button aria-pressed="false"><b>C</b>Minimum production cost</button></div><div class="ask">Choose a response and explain your reasoning to a partner.</div></section><section class="slide " data-inkkey="public13-11"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 12 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Raise the contract</h2><p class="bodycopy">Require five units. X still supplies at most two and Y at most two. Find the best Phase I value.</p><div class="pad"></div><div class="ask">Write down a candidate plan or argument and the conditions it must satisfy.</div></section><section class="slide " data-inkkey="public13-12"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 13 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Compare your approaches</h2><p class="bodycopy">If X costs one and Y costs two, what happens in Phase II?</p><div class="pad"></div><div class="ask">Which assumption changed? Justify your conclusion with a calculation or a counterexample.</div></section><section class="slide " data-inkkey="public13-13"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 14 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Test a prediction</h2><p class="bodycopy">Which contracts can X satisfy alone?</p><div class="widget"><label>Required units with Y unavailable &nbsp; <output></output><input type="range" min="0" max="6" step="1" value="3"></label></div><table class="gridcase"><tr><th>Trial</th><th>Units from X</th><th>Minimum artificial value</th><th>Original feasible</th></tr><tr><td>1</td><td></td><td></td><td></td></tr><tr><td>2</td><td></td><td></td><td></td></tr><tr><td>3</td><td></td><td></td><td></td></tr></table><div class="ask">Move the slider, choose a row to record its value, then fill in your calculations.</div></section><section class="slide " data-inkkey="public13-14"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 15 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Track the artificial column</h2><p class="bodycopy">Identify the artificial variable. Which test allows the model to switch objectives?</p><div class="pad"></div><div class="ask">Record your observations and explain how they relate to the model.</div></section><section class="slide " data-inkkey="public13-15"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 16 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>What if the minimum artificial sum is positive?</h2><div class="widget vote"><button aria-pressed="false"><b>A</b>A tie</button><button aria-pressed="false"><b>B</b>Original infeasibility</button><button aria-pressed="false"><b>C</b>Unbounded profit</button></div><div class="ask">Choose a response and explain your reasoning to a partner.</div></section><section class="slide " data-inkkey="public13-17"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 17 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>A shortfall that cannot be pivoted away</h2><p class="bodycopy">Two lines can supply up to two and three units. A contract calls for six. A manager thinks the Phase I routine stopped one pivot too early.</p><div class="pad"></div><div class="ask">Find a lower bound on the sum of artificial variables and exhibit a solution reaching it.</div></section><section class="slide " data-inkkey="public13-18"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 18 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Build the calculation</h2><p class="bodycopy">Find a lower bound on the sum of artificial variables and exhibit a solution reaching it.</p><table class="gridcase"><tr><th>Quantity</th><th>Expression</th><th>Units</th></tr><tr><td>1</td><td></td><td></td></tr><tr><td>2</td><td></td><td></td></tr><tr><td>3</td><td></td><td></td></tr></table><div class="pad"></div><div class="ask">Choose your notation. State any assumptions needed before calculating.</div></section><section class="slide " data-inkkey="public13-19"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 19 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Minimum shortage</h2><table class="gridcase"><tr><th>Case</th><th>Result</th><th>Calculation</th></tr><tr><td>Neither line running</td><td></td><td></td></tr><tr><td>Only X at capacity</td><td></td><td></td></tr><tr><td>Both at capacity</td><td></td><td></td></tr></table><div class="pad"></div><div class="ask">Check the units and compare your results with a partner.</div></section><section class="slide " data-inkkey="public13-20"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 20 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Review the claim</h2><div class="panel">“An artificial variable in the basis always proves infeasibility.”</div><div class="pad"></div><div class="ask">Defend or correct the claim with a calculation or counterexample.</div></section><section class="slide " data-inkkey="public13-21"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 21 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Write a recommendation</h2><p class="bodycopy">Find a lower bound on the sum of artificial variables and exhibit a solution reaching it.</p><div class="pad"></div><div class="ask">Separate the supporting evidence from the decision. Explain why a competing proposal could fail.</div></section><section class="slide " data-inkkey="public13-22"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 22 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Change one assumption</h2><p class="bodycopy">Reduce the contract to five. What should Phase I report?</p><div class="pad"></div><div class="ask">Which part of the previous reasoning still applies?</div></section><section class="slide " data-inkkey="public13-24"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 23 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Workshop reflection</h2><p class="bodycopy">Compare the two cases from this lecture. Identify one feature that transfers and one change that requires a different calculation.</p><div class="pad"></div><div class="ask">Refer to a specific constraint, input or decision from each case.</div></section><section class="slide " data-inkkey="public13-23"><div class="kicker">ISE 2404 &nbsp; / &nbsp; Lecture 13 &nbsp; / &nbsp; 24 &nbsp; <a href="../Intro-Math-Programming/baseText/book/book1-main.pdf?v=49a91f2#page=202" target="_blank" rel="noopener">Book p. 179 ↗</a></div><h2>Exit question</h2><p class="bodycopy">Why can we discard the artificial variable after the pivot?</p><div class="pad"></div><div class="ask">Give your reasoning in your own words.</div></section><section class="slide whiteboard printskip" data-toc="Whiteboard" data-inkkey="wb1"><div class="kicker">ISE 2404 / Whiteboard</div><div class="pad"></div></section>
+</div></div>
+
+<div id="toc"><h3>Slides</h3><ul></ul></div>
+<canvas id="ink"></canvas>
+<div id="help" onclick="this.classList.remove('open')"><div class="card">
+  <h3>Keyboard controls</h3>
+  <b>&rarr; / Space</b> &mdash; next reveal or slide (touch: tap the <b>right edge</b>; left edge goes back)<br>
+  <b>&larr;</b> &mdash; back &nbsp;&middot;&nbsp; <b>Home / End</b> &mdash; first / last slide<br>
+  <b>F</b> &mdash; fullscreen &nbsp;&middot;&nbsp; <b>M</b> &mdash; slide menu / jump<br>
+  <b>P</b> &mdash; pen &nbsp;&middot;&nbsp; <b>E</b> &mdash; eraser (press again for precision mode &#9986;) &nbsp;&middot;&nbsp; <b>C</b> &mdash; clear slide<br>
+
+  <b>H</b> &mdash; handout view (then Ctrl/Cmd+P &rarr; PDF) &nbsp;&middot;&nbsp; <b>L</b> &mdash; laser pointer<br>  <b>W</b> &mdash; blank whiteboard pages, and back (pen auto-on)<br>
+
+  <b>?</b> &mdash; toggle this help &nbsp;&middot;&nbsp; <b>Esc</b> &mdash; close overlays<br>
+  <span style="font-size:14px;color:#6d6d6d">iPad / touch: an on-screen toolbar appears (pen, clear, arrows, handout, help). Annotations save automatically per slide and are included when you print / save a PDF. Pen toolbar: &darr; exports an annotations backup file, &uarr; re-imports one (works across devices), &empty; erases everything.</span>
+</div></div>
+<div id="handoutbar">
+  <button class="btn" id="hbPrint">&#128190; Save / Print PDF</button>
+  <button class="btn sec" id="hbExit">Exit handout</button>
+</div>
+<div id="pentools">
+  <button class="pcol" data-c="#c8102e" style="background:#c8102e"></button>
+  <button class="pcol" data-c="#1d4f91" style="background:#1d4f91"></button>
+  <button class="pcol" data-c="#1a7d3c" style="background:#1a7d3c"></button>
+  <button class="pcol" data-c="HL" title="highlighter" style="background:#FFD60A"></button>
+  <button id="pwidth" title="pen thickness" style="background:#26282e;color:#fff;font-size:17px">&#9679;</button>
+  <button id="peraser" title="stroke eraser — removes whole strokes" style="background:#fff;border:2px solid #999">&#9676;</button>
+  <button id="ppartial" title="precision eraser — cuts pieces out of strokes" style="background:#fff;border:2px solid #999">&#9986;</button>
+  <button id="pclear" style="background:#e8e2da">✕</button>
+    <button id="pexport" title="download annotations backup file" style="background:#33658a;color:#fff">&darr;</button>
+  <button id="pimport" title="load annotations from file" style="background:#1a7d3c;color:#fff">&uarr;</button>
+  <button id="pwipe" title="erase ALL annotations on ALL slides" style="background:#b3261e;color:#fff">&empty;</button>
+  <button id="pclose" style="background:#555;color:#fff">P</button>
+</div>
+
+<script>
+/* ================= slide framework ================= */
+(function(){
+const deck=document.getElementById('deck');
+const slides=[...deck.querySelectorAll('section.slide')];
+const core=slides.length-1;let cur=0,penOn=false;
+const bar=document.getElementById('progress'),counter=document.getElementById('counter');
+function frags(s){return [...s.querySelectorAll('.frag')];}
+function update(){
+  const count=core;
+  bar.style.width=(Math.min(1,(cur+1)/count)*100)+'%';
+  counter.textContent=slides[cur].classList.contains('whiteboard')?'Whiteboard':cur>=core?'Extension '+(cur-core+1):(cur+1)+' / '+count;
+  history.replaceState(null,'','#'+(cur+1));
+  try{localStorage.setItem('deckpos:'+location.pathname,cur);}catch(e){}
+  redrawInk();
+}
+function show(i,revealAll){
+  i=Math.max(0,Math.min(slides.length-1,i));
+  slides.forEach((s,j)=>s.classList.toggle('active',j===i));
+  cur=i;
+  if(revealAll)frags(slides[i]).forEach(f=>f.classList.add('on'));
+  update();
+}
+function next(){
+  const f=frags(slides[cur]).find(x=>!x.classList.contains('on'));
+  if(f){f.classList.add('on');return;}
+
+
+  if(cur===core-1){toc.classList.add('open');return;}if(cur<slides.length-2)show(cur+1);
+}
+function prev(){
+  const on=frags(slides[cur]).filter(x=>x.classList.contains('on'));
+  if(on.length){on[on.length-1].classList.remove('on');return;}
+  if(cur>0)show(cur-1,true);
+}
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.key===' '&&e.target.closest('button'))return;
+  if(e.target&&e.target.matches&&e.target.matches('input,textarea,select')&&e.key.length>1)return;
+  if(penOn&&(e.key==='c'||e.key==='C')){clearInk();return;}
+  switch(e.key){
+    case 'ArrowRight':case ' ':case 'PageDown':e.preventDefault();next();break;
+    case 'ArrowLeft':case 'PageUp':e.preventDefault();prev();break;
+    case 'Home':show(0);break;
+    case 'End':show(core-1);break;
+    case 'f':case 'F':toggleFullscreen();break;
+    case 'p':case 'P':togglePen();break;
+    case 'h':case 'H':toggleHandout();break;
+    case 'l':case 'L':toggleLaser();break;
+    case 'w':case 'W':toggleWhiteboard();break;
+    case 'e':case 'E':cycleEraser();break;
+
+    case 'm':case 'M':toc.classList.toggle('open');break;
+    case 'Escape':toc.classList.remove('open');document.getElementById('help').classList.remove('open');break;
+    case '?':document.getElementById('help').classList.toggle('open');break;
+  }
+});
+let lastPtrType='';
+document.addEventListener('pointerdown',e=>{lastPtrType=e.pointerType||'';},true);
+deck.addEventListener('click',e=>{
+  if(penOn)return;
+  if(laserOn&&lastPtrType==='pen')return; /* the pen is the laser; it never turns pages */
+  if(e.target.closest('.widget,button,input,select,textarea,a,label'))return;
+  if(!(window.matchMedia&&matchMedia('(pointer: coarse)').matches))return;
+  /* invisible thumb zones: right edge = next, left edge = back */
+  const x=e.clientX;
+  if(x>innerWidth*0.82)next();
+  else if(x<innerWidth*0.18)prev();
+});
+let viewZ=1;
+function baseFit(){return Math.min(innerWidth/1280,innerHeight/720);}
+function setDeckView(nx,ny,W){
+  const H=W*720/1280,vw=innerWidth,vh=innerHeight;
+  if(W<=vw+1)nx=(vw-W)/2;else nx=Math.min(0,Math.max(vw-W,nx));
+  if(H<=vh+1)ny=(vh-H)/2;else ny=Math.min(0,Math.max(vh-H,ny));
+  const s=W/1280;
+  const tx=nx-(vw-W)/2,ty=ny-(vh-H)/2;
+  deck.style.transform='translate('+tx+'px,'+ty+'px) scale('+s+')';
+  viewZ=s/baseFit();
+  if(typeof syncZoom==='function')syncZoom();
+}
+function fit(){
+  if(document.body.classList.contains('handout')){deck.style.transform='none';return;}
+  viewZ=1;
+  deck.style.transform='scale('+baseFit()+')';
+}
+function appZoom(rz,c0,c1){
+  const r0=deck.getBoundingClientRect();
+  let W=r0.width*rz;
+  const minW=1280*baseFit();
+  W=Math.min(minW*6,Math.max(minW,W));
+  const eff=W/r0.width;
+  const nx=c1[0]-(c0[0]-r0.left)*eff;
+  const ny=c1[1]-(c0[1]-r0.top)*eff;
+  if(W<=minW+0.5){fit();if(typeof syncZoom==='function')syncZoom();if(typeof updatePdfWindow==='function')updatePdfWindow();return;}
+  setDeckView(nx,ny,W);
+  if(typeof updatePdfWindow==='function')updatePdfWindow();
+}
+addEventListener('resize',fit);
+/* app-controlled two-finger pan & zoom: smooth, clamped to the document — no native-pinch jank */
+let g2=null;
+function g2pts(e){return [[e.touches[0].clientX,e.touches[0].clientY],[e.touches[1].clientX,e.touches[1].clientY]];}
+addEventListener('touchstart',e=>{
+  if(document.body.classList.contains('handout'))return;
+  if(e.touches.length===2){g2={p:g2pts(e)};e.preventDefault();}
+},{passive:false});
+addEventListener('touchmove',e=>{
+  if(!g2||e.touches.length!==2)return;
+  if(document.body.classList.contains('handout')){g2=null;return;}
+  e.preventDefault();
+  const p=g2pts(e);
+  const d0=Math.hypot(g2.p[0][0]-g2.p[1][0],g2.p[0][1]-g2.p[1][1]);
+  const d1=Math.hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]);
+  const c0=[(g2.p[0][0]+g2.p[1][0])/2,(g2.p[0][1]+g2.p[1][1])/2];
+  const c1=[(p[0][0]+p[1][0])/2,(p[0][1]+p[1][1])/2];
+  appZoom(d1/Math.max(1,d0),c0,c1);
+  g2={p:p};
+},{passive:false});
+addEventListener('touchend',e=>{if(e.touches.length<2)g2=null;});
+let tx=null,tyv=null,tt0=0;
+addEventListener('touchstart',e=>{
+  const t=e.changedTouches[0];
+  if(penOn||(t.touchType&&t.touchType==='stylus')){tx=null;return;}  /* never swipe with the Pencil */
+  if(e.target.closest('.widget')){tx=null;return;}
+  tx=t.clientX;tyv=t.clientY;tt0=Date.now();
+});
+addEventListener('touchend',e=>{
+  if(penOn||tx===null){tx=null;return;}
+  const t=e.changedTouches[0];
+  if(t.touchType&&t.touchType==='stylus'){tx=null;return;}
+  const dx=t.clientX-tx,dy=t.clientY-tyv;
+  /* a swipe must be quick, long, and clearly horizontal */
+  if(Date.now()-tt0<600&&Math.abs(dx)>70&&Math.abs(dx)>2.2*Math.abs(dy))(dx<0?next():prev());
+  tx=null;
+});
+const toc=document.getElementById('toc');
+slides.forEach((s,i)=>{
+  const t=s.querySelector('h2,h1');
+  const li=document.createElement('li');
+  li.textContent=(s.dataset.extra?'Extra '+(i-core+1):i+1)+'. '+(t?t.textContent.trim():(s.dataset.toc||'Title'));
+  li.onclick=()=>{show(i);toc.classList.remove('open');};
+  toc.querySelector('ul').appendChild(li);
+});
+counter.onclick=()=>toc.classList.toggle('open');
+const ink=document.getElementById('ink'),ictx=ink.getContext('2d');
+let drawing=false,penColor='#c8102e',penWidth=3.5,curStroke=null,inkStore={},inkDirty=false;
+try{inkStore=JSON.parse(localStorage.getItem('ink2:'+location.pathname))||{};}catch(e){inkStore={};}
+let pencilEver=false;
+try{pencilEver=localStorage.getItem('pencilSeen')==='1';}catch(e){}
+function allowDraw(e){
+  if(e.pointerType==='pen'){if(!pencilEver){pencilEver=true;try{localStorage.setItem('pencilSeen','1');}catch(_){}}return true;}
+  if(e.pointerType==='touch'&&pencilEver)return false; /* palm rejection once a Pencil has been seen */
+  return true;
+}
+function inkKey(i){const sl=slides[i==null?cur:i];return (sl&&sl.dataset.inkkey)||String(i==null?cur:i);}
+function deckRect(){return deck.getBoundingClientRect();}
+function toDeck(e){const r=deckRect();return [Math.round((e.clientX-r.left)/r.width*12800)/10,Math.round((e.clientY-r.top)/r.height*7200)/10];}
+function fromDeck(q){const r=deckRect();return [q[0]/1280*r.width+r.left,q[1]/720*r.height+r.top];}
+/* smoothed, pressure-aware stroke renderer (quadratic midpoint splines) */
+function widthFor(base,p,wPrev){
+  const t=base*(0.65+0.5*p);            /* gentler pressure response */
+  if(wPrev==null)return t;
+  return Math.max(wPrev*0.9,Math.min(wPrev*1.1,t));  /* slew limit: no beading between segments */
+}
+function renderStroke(c2,st,mapper,wscale){
+  const base=(st.w||3.5)*(wscale||1);
+  c2.globalAlpha=st.a==null?1:st.a;
+  c2.strokeStyle=st.c==='HL'?'#FFD60A':st.c;
+  c2.lineCap='round';c2.lineJoin='round';
+  const P=st.p.map(q=>{const m=mapper?mapper(q):q;return [m[0],m[1],(q[2]==null?0.5:q[2])];});
+  if(P.length<2){
+    c2.beginPath();c2.arc(P[0][0],P[0][1],base*0.55,0,7);
+    c2.fillStyle=c2.strokeStyle;c2.fill();
+  }else{
+    let wCur=null;
+    for(let i=1;i<P.length;i++){
+      const p0=P[i-1],p1=P[i];
+      wCur=widthFor(base,(p0[2]+p1[2])/2,wCur);
+      c2.lineWidth=wCur;
+      c2.beginPath();
+      if(i>1){
+        const pm=P[i-2];
+        c2.moveTo((pm[0]+p0[0])/2,(pm[1]+p0[1])/2);
+        c2.quadraticCurveTo(p0[0],p0[1],(p0[0]+p1[0])/2,(p0[1]+p1[1])/2);
+      }else{
+        c2.moveTo(p0[0],p0[1]);
+        c2.lineTo((p0[0]+p1[0])/2,(p0[1]+p1[1])/2);
+      }
+      c2.stroke();
+    }
+    const a=P[P.length-2],b=P[P.length-1];
+    c2.beginPath();c2.moveTo((a[0]+b[0])/2,(a[1]+b[1])/2);c2.lineTo(b[0],b[1]);
+    c2.lineWidth=widthFor(base,b[2],wCur);c2.stroke();
+  }
+  c2.globalAlpha=1;
+}
+function wipeInk(){
+  ictx.save();ictx.setTransform(1,0,0,1,0,0);
+  ictx.clearRect(0,0,ink.width,ink.height);
+  ictx.restore();
+}
+function inkRect(){return ink.getBoundingClientRect();}
+function redrawInk(){
+  wipeInk();
+  const ir=inkRect();
+  const map=q=>{const m=fromDeck(q);return[m[0]-ir.left,m[1]-ir.top];};
+  (inkStore[inkKey()]||[]).forEach(st=>renderStroke(ictx,st,map,deckRect().width/1280));
+}
+function scheduleInk(){
+  if(inkDirty)return;inkDirty=true;
+  requestAnimationFrame(()=>{inkDirty=false;redrawInk();});
+}
+function vvState(){
+  const vv=window.visualViewport;
+  if(!vv)return {ox:0,oy:0,w:innerWidth,h:innerHeight,s:1};
+  return {ox:vv.offsetLeft||0,oy:vv.offsetTop||0,w:vv.width||innerWidth,h:vv.height||innerHeight,s:vv.scale||1};
+}
+function sizeInk(){
+  const v=vvState();
+  const k=(window.devicePixelRatio||1)*v.s;
+  ink.style.left=v.ox+'px';ink.style.top=v.oy+'px';
+  ink.style.width=v.w+'px';ink.style.height=v.h+'px';
+  ink.width=Math.max(1,Math.round(v.w*k));ink.height=Math.max(1,Math.round(v.h*k));
+  ictx.setTransform(k,0,0,k,0,0);
+  redrawInk();
+}
+/* keep floating controls inside the visible (pinch-zoomed) viewport */
+function pinUI(){
+  const v=vvState();
+  const zoomed=v.s>1.02||v.ox>1||v.oy>1;
+  [['pentools','right','top'],['handoutbar','right','top'],['touchbar','center','bottom']].forEach(cfg=>{
+    const el=document.getElementById(cfg[0]);if(!el)return;
+    if(!zoomed){el.style.transform='';el.style.left='';el.style.top='';el.style.right='';el.style.bottom='';return;}
+    const sc=1/v.s;
+    el.style.transformOrigin='top left';
+    el.style.transform='scale('+sc+')';
+    el.style.right='auto';el.style.bottom='auto';
+    const w=el.offsetWidth*sc,h=el.offsetHeight*sc,m=12*sc;
+    el.style.top=(cfg[2]==='top'? v.oy+m : v.oy+v.h-h-m)+'px';
+    el.style.left=(cfg[1]==='right'? v.ox+v.w-w-m : v.ox+(v.w-w)/2)+'px';
+  });
+}
+let vvRAF=null;
+function onVV(){
+  if(document.body.classList.contains('handout'))return;
+  if(vvRAF)return;
+  vvRAF=requestAnimationFrame(()=>{vvRAF=null;sizeInk();pinUI();});
+}
+
+sizeInk();pinUI();
+addEventListener('resize',onVV);
+if(window.visualViewport){visualViewport.addEventListener('resize',onVV);visualViewport.addEventListener('scroll',onVV);}
+let lastVVSig='';
+function syncZoom(){
+  const v=vvState();
+  const sig=[v.ox|0,v.oy|0,v.w|0,v.h|0,Math.round(v.s*100),Math.round((viewZ||1)*100)].join(',');
+  if(sig!==lastVVSig){lastVVSig=sig;sizeInk();pinUI();}
+}
+setInterval(syncZoom,400);
+ink.addEventListener('touchstart',e=>{if(e.touches.length===1)e.preventDefault();},{passive:false});
+ink.addEventListener('touchmove',e=>{if(e.touches.length===1)e.preventDefault();},{passive:false});
+function togglePen(){
+  penOn=!penOn;
+  document.getElementById('pentools').style.display=penOn?'flex':'none';
+  ink.style.pointerEvents=penOn?'auto':'none';
+  document.body.classList.toggle('penmode',penOn);
+  try{const sel=window.getSelection();if(sel&&sel.removeAllRanges)sel.removeAllRanges();}catch(e){}
+  const tb=document.getElementById('tbPen');if(tb)tb.classList.toggle('on',penOn);
+  if(typeof pinUI==='function')pinUI();
+}
+function saveInk(){try{localStorage.setItem('ink2:'+location.pathname,JSON.stringify(inkStore));}catch(e){document.getElementById('brand').textContent='Autosave unavailable · use ↓ to export';}}
+function clearInk(){delete inkStore[inkKey()];saveInk();wipeInk();}
+/* eraser: 'stroke' removes whole strokes, 'partial' cuts pieces out */
+let erasing=null;
+function setEraser(mode){
+  erasing=mode;
+  const pb=document.getElementById('peraser');if(pb)pb.classList.toggle('on',erasing==='stroke');
+  const pp=document.getElementById('ppartial');if(pp)pp.classList.toggle('on',erasing==='partial');
+  const tb=document.getElementById('tbErase');
+  if(tb){tb.classList.toggle('on',!!erasing);tb.innerHTML=erasing==='partial'?'&#9986;':'&#9676;';}
+  if(erasing&&!penOn)togglePen();
+  if(!erasing)redrawInk();
+  updateToolUI();
+}
+function cycleEraser(){setEraser(!erasing?'stroke':(erasing==='stroke'?'partial':null));}
+function updateToolUI(){
+  document.querySelectorAll('#pentools .pcol').forEach(b=>b.classList.toggle('on',!erasing&&b.dataset.c===penColor));
+}
+function drawEraserRing(e){
+  const r=deckRect();const R=Math.max(6,(erasing==='partial'?11:18)*r.width/1280);
+  const ir=inkRect();
+  ictx.beginPath();ictx.arc(e.clientX-ir.left,e.clientY-ir.top,R,0,7);
+  ictx.strokeStyle='#b3261e';ictx.lineWidth=1.5;
+  if(erasing!=='partial')ictx.setLineDash([4,4]);
+  ictx.stroke();ictx.setLineDash([]);
+}
+function segHit(q,a,b,R){
+  const dx=b[0]-a[0],dy=b[1]-a[1];
+  const L2=dx*dx+dy*dy||1e-9;
+  let t=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2;
+  t=Math.max(0,Math.min(1,t));
+  return Math.hypot(q[0]-(a[0]+t*dx),q[1]-(a[1]+t*dy))<R;
+}
+function eraseAt(e){
+  const q=toDeck(e),key=inkKey();
+  const arr=inkStore[key]||[];
+  let out;
+  if(erasing==='partial'){
+    const R=11;out=[];let changed=false;
+    arr.forEach(st=>{
+      let touched=false;const runs=[];let run=[];
+      for(let i=0;i<st.p.length;i++){
+        const p=st.p[i];
+        if(Math.hypot(p[0]-q[0],p[1]-q[1])<R){touched=true;if(run.length>1)runs.push(run);run=[];continue;}
+        if(run.length&&segHit(q,run[run.length-1],p,R)){touched=true;if(run.length>1)runs.push(run);run=[p];continue;}
+        run.push(p);
+      }
+      if(run.length>1)runs.push(run);
+      if(!touched){out.push(st);return;}
+      changed=true;
+      runs.forEach(rn=>out.push({c:st.c,w:st.w,a:st.a,p:rn}));
+    });
+    if(!changed)out=arr;
+  }else{
+    const R=18;
+    out=arr.filter(st=>!st.p.some(p=>Math.hypot(p[0]-q[0],p[1]-q[1])<R));
+  }
+  if(out!==arr){
+    if(out.length)inkStore[key]=out;else delete inkStore[key];
+    saveInk();
+  }
+  redrawInk();drawEraserRing(e);
+}
+function pushPoint(ev){
+  const d=toDeck(ev);
+  let x=d[0],y=d[1];
+  const pr=(ev.pressure||0.5);
+  if(curStroke.p.length){                 /* exponential smoothing: steadies sensor jitter */
+    x=curStroke._sx+(x-curStroke._sx)*0.55;
+    y=curStroke._sy+(y-curStroke._sy)*0.55;
+  }
+  curStroke._sx=x;curStroke._sy=y;
+  const sp=curStroke.p.length?curStroke._sp+(pr-curStroke._sp)*0.25:pr;  /* heavier smoothing on pressure */
+  curStroke._sp=sp;
+  const last=curStroke.p[curStroke.p.length-1];
+  if(last&&Math.hypot(last[0]-x,last[1]-y)<1.2)return false;
+  curStroke.p.push([Math.round(x*10)/10,Math.round(y*10)/10,Math.round(sp*100)/100]);
+  return true;
+}
+/* incremental rendering: draw ONLY the newest segment — O(1) per pen sample */
+function penStyle(){
+  ictx.globalAlpha=curStroke.a==null?1:curStroke.a;
+  ictx.strokeStyle=curStroke.c==='HL'?'#FFD60A':curStroke.c;
+  ictx.lineCap='round';ictx.lineJoin='round';
+}
+function drawIncrement(){
+  const P=curStroke.p,n=P.length;
+  const base=(curStroke.w||3.5)*(deckRect().width/1280);
+  penStyle();
+  const ir=inkRect();
+  const q=i=>{const m=fromDeck(P[i]);return[m[0]-ir.left,m[1]-ir.top];};
+  if(n===1){
+    const m=q(0);
+    ictx.beginPath();ictx.arc(m[0],m[1],base*0.55,0,7);
+    ictx.fillStyle=ictx.strokeStyle;ictx.fill();
+  }else{
+    const p0=q(n-2),p1=q(n-1);
+    curStroke._w=widthFor(base,(P[n-2][2]+P[n-1][2])/2,curStroke._w);
+    ictx.lineWidth=curStroke._w;
+    ictx.beginPath();
+    if(n>=3){
+      const pm=q(n-3);
+      ictx.moveTo((pm[0]+p0[0])/2,(pm[1]+p0[1])/2);
+      ictx.quadraticCurveTo(p0[0],p0[1],(p0[0]+p1[0])/2,(p0[1]+p1[1])/2);
+    }else{
+      ictx.moveTo(p0[0],p0[1]);
+      ictx.lineTo((p0[0]+p1[0])/2,(p0[1]+p1[1])/2);
+    }
+    ictx.stroke();
+  }
+  ictx.globalAlpha=1;
+}
+function finishStroke(){
+  if(!curStroke||curStroke.p.length<2)return;
+  const P=curStroke.p,n=P.length;
+  const base=(curStroke.w||3.5)*(deckRect().width/1280);
+  penStyle();
+  const ir=inkRect();
+  const mp=i=>{const m=fromDeck(P[i]);return[m[0]-ir.left,m[1]-ir.top];};
+  const a=mp(n-2),b=mp(n-1);
+  ictx.beginPath();ictx.moveTo((a[0]+b[0])/2,(a[1]+b[1])/2);ictx.lineTo(b[0],b[1]);
+  ictx.lineWidth=widthFor(base,P[n-1][2],curStroke._w);ictx.stroke();
+  ictx.globalAlpha=1;
+}
+/* debounced persistence: one write shortly after you stop, not per stroke */
+let saveT=null;
+function saveInkSoon(){clearTimeout(saveT);saveT=setTimeout(saveInk,350);}
+addEventListener('pagehide',saveInk);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveInk();});
+ink.addEventListener('pointerdown',e=>{
+  syncZoom();
+  if(!allowDraw(e)){
+    /* palm-rejected finger while pen mode is on: let it tap buttons under the ink layer */
+    if(e.pointerType==='touch'){
+      ink.style.pointerEvents='none';
+      const el=document.elementFromPoint(e.clientX,e.clientY);
+      ink.style.pointerEvents='auto';
+      const it=el&&el.closest?el.closest('button,a,input,select,textarea,label,[role=\"button\"]'):null;
+      if(it&&it.click){e.preventDefault();it.click();}
+    }
+    return;
+  }
+  e.preventDefault();
+  if(ink.setPointerCapture)try{ink.setPointerCapture(e.pointerId);}catch(_){}
+  drawing=true;
+  if(erasing){eraseAt(e);return;}
+  const isHL=penColor==='HL';
+  curStroke={c:isHL?'HL':penColor,w:isHL?14:penWidth,a:isHL?0.35:1,p:[]};
+  pushPoint(e);
+  (inkStore[inkKey()]=inkStore[inkKey()]||[]).push(curStroke);
+  drawIncrement();
+});
+ink.addEventListener('pointermove',e=>{
+  if(erasing){e.preventDefault();if(drawing)eraseAt(e);else{redrawInk();drawEraserRing(e);}return;}
+  if(!drawing)return;e.preventDefault();
+  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+  for(const ev of evs)if(pushPoint(ev))drawIncrement();
+});
+addEventListener('pointerup',()=>{if(drawing){finishStroke();saveInkSoon();}drawing=false;});
+addEventListener('pointercancel',()=>{if(drawing){finishStroke();saveInkSoon();}drawing=false;});
+function injectInkPrints(){
+  removeInkPrints();
+  slides.forEach((sl,i)=>{
+    const sts=inkStore[inkKey(i)];
+    if(sl.classList.contains('whiteboard'))sl.classList.toggle('printskip',!sts||!sts.length);
+    if(!sts||!sts.length)return;
+    const c=document.createElement('canvas');
+    c.className='inkprint';c.width=2560;c.height=1440;
+    sl.appendChild(c);
+    const c2=c.getContext('2d');
+    c2.setTransform(2,0,0,2,0,0);
+    sts.forEach(st=>renderStroke(c2,st,null,1.1));
+  });
+}
+function removeInkPrints(){document.querySelectorAll('canvas.inkprint').forEach(c=>c.remove());document.querySelectorAll('.printskip').forEach(sl=>sl.classList.remove('printskip'));}
+(function(){
+  const coarse=(window.matchMedia&&matchMedia('(pointer:coarse)').matches)||('ontouchstart' in window);
+  const tb=document.createElement('div');tb.id='touchbar';
+  tb.innerHTML='<button id="tbPen" title="pen">&#9998;</button><button id="tbErase" title="eraser">&#9676;</button><button id="tbClear" title="clear ink">&#9003;</button><button id="tbPrev">&#9664;</button><button id="tbNext">&#9654;</button><button id="tbLaser" title="laser pointer">&#9673;</button><button id="tbWb" title="whiteboard">&#9634;</button><button id="tbHand" title="handout">&#9636;</button><button id="tbFull" title="fullscreen">&#x26F6;</button><button id="tbHelp">?</button>';
+  document.body.appendChild(tb);
+  tb.style.display='none';
+  document.getElementById('tbPen').onclick=togglePen;
+  document.getElementById('tbErase').onclick=cycleEraser;
+  document.getElementById('tbClear').onclick=clearInk;
+  document.getElementById('tbPrev').onclick=prev;
+  document.getElementById('tbNext').onclick=next;
+  document.getElementById('tbWb').onclick=toggleWhiteboard;
+  document.getElementById('tbHand').onclick=toggleHandout;
+  document.getElementById('tbHelp').onclick=()=>document.getElementById('help').classList.toggle('open');
+  document.getElementById('tbLaser').onclick=()=>{toggleLaser();document.getElementById('tbLaser').classList.toggle('on',laserOn);};
+  document.getElementById('tbFull').onclick=toggleFullscreen;
+  ['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{
+    const on=!!(document.fullscreenElement||document.webkitFullscreenElement);
+    document.getElementById('tbFull').classList.toggle('on',on);
+  }));
+})();
+document.querySelectorAll('#pentools .pcol').forEach(b=>b.onclick=()=>{penColor=b.dataset.c;setEraser(null);updateToolUI();});
+updateToolUI();
+document.getElementById('peraser').onclick=()=>setEraser(erasing==='stroke'?null:'stroke');
+document.getElementById('ppartial').onclick=()=>setEraser(erasing==='partial'?null:'partial');
+document.getElementById('pclear').onclick=clearInk;
+(function(){const b=document.getElementById('pwidth');if(!b)return;const Ws=[2,3.5,6],G=['\u00b7','\u25cf','\u2b24'];let wi=1;b.onclick=()=>{wi=(wi+1)%3;penWidth=Ws[wi];b.innerHTML=G[wi];};})();
+document.getElementById('pclose').onclick=togglePen;
+document.getElementById('pexport').onclick=()=>{
+  const blob=new Blob([JSON.stringify(inkStore)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=(location.pathname.split('/').pop()||'deck').replace(/\.html?$/,'')+'-annotations.json';
+  a.click();URL.revokeObjectURL(a.href);
+};
+document.getElementById('pimport').onclick=()=>{
+  const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';
+  inp.onchange=()=>{
+    const fr=new FileReader();
+    fr.onload=()=>{try{inkStore=JSON.parse(fr.result)||{};saveInk();redrawInk();}catch(e){alert('Could not read that annotations file.');}};
+    fr.readAsText(inp.files[0]);
+  };
+  inp.click();
+};
+document.getElementById('pwipe').onclick=()=>{
+  if(confirm('Erase ALL annotations on ALL slides of this deck? (Tip: use the ↓ button first to back them up.)')){inkStore={};saveInk();redrawInk();}
+};
+
+/* handout mode */
+function toggleHandout(){
+  document.body.classList.toggle('handout');
+  if(document.body.classList.contains('handout')){deck.style.transform='none';injectInkPrints();window.scrollTo(0,0);}
+  else{removeInkPrints();fit();redrawInk();}
+}
+addEventListener('beforeprint',()=>{document.body.classList.add('handout');deck.style.transform='none';injectInkPrints();});
+addEventListener('afterprint',()=>{document.body.classList.remove('handout');removeInkPrints();fit();redrawInk();});
+(function(){
+  const p=document.getElementById('hbPrint'),x=document.getElementById('hbExit');
+  if(p)p.onclick=()=>window.print();
+  if(x)x.onclick=()=>{if(document.body.classList.contains('handout'))toggleHandout();};
+})();
+/* laser pointer */
+const laser=document.createElement('div');laser.id='laser';document.body.appendChild(laser);
+let laserOn=false;
+function toggleLaser(){
+  laserOn=!laserOn;laser.style.display=laserOn?'block':'none';
+  const fine=window.matchMedia&&matchMedia('(pointer:fine)').matches;
+  document.body.style.cursor=(laserOn&&fine)?'none':'';
+  const b=document.getElementById('tbLaser');if(b)b.classList.toggle('on',laserOn);
+}
+function laserTo(e){laser.style.left=e.clientX+'px';laser.style.top=e.clientY+'px';}
+function laserPtr(e){return e.pointerType==='pen'||e.pointerType==='mouse'||!e.pointerType;}
+addEventListener('pointermove',e=>{if(laserOn&&laserPtr(e))laserTo(e);});
+addEventListener('pointerdown',e=>{if(laserOn&&laserPtr(e))laserTo(e);}); /* pen: dot appears under the tip; fingers stay free to turn pages */
+function toggleFullscreen(){
+  const d=document,de=d.documentElement;
+  if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);}
+  else{(de.requestFullscreen||de.webkitRequestFullscreen||function(){}).call(de);}
+}
+/* whiteboard pages */
+let wbReturn=0;
+function toggleWhiteboard(){
+  const wbIdx=slides.findIndex(sl=>sl.classList.contains('whiteboard'));
+  if(wbIdx<0)return;
+  if(slides[cur].classList.contains('whiteboard')){
+    if(penOn)togglePen();
+    show(wbReturn);
+  }else{
+    wbReturn=cur;
+    show(wbIdx);
+    if(!penOn)togglePen();
+  }
+}
+let startPos=parseInt(location.hash.slice(1))-1;
+if(isNaN(startPos)){try{startPos=+localStorage.getItem('deckpos:'+location.pathname)||0;}catch(e){startPos=0;}}
+show(Math.max(0,Math.min(slides.length-1,startPos)));
+fit();
+window.deckAPI={show,next,prev};
+})();
+</script><script>
+const tools=document.querySelector('#tools'),tb=document.querySelector('#touchbar');
+tools.onclick=()=>{const open=tb.style.display!=='flex';tb.style.display=open?'flex':'none';tools.setAttribute('aria-expanded',open)};
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='t'&&!e.metaKey&&!e.ctrlKey)tools.click()});
+document.querySelectorAll('#touchbar button').forEach((b,i)=>b.setAttribute('aria-label',['Pen','Eraser','Clear','Previous','Next','Laser','Whiteboard','Handout','Fullscreen','Help'][i]));
+</script><script>window.MathJax={options:{enableMenu:false},svg:{fontCache:"local"}};</script>
+<script src="assets/tex-svg.js"></script><script>
+for(let poll of document.querySelectorAll('.vote'))for(let el of poll.children)el.onclick=()=>{
+ let already=el.getAttribute('aria-pressed')==='true';
+ for(let b of poll.children)b.setAttribute('aria-pressed',String(!already&&b===el));
+};
+for(let input of document.querySelectorAll('input[type=range]')){
+ const paint=()=>input.previousElementSibling.textContent=Number((+input.value).toFixed(3));
+ const grid=input.closest('section').querySelector('table');
+ for(const [j,r] of [...grid.rows].slice(1).entries()){
+ const use=document.createElement('button');use.type='button';use.className='record';use.textContent='Record '+(j+1);
+ use.onclick=()=>{use.textContent=input.previousElementSibling.textContent;use.setAttribute('aria-label','Replace trial '+(j+1)+' value '+use.textContent)};
+ r.cells[0].replaceChildren(use);
+ }
+ input.oninput=paint;paint();
+}
+for(const cell of document.querySelectorAll('.gridcase td')){
+ if(cell.childNodes.length)continue;
+ const field=document.createElement('input');field.type='text';field.className='entry';field.autocomplete='off';field.maxLength=42;
+ field.setAttribute('aria-label',cell.closest('table').rows[0].cells[cell.cellIndex].textContent+' row '+cell.parentElement.rowIndex);
+ cell.append(field);
+}
+addEventListener('keydown',e=>{if(e.target.classList?.contains('entry')){if(e.key==='Escape')e.target.blur();e.stopImmediatePropagation()}},true);
+addEventListener('beforeprint',()=>{for(const a of document.querySelectorAll("a[href]")){if(a.getAttribute('href').startsWith('../'))a.href='https://open-optimization.github.io/open-optimization-or-book/'+a.getAttribute('href').slice(3)}});
+</script></body></html>
