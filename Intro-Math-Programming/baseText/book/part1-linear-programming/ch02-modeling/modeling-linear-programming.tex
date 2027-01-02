@@ -52,14 +52,21 @@ In optimization, we follow a similar process of assigning variables and writing 
 \section{Introductory LP Example}
 \label{sec:lp-intro-example}
 \begin{example}{Screen Printing Shop}\label{ex:ScreenPrint}
-A screen printing shop prints custom t-shirts and tote bags and must decide how many of each to make this week. Here is what the owner knows. On the revenue side, t-shirts sell for $\$15$ against $\$5$ of materials, and tote bags sell for $\$12$ against $\$4$ of materials. On the production side, two resources are scarce: the printing press (at most $150$ hours this week) and the drying/packaging station (at most $60$ hours). A t-shirt occupies the press for $2$ hours and a tote bag for $3$; each item then spends $1$ hour in drying and packaging. One more piece of information limits the plan: local demand for t-shirts tops out around $45$ per week, so making more than that would be wasted effort. What production plan earns the most profit?
-
+A shop prints T-shirts and tote bags. A shirt sells for \$15 and costs \$5 in materials. A bag sells for \$12 and costs \$4. Printing takes two hours per shirt and three per bag. Each item then needs one hour for drying and packaging. The shop has 150 press hours and 60 packaging hours this week. Customers will buy at most 45 shirts and as many bags as the shop can make. The shop starts with no inventory. Unsold items have no value. How many of each item should it print to maximize weekly profit?
 \end{example}
-\textbf{Choose the quantities.} Let $x_1$ count shirts and $x_2$ count bags. Each shirt contributes $\$15-\$5=\$10$ and each bag contributes $\$12-\$4=\$8$. Weekly profit is
+
+\textbf{Printing and selling are different decisions.} Let $x_1$ be the number of shirts printed and $s_1$ the number sold. The shop pays for every shirt it prints but earns revenue only on sales. Thus
+\[
+  \text{shirt profit}=15s_1-5x_1,\qquad
+  0\le s_1\le x_1,\qquad s_1\le45.
+\]
+Printing 50 shirts and selling 45 earns \$425. Printing only the 45 that sell earns \$450 and frees up press and packaging time. In general, if $x_1>s_1$, reducing production to $s_1$ saves \$5 per unsold shirt without losing a sale. At an optimum, $x_1=s_1$.
+
+\textbf{Simplify the model.} We can therefore let $x_1$ and $x_2$ count shirts and bags made and sold this week. Each shirt contributes $\$15-\$5=\$10$ and each bag contributes $\$12-\$4=\$8$. Weekly profit is
 \begin{equation}
 z(x_1,x_2) = 10x_1 + 8x_2
 \end{equation}
-Next, each scarce resource becomes an inequality. Printing $x_1$ shirts and $x_2$ totes ties up $2x_1 + 3x_2$ press hours, which cannot exceed the $150$ available:
+The press has 150 hours available. Measuring both sides in hours gives
 \begin{equation}
 2x_1 + 3x_2 \leq 150
 \end{equation}
@@ -67,17 +74,21 @@ Next, each scarce resource becomes an inequality. Printing $x_1$ shirts and $x_2
 \begin{equation}
 x_1 + x_2 \leq 60
 \end{equation}
-The demand ceiling is the simplest constraint of all: $x_1 \leq 45$. Assembling the objective and the constraints, and remembering that production cannot be negative, gives the complete linear program:
+The market limits sales to 45 shirts. With production equal to sales, the complete model is
 \begin{equation}
 \begin{aligned}
 \max\quad &10x_1+8x_2 &&\text{weekly profit}\\
 \st &2x_1+3x_2\le 150 &&\text{printing hours}\\
 &x_1+x_2\le 60 &&\text{finishing hours}\\
-&x_1\le 45 &&\text{shirt demand}\\
+&x_1\le 45 &&\text{maximum shirt sales}\\
 &x_1,x_2\ge 0 &&\text{nonnegative quantities}
 \end{aligned}
 \label{eqn:ScreenPrintEx}
 \end{equation}
+\noindent\textbf{Which way does the inequality go?} Suppose the shop has promised to deliver 30 shirts this week. Those 30 count toward the 45 customers will buy. What range of shirt quantities is possible?
+
+\noindent\emph{Check.} The commitment sets a minimum and the market sets a maximum, so $30\le x_1\le45$. If we keep production and sales separate, these bounds apply to $s_1$. The original model has no minimum order.
+
 \interactiveexercise{modeling-intro} Can the shop fill an order for 30 shirts and 30 bags? Replace one shirt with one bag. Predict which limit you will exceed, then check both orders.
 
 \noindent\textbf{Check your model after the lab.} \href{https://github.com/open-optimization/open-optimization-or-examples/blob/master/linear-programming/screen_printing/screen_printing.xlsx}{Excel} \quad \href{https://github.com/open-optimization/open-optimization-or-examples/blob/master/linear-programming/screen_printing/screen_printing_pulp.ipynb}{PuLP} \quad \href{https://github.com/open-optimization/open-optimization-or-examples/blob/master/linear-programming/screen_printing/screen_printing_gurobipy.ipynb}{Gurobi}
